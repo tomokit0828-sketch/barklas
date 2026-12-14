@@ -3458,7 +3458,7 @@ function glassOverlay(){
    重力は端末の傾き（仮想ジャイロではつまみの向き）。端末を振ると、容れ物が動いたぶんだけ中身が取り残される（慣性）
    散り方（はじける・溶け落ちる・かたまりで飛ぶ・渦を巻く・噴き上がる）と戻り方（ばらばらに・下から積む・中心から・ぐるりと・渦で）は毎回選び直す */
 const SCAT={cfg:{G:.34,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:60,vol:.27,cell:3},on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
-const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex','gather','column','rewind','rainup','zip','outside','nerve','nerve'];   // 神経 → 本体 は少し多めに
+const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex','gather','column','rewind','rainup','zip','outside','nerve','nerve','mitosis','mitosis'];   // 神経 → 本体 は少し多めに
 function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
 function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;if(typeof bzkLock==='function'&&bzkLock())return;const t=performance.now()/1000;if(!(SCAT.on&&t-SCAT.kickT<.5)&&typeof bzkKick==='function')bzkKick(k);
   if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;SCAT.agit=0;if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
@@ -3515,13 +3515,13 @@ function scatBuild(d,N){
     else if(S.rt==='sweep'){let an=(Math.atan2(hy,hx)-S.ang0)*S.spin;an=((an%6.283)+6.283)%6.283;v=an/6.283*.5+r*.05;}   // 時計の針のように、ぐるりと
     else if(S.rt==='zip')v=(S.spin>0?S.hx[a]/466:1-S.hx[a]/466)*.5+r*.04;   // 片側から順に、ファスナーのように閉じる
     else if(S.rt==='outside')v=(1-Math.min(1,S.hr[a]/233))*.5+r*.05;   // 外側から内へ
-    else if(S.rt==='gather'||S.rt==='column')v=r*.08;   // 小さな形に集まって膨らむ・床からせり上がる（みんな一緒に）
+    else if(S.rt==='gather'||S.rt==='column'||S.rt==='mitosis')v=r*.06;   // 小さな形に集まって膨らむ・床からせり上がる（みんな一緒に）
     else if(S.rt==='nerve')v=S.ner[a]?S.gd[a]*.38+r*.03:.42+S.dep[a]*.3+r*.04;   // 神経が中心から枝分かれして伸び、そのまわりに本体が満ちる
     else if(S.rt==='rewind')v=r*.3;   // 来た道を巻き戻すように
     else if(S.rt==='rainup')v=r*.55;   // 雫がひとつずつ、下から上へ降る
     else v=r*.45;
     S.dl[a]=Math.min(S.rt==='nerve'?.76:.55,v);}
-  S.wr=S.rt==='nerve'?.24:.45;if(S.rt==='nerve')S.RD*=1.35;   // 神経は一本ずつ すっと着く
+  S.wr=S.rt==='nerve'?.24:S.rt==='mitosis'?.12:.45;if(S.rt==='nerve')S.RD*=1.35;if(S.rt==='mitosis')S.RD*=1.7;   // 神経は一本ずつ すっと着く
 }
 function scatInit(k){   // 振った最初の瞬間：今回の散り方で動き出す（とけていない所は、少し揺れるだけ）
   const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,R=Math.random;k=Math.max(.7,Math.min(1.6,k));scatLv();
@@ -3540,13 +3540,26 @@ function scatLv(){const S=SCAT,ag=S.agit||0;for(let a=0;a<S.n;a++){let v=(ag-S.t
 function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの距離）。近い相手の組は 1 度だけ探して使い回す
   const S=SCAT,C=S.cfg,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,WW=S.ww,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
   const gx=g[0]*C.G,gy=g[1]*C.G,K=.007,Z=2*Math.sqrt(K)*S.damp,Kb=.12,Zb=2*Math.sqrt(Kb)*.28,vort=S.rt==='vortex',LV=S.lv;
-  const rt=S.rt,guided=rt==='gather'||rt==='column'||rt==='rewind'||rt==='rainup',Kt=.035,Zt=2*Math.sqrt(Kt)*.9,gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm||0,uy=gm>.05?g[1]/gm:1;
-  if(guided&&w>0&&!S.cap){S.cap=1;S.sx.set(px);S.sy.set(py);}   // 戻りはじめの位置を覚える（巻き戻し・雫の出発点）
+  const rt=S.rt,guided=rt==='gather'||rt==='column'||rt==='rewind'||rt==='rainup'||rt==='mitosis',Kt=.035,Zt=2*Math.sqrt(Kt)*.9,gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm||0,uy=gm>.05?g[1]/gm:1;
+  if(guided&&w>0&&!S.cap){S.cap=1;S.sx.set(px);S.sy.set(py);
+    if(rt==='mitosis'){let cx=0,cy=0,lx=0,ly=0,ln=0,rx=0,ry=0,rn=0;for(let a=0;a<m;a++){cx+=S.hx[a];cy+=S.hy[a];}cx/=m;cy/=m;let E=1;   // 細胞分裂：ひとつの細胞の中心・左右の娘細胞の行き先（左右の目の重心）
+      for(let a=0;a<m;a++){const hx=S.hx[a],hy=S.hy[a];E=Math.max(E,Math.abs(hx-cx),Math.abs(hy-cy));if(hx<cx){lx+=hx;ly+=hy;ln++;}else{rx+=hx;ry+=hy;rn++;}}
+      S.mC=[cx,cy];S.mE=E;S.mL=ln?[lx/ln,ly/ln]:[cx-90,cy];S.mR=rn?[rx/rn,ry/rn]:[cx+90,cy];const rc=Math.max(60,Math.min(150,Math.sqrt(m/Math.PI)*S.s*1.05));S.mRc=rc;
+      if(!S.mtx||S.mtx.length!==m){S.mtx=new Float32Array(m);S.mty=new Float32Array(m);S.dtx=new Float32Array(m);S.dty=new Float32Array(m);}
+      const sun=(n,R)=>{const P=[];for(let k=0;k<n;k++){const r=R*Math.sqrt((k+.5)/n),th=k*2.39996;P.push([Math.cos(th)*r,Math.sin(th)*r]);}return P;},   // ひまわりの並び（円の中に均一に）
+        fill=(ids,P,X,Y)=>{ids.sort((a,b)=>S.hx[a]-S.hx[b]||S.hy[a]-S.hy[b]);P.sort((a,b)=>a[0]-b[0]);const B=Math.max(1,Math.round(Math.sqrt(ids.length)/2));   // 左右の順を保ったまま、縦の帯ごとに上下の順も合わせる
+          for(let i=0;i<ids.length;i+=B*8){const j=Math.min(ids.length,i+B*8),I=ids.slice(i,j).sort((a,b)=>S.hy[a]-S.hy[b]),Q=P.slice(i,j).sort((a,b)=>a[1]-b[1]);for(let k=0;k<I.length;k++){X[I[k]]=Q[k][0];Y[I[k]]=Q[k][1];}}};
+      const all=[],L=[],Rr=[];for(let a=0;a<m;a++){all.push(a);(S.hx[a]<cx?L:Rr).push(a);}
+      fill(all,sun(m,rc),S.mtx,S.mty);const rd=rc*Math.SQRT1_2;fill(L,sun(L.length,rd*Math.sqrt(2*L.length/m)),S.dtx,S.dty);fill(Rr,sun(Rr.length,rd*Math.sqrt(2*Rr.length/m)),S.dtx,S.dty);}}   // 戻りはじめの位置を覚える（巻き戻し・雫の出発点）
   const eo=x=>{x=x<0?0:x>1?1:x;return x*x*(3-2*x);},gs=.14+.86*eo((w-.3)/.6);
   for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/S.wr));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww,lv=LV[a],bd=1-lv;   // とけていない所は、もとの形に強くつながれて ぷるんと揺れ、とけかけは垂れる
     let tx=S.hx[a],ty=S.hy[a],Ka=K,Za=Z;
     if(guided&&ww>0){Ka=Kt;Za=Zt;const hx=S.hx[a],hy=S.hy[a];
       if(rt==='gather'){tx=233+(hx-233)*gs;ty=233+(hy-233)*gs;}   // 小さな BARKRAS に集まってから、ふくらんで元の大きさへ
+      else if(rt==='mitosis'){const C0=S.mC,sd=hx<C0[0]?-1:1,D=sd<0?S.mL:S.mR,an=Math.atan2(S.mty[a],S.mtx[a]),wb=1+.05*Math.sin(an*3+te*3.1)+.03*Math.sin(an*5-te*4.3),   // ひとつの丸い細胞に集まり → くびれて二つに分かれ → それぞれが目の形にほどける
+          t=eo((w-.36)/.32),e=eo((w-.72)/.28),sep=Math.sin(Math.PI*t);
+        const mx=C0[0]+S.mtx[a]*wb,my=C0[1]+S.mty[a]*wb,dcx=C0[0]+(D[0]-C0[0])*t,dcy=C0[1]+(D[1]-C0[1])*t,dx=dcx+S.dtx[a]*wb*(1+.18*sep),dy=dcy+S.dty[a]*wb*(1-.12*sep);
+        tx=mx+(dx-mx)*t;ty=my+(dy-my)*t;tx+=(hx-tx)*e;ty+=(hy-ty)*e;}
       else if(rt==='column'){const cx=hx-233,cy=hy-233,b=cx*ux+cy*uy,dd=Math.sqrt(Math.max(0,b*b-(cx*cx+cy*cy-216*216)))-b,e=eo((w-.2-.35*(1-((hx*ux+hy*uy)/466)))/.5);tx=hx+ux*dd*(1-e);ty=hy+uy*dd*(1-e);}   // 床に並んでから、せり上がる
       else{const e=eo((w-S.dl[a])/.5),arc=rt==='rainup'?Math.sin(Math.PI*e)*70:Math.sin(Math.PI*e)*12*S.spin;tx=S.sx[a]+(hx-S.sx[a])*e-ux*arc;ty=S.sy[a]+(hy-S.sy[a])*e-uy*arc;}}   // 巻き戻し・逆さの雨：出発点から元の場所へ弧を描いて
     const Ks=Ka*ww,Zs=Za*ww+Zb*bd*f,Kh=Kb*bd*bd*f,gf=f*(.1+.9*lv);
@@ -9649,7 +9662,7 @@ function sparkCharge(dq){if(sparkOK())SPK.Q+=dq;}   // つつく：摩擦で電�
 function sparkTick(dt){   // 電荷がたまる。しきい値を越えたら放電
   if(!sparkOK())return;
   const en=typeof FSM!=='undefined'?clamp(FSM.energy,0,1):.6;
-  SPK.Q+=dt*(1/110)*(.55+.9*en)*(1+.6*(Math.random()-.5));
+  SPK.Q+=dt*(1.4/110)*(.55+.9*en)*(1+.6*(Math.random()-.5));
   if(SPK.t0<0&&SPK.Q>SPK.Qc){const s=Math.min(1,.12/Math.max(.12,Math.random()));sparkStart(s);}}
 function sparkStart(s){   // s：放電の大きさ 0.12〜1（省くと冪分布から引く）
   if(!sparkOK()||SPK.t0>0&&now-SPK.t0<.6||now<(SPK.rest||0))return false;
@@ -10412,11 +10425,11 @@ if(typeof UNIT_FACE!=='undefined')UNIT_FACE.ezHeal='happy';
 function bzkStep(dt){
   const B=BZK,mot=typeof DUI==='undefined'||DUI.motion!==false;
   B.strain=Math.max(0,B.strain-dt*(B.st==='idle'?.05:0));B.warn=B.st==='idle'||B.st==='pend'?Math.max(clamp((B.strain-1.8)/2.2,0,1),clamp(((B.shDur||0)-5)/8,0,1)):0;
-  if(B.st==='idle'&&B.warn>.3&&now>B.nx){B.nx=now+2+Math.random()*3/B.warn;bzkSpark(.15+.2*B.warn);}   // 前ぶれ：小さな火花
+  if(B.st==='idle'&&B.warn>.3&&now>B.nx){B.nx=now+(2+Math.random()*3/B.warn)/1.4;bzkSpark(.15+.2*B.warn);}   // 前ぶれ：小さな火花
   if(B.st==='pend'){if(typeof SCAT!=='undefined'&&SCAT.on){SCAT.hold=0;SCAT.RD=Math.min(SCAT.RD||.9,.9);SCAT.kickT=Math.min(SCAT.kickT,performance.now()/1000-(now-B.t0));if(now-B.t0>1.4){SCAT.on=false;SCAT.fresh=true;}}   // 一気に形へ引き戻してから逆上   // 急いで形に戻ってから
     else{B.st='berserk';B.t0=now;B.dur=5+Math.random()*4;B.sum=0;B.nx=now+.35;bzkSnd('mxSurge',.6,.8);bzkSnd('robBlackout',.4,1.3);bzkFace('menace',B.dur+.5);}}
   else if(B.st==='berserk'){B.w=Math.min(1,B.w+dt*3);
-    if(now>B.nx){B.nx=now+.25+Math.random()*.45;const s=.5+Math.random()*.5;B.sum+=bzkSpark(s)||s*.6;
+    if(now>B.nx){B.nx=now+(.25+Math.random()*.45)/1.4;const s=.5+Math.random()*.5;B.sum+=bzkSpark(s)||s*.6;
       if(Math.random()<.5)bzkSnd('plasmaCrack'+((Math.random()*3)|0),.5,.8+Math.random()*.3);
       if(mot&&typeof EYES!=='undefined')EYES.forEach(e=>{try{e.o.x.kick((Math.random()-.5)*260);e.o.y.kick((Math.random()-.5)*200);}catch(_){}});
       if(typeof HAZ!=='undefined'&&HAZ.on&&Math.random()<.3&&typeof hazCrack==='function'){const p=hazImpactPt();HAZ.lastStyle='volt';hazCrack('tree',p[0],p[1],.4+.4*Math.random());if(mot)HAZ.shake={t0:now,dx:p[0]-.5,dy:p[1]-.5,a:3+4*s};}}
