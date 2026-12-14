@@ -3444,6 +3444,42 @@ function glassOverlay(){
     sg.addColorStop(0,'rgba(255,255,255,0)');sg.addColorStop(.5,'rgba(255,255,255,.13)');sg.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=sg;c.fillRect(-W*.12,-W,W*.24,W*3);}
   c.restore();
 }
+/* 振ると BARKRAS がばらばらに散り（離散）、また一つに集まる（収束）（作者の指示「シェイクしたらBARKRASが離散、その後収束、のモーションアルゴリズムを作成」）
+   体の物理（PL：2次元 Yukawa のプラズマ結晶）に合わせた見立て：振られて帯電が急に乱れると、粒どうしの反発が勝って結晶がはじける（クーロン爆発）。
+   揺れが収まると遮蔽が戻って引力の谷が効き、粒が元の並びへ戻る。
+   ・体の絵を 8×8 の粒に分け、粒ごとに位置と速さを持つ。粒はいまの絵をそのまま運ぶ（散っている間も目は動き、まばたきする）
+   ・散る：中心から外向きの速さ＋ばらつき（振りの強さに比例）。空気抵抗のように減速する
+   ・集まる：最後に振ってから 0.35 秒後、中心に近い粒から順に（外側ほど遅れて）元の位置へばねで引かれる。少し行きすぎてから止まる（減衰比 0.75）
+   ・集まる途中は渦の向きの力を少し足して、流体らしくらせんを描いて戻る
+   ・振り続けると散ったまま。MOTION：LOW では散らない */
+const SCAT={on:false,cells:null,N:0,cd:0,kickT:0,pend:0,last:0,src:null,doneSnd:false};
+function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;SCAT.on=true;SCAT.pend+=k;SCAT.kickT=performance.now()/1000;SCAT.doneSnd=false;
+  if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
+function scatPass(d,N){
+  if(!SCAT.on)return;
+  const t=performance.now()/1000,dt=Math.min(.05,Math.max(0,t-(SCAT.last||t)));SCAT.last=t;
+  const cd=Math.max(2,Math.round(8*N/466)),gw=Math.ceil(N/cd),U=466/N;   // 粒の大きさ（ドット）。位置は 466 の座標で持つ
+  if(!SCAT.cells||SCAT.N!==N){SCAT.N=N;SCAT.cd=cd;SCAT.gw=gw;SCAT.cells=new Float32Array(gw*gw*5);}   // [x のずれ, y のずれ, x の速さ, y の速さ, 遅れ]
+  const C=SCAT.cells,n=gw*gw;
+  if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;
+    for(let i=0;i<n;i++){const o=i*5,hx=((i%gw)+.5)*cd*U-233,hy=(((i/gw)|0)+.5)*cd*U-233,r=Math.hypot(hx,hy)||1,sp=(170+260*Math.random())*k,a=(Math.random()-.5)*.9,ca=Math.cos(a),sa=Math.sin(a);
+      C[o+2]+=(hx/r*ca-hy/r*sa)*sp+(Math.random()-.5)*140*k;C[o+3]+=(hx/r*sa+hy/r*ca)*sp+(Math.random()-.5)*140*k-60*k;C[o+4]=.35+.3*Math.min(1,r/233)+Math.random()*.08;}}
+  const since=t-SCAT.kickT,K=70,Z=2*Math.sqrt(K)*.75;let moving=0;
+  for(let i=0;i<n;i++){const o=i*5;let x=C[o],y=C[o+1],vx=C[o+2],vy=C[o+3];
+    if(since<C[o+4]){const f=Math.exp(-2.6*dt);vx*=f;vy*=f;}   // 散っている間：減速だけ
+    else{const sw=Math.max(0,1-(since-C[o+4])/1.2)*4;vx+=(-K*x-Z*vx-sw*y)*dt;vy+=(-K*y-Z*vy+sw*x)*dt;}   // 集まる：ばね＋減衰＋渦
+    x+=vx*dt;y+=vy*dt;
+    if(Math.abs(x)<.25&&Math.abs(y)<.25&&Math.abs(vx)<3&&Math.abs(vy)<3&&since>C[o+4]){x=y=vx=vy=0;}else moving++;
+    C[o]=x;C[o+1]=y;C[o+2]=vx;C[o+3]=vy;}
+  if(!moving){SCAT.on=false;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
+  const L=d.length;if(!SCAT.src||SCAT.src.length!==L)SCAT.src=new Uint8ClampedArray(L);const S=SCAT.src;S.set(d);
+  for(let i=0;i<L;i+=4){d[i]=d[i+1]=d[i+2]=0;}
+  for(let i=0;i<n;i++){const o=i*5,cx=(i%gw)*cd,cy=((i/gw)|0)*cd,dx=Math.round(C[o]/U),dy=Math.round(C[o+1]/U);
+    let lit=false;for(let y=cy;y<cy+cd&&y<N&&!lit;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4;if(S[j]+S[j+1]+S[j+2]>12){lit=true;break;}}
+    if(!lit)continue;
+    for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4;
+      if(S[j]>d[q])d[q]=S[j];if(S[j+1]>d[q+1])d[q+1]=S[j+1];if(S[j+2]>d[q+2])d[q+2]=S[j+2];}}}
+}
 function present(){
   const N=NDOT;let im;
   const sh=burnShift();
@@ -3517,6 +3553,7 @@ function present(){
       if(r<0)r=0;if(g<0)g=0;if(b<0)b=0;}
     d[i]=r>255?255:r;d[i+1]=g>255?255:g;d[i+2]=b>255?255:b;d[i+3]=255;
   }
+  if(!SPLASH.on&&!EXPORT.active)scatPass(d,N);   // 振ると散って、また集まる
   if(!SPLASH.on&&typeof asciiOn==='function'&&asciiOn())asciiPass(d,N);   // MATRIX スキン：本体を ASCII アートの質感で（patch50）
   if(SPLASH.on&&!EXPORT.active)splashWrite(d,N);   // 起動画面も表示のドットで描く
   if(SMOOTH){lowX.putImageData(im,0,0);if(!stat&&typeof sbBioPost==='function')sbBioPost(lowX,N);if(!stat&&typeof sparkPost==='function')sparkPost(lowX,N);if(!stat&&typeof auraPost==='function')auraPost(lowX,N);skinFxPost(lowX,N,im);duiPost(lowX,N);dctx.setTransform(1,0,0,1,0,0);dctx.imageSmoothingEnabled=true;dctx.drawImage(lowC,0,0,CW,CW);if(typeof ezSprPost==='function')ezSprPost(dctx,CW);if(typeof hazPost==='function')hazPost();if(!stat)postDisplay();if(NDOT<466)duiPost(dctx,CW,true);if(typeof ezPost==='function')ezPost(dctx,CW);glassOverlay();burnPost();return;}
@@ -3713,7 +3750,7 @@ function onMotion(e){
   if(!SENSOR.gotOri&&ag&&ag.x!=null){SENSOR.dev=true;const sgn=/iPhone|iPad|iPod/.test(navigator.userAgent)?1:-1;   // 傾きが取れない端末は重力で代用
     SENSOR.devX=clamp(sgn*ag.x/6,-1,1);SENSOR.devY=clamp(-sgn*ag.y/6+.8,-1,1);}
 }
-setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
+setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
 senBtn.addEventListener('click',()=>{
   if(SENSOR.on){SENSOR.on=false;SENSOR.dev=false;window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);
     senBtn.setAttribute('aria-pressed','false');senInfo.textContent='ジャイロを止めました。';return;}
