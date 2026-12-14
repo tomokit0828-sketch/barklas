@@ -3452,13 +3452,16 @@ function glassOverlay(){
    ・集まる：最後に振ってから 0.35 秒後、中心に近い粒から順に（外側ほど遅れて）元の位置へばねで引かれる。少し行きすぎてから止まる（減衰比 0.75）
    ・集まる途中は渦の向きの力を少し足して、流体らしくらせんを描いて戻る
    ・振り続けると散ったまま。MOTION：LOW では散らない */
-/* シェイク：BARKRAS が液体になって画面の中で揺れ、もとの形へ吸い寄せられて戻る
-   粒どうしは押し合って体積を保ち（Clavet ほか 2005 の二重密度）、粘りで寄り合う。丸い画面の縁で止まって跳ね返る
-   重力は端末の傾き（仮想ジャイロではつまみの向き）。端末を振ると、容れ物が動いたぶんだけ中身が取り残される（慣性） */
-const SCAT={cfg:{G:.42,k:.18,kn:.45,r0:.62,sig:.2,bet:.02,lit:60,vol:.3},on:false,n:0,N:0,cd:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0};
-function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;SCAT.pend+=SCAT.on&&t-SCAT.kickT<.5?k*.12:k;SCAT.kickT=t;SCAT.doneSnd=false;   // 振りつづけている間は、はじけを足しすぎない（揺れは端末の動きから入る）
- 
-  if(!SCAT.on&&typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}SCAT.on=true;}
+/* シェイク：BARKRAS がゲルになって画面の中で揺れ、しばらくして もとの形へ戻る
+   粒どうしは押し合って体積を保ち（Clavet ほか 2005 の二重密度）、強い粘りと寄り合う力でひとかたまりに動く。丸い画面の縁で止まって跳ね返る
+   重力は端末の傾き（仮想ジャイロではつまみの向き）。端末を振ると、容れ物が動いたぶんだけ中身が取り残される（慣性）
+   散り方（はじける・溶け落ちる・かたまりで飛ぶ・渦を巻く・噴き上がる）と戻り方（ばらばらに・下から積む・中心から・ぐるりと・渦で）は毎回選び直す */
+const SCAT={cfg:{G:.32,k:.2,kn:.55,r0:.7,sig:.34,bet:.04,lit:60,vol:.27,cell:5},on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
+const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex'];
+function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
+function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;
+  if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
+  SCAT.pend+=SCAT.on&&t-SCAT.kickT<.5?k*.12:k;SCAT.kickT=t;SCAT.doneSnd=false;SCAT.on=true;}   // 振りつづけている間は、はじけを足しすぎない（揺れは端末の動きから入る）
 function scatGrav(){   // 画面の上での重力（1 で真横に倒したとき）
   if(typeof SENSOR==='undefined')return [0,1];
   if(SENSOR.virt)return [SENSOR.tx,SENSOR.ty];
@@ -3466,41 +3469,62 @@ function scatGrav(){   // 画面の上での重力（1 で真横に倒したと�
   return [0,1];   // センサーがないとき：画面の下が下
 }
 function scatBuild(d,N){
-  const cd=Math.max(2,Math.round(8*N/466)),gw=Math.ceil(N/cd),U=466/N,s=cd*U;SCAT.N=N;SCAT.cd=cd;SCAT.gw=gw;SCAT.U=U;SCAT.s=s;
-  const lit=new Uint8Array(gw*gw);
-  const br=new Float32Array(gw*gw),cand=[];
-  for(let cy=0;cy<gw;cy++)for(let cx=0;cx<gw;cx++){let mx=0;for(let y=cy*cd;y<cy*cd+cd&&y<N;y++)for(let x=cx*cd;x<cx*cd+cd&&x<N;x++){const j=(y*N+x)*4,v=d[j]+d[j+1]+d[j+2];if(v>mx)mx=v;}const i=cy*gw+cx;br[i]=mx;if(mx>SCAT.cfg.lit)cand.push(i);}
-  cand.sort((a,b)=>br[b]-br[a]);const cap=Math.floor(Math.PI*226*226/(s*s)*SCAT.cfg.vol);if(cand.length>cap)cand.length=cap;   // 液の量：明るい所から、画面の容れ物に収まる量まで（淡い光の輪は液にしない）
+  const S=SCAT,cd=Math.max(2,Math.round(S.cfg.cell*N/466)),gw=Math.ceil(N/cd),U=466/N,s=cd*U;S.N=N;S.cd=cd;S.gw=gw;S.U=U;S.s=s;
+  const lit=new Uint8Array(gw*gw),br=new Float32Array(gw*gw),cand=[];
+  for(let cy=0;cy<gw;cy++)for(let cx=0;cx<gw;cx++){let mx=0;for(let y=cy*cd;y<cy*cd+cd&&y<N;y++)for(let x=cx*cd;x<cx*cd+cd&&x<N;x++){const j=(y*N+x)*4,v=d[j]+d[j+1]+d[j+2];if(v>mx)mx=v;}const i=cy*gw+cx;br[i]=mx;if(mx>S.cfg.lit)cand.push(i);}
+  cand.sort((a,b)=>br[b]-br[a]);const cap=Math.floor(Math.PI*226*226/(s*s)*S.cfg.vol);if(cand.length>cap)cand.length=cap;   // 量：明るい所から、画面の容れ物に収まるぶんまで（淡い光の輪はゲルにしない）
   const idx=cand.sort((a,b)=>a-b);for(const i of idx)lit[i]=1;
-  const m=idx.length;SCAT.n=m;SCAT.cell=Int32Array.from(idx);SCAT.isP=lit;
-  const A=k=>new Float32Array(m);SCAT.px=A();SCAT.py=A();SCAT.vx=A();SCAT.vy=A();SCAT.hx=A();SCAT.hy=A();SCAT.qx=A();SCAT.qy=A();SCAT.dl=A();SCAT.hr=A();
-  for(let a=0;a<m;a++){const i=idx[a],hx=((i%gw)+.5)*s,hy=(((i/gw)|0)+.5)*s;SCAT.hx[a]=SCAT.px[a]=hx;SCAT.hy[a]=SCAT.py[a]=hy;SCAT.hr[a]=Math.hypot(hx-233,hy-233);SCAT.dl[a]=Math.random()*.22;}
-  SCAT.H=s*1.6;SCAT.gc=Math.ceil(466/SCAT.H)+1;SCAT.head=new Int32Array(SCAT.gc*SCAT.gc);SCAT.next=new Int32Array(m);
-  SCAT.nb=new Int32Array(64);SCAT.nq=new Float32Array(64);SCAT.nx=new Float32Array(64);SCAT.ny=new Float32Array(64);
+  const m=idx.length;S.n=m;S.cell=Int32Array.from(idx);S.isP=lit;
+  const A=()=>new Float32Array(m);S.px=A();S.py=A();S.vx=A();S.vy=A();S.hx=A();S.hy=A();S.qx=A();S.qy=A();S.dl=A();S.hr=A();S.rel=A();S.ww=A();
+  for(let a=0;a<m;a++){const i=idx[a],hx=((i%gw)+.5)*s,hy=(((i/gw)|0)+.5)*s;S.hx[a]=S.px[a]=hx;S.hy[a]=S.py[a]=hy;S.hr[a]=Math.hypot(hx-233,hy-233);}
+  S.H=s*1.6;S.gc=Math.ceil(466/S.H)+1;S.head=new Int32Array(S.gc*S.gc);S.next=new Int32Array(m);
+  S.nb=new Int32Array(64);S.nq=new Float32Array(64);S.nx=new Float32Array(64);S.ny=new Float32Array(64);
+  S.sc=scatPick(SCAT_SC,S.lastSc);S.lastSc=S.sc;S.rt=scatPick(SCAT_RT,S.lastRt);S.lastRt=S.rt;   // 今回の散り方・戻り方
+  S.hold=2.6+Math.random()*1.4;S.RD=1.7+Math.random()*.6;S.damp=.42+Math.random()*.4;S.spin=Math.random()<.5?1:-1;S.ang0=Math.random()*6.283;   // 戻るまでの間・戻る長さ・ぷるんと揺れる強さ・回る向き
+  for(let a=0;a<m;a++){const r=Math.random(),hx=S.hx[a]-233,hy=S.hy[a]-233;let v;
+    if(S.rt==='rise')v=(1-S.hy[a]/466)*.5+r*.05;   // 下から積み上がる
+    else if(S.rt==='center')v=S.hr[a]/233*.5+r*.05;   // 中心から外へ
+    else if(S.rt==='sweep'){let an=(Math.atan2(hy,hx)-S.ang0)*S.spin;an=((an%6.283)+6.283)%6.283;v=an/6.283*.5+r*.05;}   // 時計の針のように、ぐるりと
+    else v=r*.45;
+    S.dl[a]=Math.min(.55,v);}
 }
-function scatStep(w,g){   // 1/60 秒ぶん（速さは 1 コマあたりの距離）
-  const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
-  const C=S.cfg,G=C.G,gx=g[0]*G,gy=g[1]*G,K=.018,Z=2*Math.sqrt(K)*.85,ff=1-w;
-  for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/(1-.22)));ww=ww*ww*(3-2*ww);
-    vx[a]+=gx*ff+(S.hx[a]-px[a])*K*ww-vx[a]*Z*ww;vy[a]+=gy*ff+(S.hy[a]-py[a])*K*ww-vy[a]*Z*ww;}
+function scatInit(k){   // 振った最初の瞬間：今回の散り方で動き出す
+  const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,R=Math.random;k=Math.max(.7,Math.min(1.6,k));
+  const g=scatGrav(),gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm,uy=g[1]/gm;
+  if(S.sc==='burst'){const ox=233+(R()-.5)*140,oy=233+(R()-.5)*140;   // ずれた一点から、はじける
+    for(let a=0;a<m;a++){const hx=px[a]-ox,hy=py[a]-oy,r=Math.hypot(hx,hy)||1,sp=(2.5+4*R())*k,an=(R()-.5)*.8,c=Math.cos(an),s=Math.sin(an);vx[a]=(hx/r*c-hy/r*s)*sp;vy[a]=(hx/r*s+hy/r*c)*sp;}}
+  else if(S.sc==='melt'){for(let a=0;a<m;a++){const down=px[a]*ux+py[a]*uy;S.rel[a]=(1-down/466)*.9+R()*.3;vx[a]=(R()-.5)*.6;vy[a]=(R()-.5)*.6;}}   // 下の方から順に、どろりと崩れ落ちる
+  else if(S.sc==='blobs'){const nb=4+((R()*4)|0),sd=[],bv=[];for(let j=0;j<nb;j++){const a=(R()*m)|0,an=R()*6.283,sp=(3.5+4*R())*k;sd.push([px[a],py[a]]);bv.push([Math.cos(an)*sp,Math.sin(an)*sp]);}   // いくつかの かたまりに ちぎれて飛ぶ
+    for(let a=0;a<m;a++){let bj=0,bd=1e9;for(let j=0;j<nb;j++){const dd=(px[a]-sd[j][0])**2+(py[a]-sd[j][1])**2;if(dd<bd){bd=dd;bj=j;}}vx[a]=bv[bj][0]-(py[a]-sd[bj][1])*.03*S.spin;vy[a]=bv[bj][1]+(px[a]-sd[bj][0])*.03*S.spin;}}
+  else if(S.sc==='swirl'){for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(3+2.5*R())*k*(.45+.55*Math.min(1,r/200));vx[a]=-hy/r*sp*S.spin+hx/r*.9;vy[a]=hx/r*sp*S.spin+hy/r*.9;}}   // 縁に沿って渦を巻く
+  else{for(let a=0;a<m;a++){const up=(5+5*R())*k,sd=(R()-.5)*5*k;vx[a]=-ux*up-uy*sd;vy[a]=-uy*up+ux*sd;S.rel[a]=R()*.15;}}   // 重力と逆へ噴き上がって、降ってくる
+}
+function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの距離）
+  const S=SCAT,C=S.cfg,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,WW=S.ww,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
+  const gx=g[0]*C.G,gy=g[1]*C.G,K=.016,Z=2*Math.sqrt(K)*S.damp,vort=S.rt==='vortex';
+  for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/.45));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww;
+    vx[a]+=gx*f+(S.hx[a]-px[a])*K*ww-vx[a]*Z*ww;vy[a]+=gy*f+(S.hy[a]-py[a])*K*ww-vy[a]*Z*ww;
+    if(vort&&ww>0&&ww<1){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1,q=ww*f*1.4*S.spin;vx[a]-=dy/r*q;vy[a]+=dx/r*q;}}   // 渦を巻きながら戻る
   head.fill(-1);for(let a=0;a<m;a++){const c=Math.min(gc-1,Math.max(0,(px[a]/H)|0))+Math.min(gc-1,Math.max(0,(py[a]/H)|0))*gc;next[a]=head[c];head[c]=a;}
-  const nb=S.nb,nq=S.nq,nx=S.nx,ny=S.ny,sig=C.sig*ff,bet=C.bet*ff;
-  for(let a=0;a<m;a++){const cx=(px[a]/H)|0,cy=(py[a]/H)|0;   // 粘り：近づいてくる相手とは速さをならす
+  const nb=S.nb,nq=S.nq,nx=S.nx,ny=S.ny,sig=C.sig,bet=C.bet;
+  for(let a=0;a<m;a++){const cx=(px[a]/H)|0,cy=(py[a]/H)|0;   // 粘り：近づいてくる相手とは速さをならす（ゲルのように まとまって動く）
     for(let yy=cy-1;yy<=cy+1;yy++){if(yy<0||yy>=gc)continue;for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||xx>=gc)continue;for(let b=head[yy*gc+xx];b>=0;b=next[b]){if(b<=a)continue;
       const dx=px[b]-px[a],dy=py[b]-py[a],r=Math.hypot(dx,dy);if(r>=H||r<1e-4)continue;const q=r/H,ux=dx/r,uy=dy/r,u=(vx[a]-vx[b])*ux+(vy[a]-vy[b])*uy;
-      if(u>0){const I=.5*(1-q)*(sig*u+bet*u*u);vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}}}}}
+      if(u>0){const I=Math.min(.5*u,.5*(1-q)*(sig*u+bet*u*u));vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}}}}}
   for(let a=0;a<m;a++){S.qx[a]=px[a];S.qy[a]=py[a];px[a]+=vx[a];py[a]+=vy[a];}
-  const k=C.k*ff,kn=C.kn*ff,r0=C.r0;
-  if(ff>.01)for(let a=0;a<m;a++){const cx=(px[a]/H)|0,cy=(py[a]/H)|0;let c=0,rho=0,rn=0;   // 押し合い：詰まると広がり、近すぎる相手を押しのける
+  const k=C.k,kn=C.kn,r0=C.r0;
+  for(let a=0;a<m;a++){const ff=1-WW[a]*WW[a];if(ff<.01)continue;   // 戻る間も しばらく押し合いを残す（すき間を作らない）
+   const cx=(px[a]/H)|0,cy=(py[a]/H)|0;let c=0,rho=0,rn=0;   // 押し合い：詰まると広がり、まばらだと寄り合う
     for(let yy=cy-1;yy<=cy+1;yy++){if(yy<0||yy>=gc)continue;for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||xx>=gc)continue;for(let b=head[yy*gc+xx];b>=0&&c<64;b=next[b]){if(b===a)continue;
       const dx=px[b]-px[a],dy=py[b]-py[a],r=Math.hypot(dx,dy);if(r>=H)continue;const q=r/H,o=1-q;rho+=o*o;rn+=o*o*o;if(r<1e-4){nx[c]=Math.random()-.5;ny[c]=Math.random()-.5;}else{nx[c]=dx/r;ny[c]=dy/r;}nq[c]=o;nb[c++]=b;}}}
-    const P=k*(rho-r0),Pn=kn*rn;let sx=0,sy=0;
-    for(let e=0;e<c;e++){const o=nq[e],D=H*.5*(P*o+Pn*o*o)*.5,b=nb[e];px[b]+=D*nx[e];py[b]+=D*ny[e];sx+=D*nx[e];sy+=D*ny[e];}
+    const P=k*(rho-r0)*ff,Pn=kn*rn*ff;let sx=0,sy=0;
+    for(let e=0;e<c;e++){const o=nq[e],D=H*.25*(P*o+Pn*o*o),b=nb[e];px[b]+=D*nx[e];py[b]+=D*ny[e];sx+=D*nx[e];sy+=D*ny[e];}
     px[a]-=sx;py[a]-=sy;}
   let hit=0;
-  for(let a=0;a<m;a++){let x=px[a]-R0,y=py[a]-R0,r=Math.hypot(x,y);let nvx=px[a]-S.qx[a],nvy=py[a]-S.qy[a];const Ra=Math.max(Rw,S.hr[a]+.5);   // 縁の近くが家の粒は、家までは行ける
-    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=1.3*vn*ux;nvy-=1.3*vn*uy;nvx*=.96;nvy*=.96;}}   // 縁：外向きの速さを 3 割だけ跳ね返し、沿う向きは少し滑らせる
-    const sp=Math.hypot(nvx,nvy);if(sp>26){nvx*=26/sp;nvy*=26/sp;}
+  for(let a=0;a<m;a++){if(S.rel[a]>te){px[a]=S.hx[a];py[a]=S.hy[a];vx[a]=vy[a]=0;continue;}   // まだ崩れていない所は、もとの位置で待つ
+    let x=px[a]-R0,y=py[a]-R0,r=Math.hypot(x,y);let nvx=px[a]-S.qx[a],nvy=py[a]-S.qy[a];const Ra=Math.max(Rw,S.hr[a]+.5);   // 縁の近くが家の粒は、家までは行ける
+    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=1.35*vn*ux;nvy-=1.35*vn*uy;nvx*=.94;nvy*=.94;}}   // 縁：外向きの速さを 3 割ほど跳ね返し、沿う向きは少し滑らせる
+    const sp=Math.hypot(nvx,nvy);if(sp>24){nvx*=24/sp;nvy*=24/sp;}
     vx[a]=nvx;vy[a]=nvy;}
   return hit;
 }
@@ -3510,34 +3534,40 @@ function scatPass(d,N){
   const t=performance.now()/1000,dt=Math.min(.1,Math.max(0,t-(SCAT.last||t)));SCAT.last=t;
   if(!SCAT.px||SCAT.N!==N||SCAT.fresh){SCAT.fresh=false;scatBuild(d,N);SCAT.acc=0;}
   const m=SCAT.n,px=SCAT.px,py=SCAT.py,vx=SCAT.vx,vy=SCAT.vy;
-  if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;   // 振った瞬間：中心から外へはじける
-    for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(3+4.5*Math.random())*k,an=(Math.random()-.5)*.9,ca=Math.cos(an),sa=Math.sin(an);
-      vx[a]+=(hx/r*ca-hy/r*sa)*sp+(Math.random()-.5)*2*k;vy[a]+=(hx/r*sa+hy/r*ca)*sp+(Math.random()-.5)*2*k;}}
+  if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;
+    if(SCAT.first){SCAT.first=false;scatInit(k);}
+    else for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(1.5+3*Math.random())*k;vx[a]+=hx/r*sp+(Math.random()-.5)*1.5*k;vy[a]+=hy/r*sp+(Math.random()-.5)*1.5*k;}}   // 振り足したとき：軽く揺さぶる
   if(J&&(J.jx||J.jy)){const ix=J.jx/60,iy=J.jy/60;J.jx=J.jy=0;for(let a=0;a<m;a++){vx[a]+=ix;vy[a]+=iy;}if(Math.hypot(ix,iy)>2.5)SCAT.kickT=Math.max(SCAT.kickT,t-.6);}   // 端末が動いたぶん、中身は逆へ取り残される
-  const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-1.3)/.9)),g=scatGrav();   // 振るのをやめて 1.3 秒たつと、0.9 秒かけて形へ吸い寄せる
-  SCAT.acc+=dt;let st=0,hit=0;while(SCAT.acc>=1/60&&st<4){hit=Math.max(hit,scatStep(w,g));SCAT.acc-=1/60;st++;}if(st>=4)SCAT.acc=0;
-  if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.35,.06+hit*.012),1.25+Math.random()*.3);}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
+  const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-SCAT.hold)/SCAT.RD)),g=scatGrav(),te=t-SCAT.t0;   // 振るのをやめてしばらくすると、形へ吸い寄せる
+  SCAT.acc+=dt;let st=0,hit=0;while(SCAT.acc>=1/60&&st<4){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=4)SCAT.acc=0;
+  if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.3,.05+hit*.01),1.25+Math.random()*.3);}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
   let far=0,mean=0;for(let a=0;a<m;a++){const e=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);mean+=e;if(w>=1){const f=e+Math.abs(vx[a])*4+Math.abs(vy[a])*4;if(f>far)far=f;}}mean/=Math.max(1,m);
-  if(w>=1&&(far<.6||since>6)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
+  if(w>=1&&(far<.6||since>SCAT.hold+SCAT.RD+4)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
   const L=d.length;if(!SCAT.src||SCAT.src.length!==L)SCAT.src=new Uint8ClampedArray(L);const S=SCAT.src;S.set(d);
-  const cd=SCAT.cd,gw=SCAT.gw,U=SCAT.U,isP=SCAT.isP,mix=w<=0?0:Math.max(0,Math.min(1,1-(mean-1.5)/16)),sharp=mix*mix*(3-2*mix);   // 液体の絵 → もとの絵（粒がほぼ家に着いてから入れ替える）
+  const cd=SCAT.cd,gw=SCAT.gw,U=SCAT.U,isP=SCAT.isP,mix=w<=0?0:Math.max(0,Math.min(1,1-(mean-.6)/6)),sharp=mix*mix*(3-2*mix);   // ゲルの絵 → もとの絵（粒がほぼ家に着いてから入れ替える）
   for(let i=0;i<L;i+=4){d[i]=d[i+1]=d[i+2]=0;}
-  if(sharp<1){   // 液体：粒の色を柔らかく塗り重ね、濃い所だけを面にする（縁は少し明るく、表面張力の照り）
-    const NN=N*N;if(!SCAT.fw||SCAT.fw.length!==NN){SCAT.fw=new Float32Array(NN);SCAT.fc=new Float32Array(NN*3);}const FW=SCAT.fw,FC=SCAT.fc;FW.fill(0);FC.fill(0);
-    const rr=cd*1.7,r2=rr*rr,ri=Math.ceil(rr);
-    for(let a=0;a<m;a++){const i=SCAT.cell[a],cx=(i%gw)*cd,cy=((i/gw)|0)*cd;let R=0,Gc=0,B=0,wt=0;
-      for(let y=cy;y<cy+cd&&y<N;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4,v=S[j]+S[j+1]+S[j+2];if(v>12){R+=S[j]*v;Gc+=S[j+1]*v;B+=S[j+2]*v;wt+=v;}}
-      if(wt<=0)continue;R/=wt;Gc/=wt;B/=wt;const mxc=Math.max(R,Gc,B,1),bo=Math.min(1.6,200/mxc);R*=bo;Gc*=bo;B*=bo;   // 暗いかけらも、液の色としては はっきりさせる
-      const X=px[a]/U,Y=py[a]/U,x0=Math.max(0,Math.floor(X-ri)),x1=Math.min(N-1,Math.ceil(X+ri)),y0=Math.max(0,Math.floor(Y-ri)),y1=Math.min(N-1,Math.ceil(Y+ri));
-      for(let y=y0;y<=y1;y++){const dy=y+.5-Y;for(let x=x0;x<=x1;x++){const dx=x+.5-X,q=(dx*dx+dy*dy)/r2;if(q>=1)continue;const k=(1-q)*(1-q),o=y*N+x;FW[o]+=k;FC[o*3]+=k*R;FC[o*3+1]+=k*Gc;FC[o*3+2]+=k*B;}}}
-    const T=.42,lo=T-.16,amp=1-sharp;
-    for(let o=0,j=0;o<NN;o++,j+=4){const f=FW[o];if(f<=lo)continue;const al=f>=T+.16?1:(f-lo)/.32,ed=1+.55*Math.max(0,1-(f-T)/.9),k=al*ed*amp/f;   // 面の縁ほど明るい
-      d[j]=Math.min(255,FC[o*3]*k);d[j+1]=Math.min(255,FC[o*3+1]*k);d[j+2]=Math.min(255,FC[o*3+2]*k);}
-  }
+  if(sharp<1)scatGel(d,N,S,1-sharp);
   if(sharp>0){const blit=(i,dx,dy,al)=>{const cx=(i%gw)*cd,cy=((i/gw)|0)*cd;for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4,r=S[j]*al,gg=S[j+1]*al,b=S[j+2]*al;
       if(r>d[q])d[q]=r;if(gg>d[q+1])d[q+1]=gg;if(b>d[q+2])d[q+2]=b;}}};
     for(let i=0;i<gw*gw;i++)if(!isP[i])blit(i,0,0,sharp);   // 散ったあとに光りはじめた所も、戻り際に溶けこませる
     for(let a=0;a<m;a++)blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),sharp);}
+}
+/* ゲルの絵：粒の色を柔らかく塗り重ねて面にし、厚みから傾きを出して照らす（左上の光・つやの照り返し・薄い縁は明るく透ける） */
+function scatGel(d,N,S,amp){
+  const P=SCAT,m=P.n,cd=P.cd,gw=P.gw,U=P.U,NN=N*N;if(!P.fw||P.fw.length!==NN){P.fw=new Float32Array(NN);P.fc=new Float32Array(NN*3);}const FW=P.fw,FC=P.fc;FW.fill(0);FC.fill(0);
+  const rr=Math.max(2.2,cd*1.9),r2=rr*rr,ri=Math.ceil(rr);
+  for(let a=0;a<m;a++){const i=P.cell[a],cx=(i%gw)*cd,cy=((i/gw)|0)*cd;let R=0,G=0,B=0,wt=0;
+    for(let y=cy;y<cy+cd&&y<N;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4,v=S[j]+S[j+1]+S[j+2];if(v>12){R+=S[j]*v;G+=S[j+1]*v;B+=S[j+2]*v;wt+=v;}}
+    if(wt<=0)continue;R/=wt;G/=wt;B/=wt;const mx=Math.max(R,G,B,1),bo=Math.min(1.6,190/mx);R*=bo;G*=bo;B*=bo;
+    const X=P.px[a]/U,Y=P.py[a]/U,x0=Math.max(0,Math.floor(X-ri)),x1=Math.min(N-1,Math.ceil(X+ri)),y0=Math.max(0,Math.floor(Y-ri)),y1=Math.min(N-1,Math.ceil(Y+ri));
+    for(let y=y0;y<=y1;y++){const dy=y+.5-Y;for(let x=x0;x<=x1;x++){const dx=x+.5-X,q=(dx*dx+dy*dy)/r2;if(q>=1)continue;const k=(1-q)*(1-q),o=y*N+x;FW[o]+=k;FC[o*3]+=k*R;FC[o*3+1]+=k*G;FC[o*3+2]+=k*B;}}}
+  const T=.5,lo=T-.2,gs=1.6/Math.max(1,rr*.5),Lx=-.45,Ly=-.62,Lz=.64,Hx=Lx*.5,Hy=Ly*.5,Hz=(Lz+1)*.5,Hn=Math.hypot(Hx,Hy,Hz);
+  for(let y=1;y<N-1;y++)for(let x=1,o=y*N+1;x<N-1;x++,o++){const f=FW[o];if(f<=lo)continue;
+    const al=f>=T+.2?1:(f-lo)/.4,hc=v=>v>2.4?2.4:v;   // 厚みは 2.4 で頭打ち（中は平らで、縁で丸く落ちる）
+    const nx=(hc(FW[o-1])-hc(FW[o+1]))*gs,ny=(hc(FW[o-N])-hc(FW[o+N]))*gs,nl=Math.hypot(nx,ny,1),ndl=(nx*Lx+ny*Ly+Lz)/nl;
+    let sp=Math.max(0,(nx*Hx+ny*Hy+Hz)/(nl*Hn));sp*=sp;sp*=sp;sp*=sp;sp*=sp;sp*=sp;   // つや（32乗）
+    const th=Math.min(1,f/2.2),body=(.5+.5*Math.max(0,ndl))*(.62+.38*th)+.35*(1-th),k=al*amp*body/f,spc=sp*al*amp*235,j=o*4;   // 薄い縁は明るく透け、厚い所は色が深い
+    d[j]=Math.min(255,FC[o*3]*k+spc);d[j+1]=Math.min(255,FC[o*3+1]*k+spc*.92);d[j+2]=Math.min(255,FC[o*3+2]*k+spc);}
 }
 function present(){
   const N=NDOT;let im;
