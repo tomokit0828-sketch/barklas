@@ -3460,8 +3460,12 @@ const SCAT={cfg:{G:.34,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:60,vol:.27,cell:3}
 const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex'];
 function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
 function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;
-  if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
-  SCAT.pend+=SCAT.on&&t-SCAT.kickT<.5?k*.12:k;SCAT.kickT=t;SCAT.doneSnd=false;SCAT.on=true;}   // 振りつづけている間は、はじけを足しすぎない（揺れは端末の動きから入る）
+  if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;SCAT.agit=0;if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
+  const cont=SCAT.on&&t-SCAT.kickT<.5;SCAT.pend+=cont?k*.12:k;SCAT.agit=Math.min(1.2,(SCAT.agit||0)+.3*k*(cont?.35:1));SCAT.kickT=t;SCAT.doneSnd=false;SCAT.on=true;}
+/* かき混ぜた量：振る・揺する・ひねるほど たまり、たまった所までが液体になる（少しなら ぷるんと揺れるだけ、強く長く振ると全部とける） */
+function scatStir(e){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;
+  if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;SCAT.agit=0;SCAT.on=true;SCAT.doneSnd=false;}
+  SCAT.agit=Math.min(1.2,(SCAT.agit||0)+e);if(e>.004)SCAT.kickT=t;}   // 振りつづけている間は、はじけを足しすぎない（揺れは端末の動きから入る）
 function scatGrav(){   // 画面の上での重力（1 で真横に倒したとき）
   if(typeof SENSOR==='undefined')return [0,1];
   if(SENSOR.virt)return [SENSOR.tx,SENSOR.ty];
@@ -3476,7 +3480,10 @@ function scatBuild(d,N){
   const idx=cand.sort((a,b)=>a-b);for(const i of idx)lit[i]=1;
   const m=idx.length;S.n=m;S.cell=Int32Array.from(idx);S.isP=lit;
   const A=()=>new Float32Array(m);S.px=A();S.py=A();S.vx=A();S.vy=A();S.hx=A();S.hy=A();S.qx=A();S.qy=A();S.dl=A();S.hr=A();S.rel=A();S.ww=A();
-  for(let a=0;a<m;a++){const i=idx[a],hx=((i%gw)+.5)*s,hy=(((i/gw)|0)+.5)*s;S.hx[a]=S.px[a]=hx;S.hy[a]=S.py[a]=hy;S.hr[a]=Math.hypot(hx-233,hy-233);}
+  S.th=A();S.lv=A();const f1=Math.random()*6.28,f2=Math.random()*6.28,f3=Math.random()*6.28;
+  for(let a=0;a<m;a++){const i=idx[a],hx=((i%gw)+.5)*s,hy=(((i/gw)|0)+.5)*s;S.hx[a]=S.px[a]=hx;S.hy[a]=S.py[a]=hy;S.hr[a]=Math.hypot(hx-233,hy-233);
+    const n=.5+.28*Math.sin(hx*.031+f1)*Math.sin(hy*.027+f2)+.22*Math.sin((hx+hy)*.019+f3);   // どこから とけるか：なめらかなむら＋淡い所ほど先に＋少しのばらつき
+    S.th[a]=Math.max(.04,Math.min(1,.12+.62*n-.28*(1-Math.min(1,br[i]/600))+(Math.random()-.5)*.1));}
   S.H=s*1.6;S.gc=Math.ceil(466/S.H)+1;S.head=new Int32Array(S.gc*S.gc);S.next=new Int32Array(m);
   S.nb=new Int32Array(64);S.nq=new Float32Array(64);S.nx=new Float32Array(64);S.ny=new Float32Array(64);
   S.sc=scatPick(SCAT_SC,S.lastSc);S.lastSc=S.sc;S.rt=scatPick(SCAT_RT,S.lastRt);S.lastRt=S.rt;   // 今回の散り方・戻り方
@@ -3488,8 +3495,8 @@ function scatBuild(d,N){
     else v=r*.45;
     S.dl[a]=Math.min(.55,v);}
 }
-function scatInit(k){   // 振った最初の瞬間：今回の散り方で動き出す
-  const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,R=Math.random;k=Math.max(.7,Math.min(1.6,k));
+function scatInit(k){   // 振った最初の瞬間：今回の散り方で動き出す（とけていない所は、少し揺れるだけ）
+  const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,R=Math.random;k=Math.max(.7,Math.min(1.6,k));scatLv();
   const g=scatGrav(),gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm,uy=g[1]/gm;
   if(S.sc==='burst'){const ox=233+(R()-.5)*140,oy=233+(R()-.5)*140;   // ずれた一点から、はじける
     for(let a=0;a<m;a++){const hx=px[a]-ox,hy=py[a]-oy,r=Math.hypot(hx,hy)||1,sp=(2.5+4*R())*k,an=(R()-.5)*.8,c=Math.cos(an),s=Math.sin(an);vx[a]=(hx/r*c-hy/r*s)*sp;vy[a]=(hx/r*s+hy/r*c)*sp;}}
@@ -3498,12 +3505,16 @@ function scatInit(k){   // 振った最初の瞬間：今回の散り方で動�
     for(let a=0;a<m;a++){let bj=0,bd=1e9;for(let j=0;j<nb;j++){const dd=(px[a]-sd[j][0])**2+(py[a]-sd[j][1])**2;if(dd<bd){bd=dd;bj=j;}}vx[a]=bv[bj][0]-(py[a]-sd[bj][1])*.03*S.spin;vy[a]=bv[bj][1]+(px[a]-sd[bj][0])*.03*S.spin;}}
   else if(S.sc==='swirl'){for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(3+2.5*R())*k*(.45+.55*Math.min(1,r/200));vx[a]=-hy/r*sp*S.spin+hx/r*.9;vy[a]=hx/r*sp*S.spin+hy/r*.9;}}   // 縁に沿って渦を巻く
   else{for(let a=0;a<m;a++){const up=(5+5*R())*k,sd=(R()-.5)*5*k;vx[a]=-ux*up-uy*sd;vy[a]=-uy*up+ux*sd;S.rel[a]=R()*.15;}}   // 重力と逆へ噴き上がって、降ってくる
+  for(let a=0;a<m;a++){const q=.15+.85*S.lv[a];vx[a]*=q;vy[a]*=q;if(S.lv[a]<.5)S.rel[a]=0;}
 }
+function scatLv(){const S=SCAT,ag=S.agit||0;for(let a=0;a<S.n;a++){let v=(ag-S.th[a])/.15;v=v<0?0:v>1?1:v;S.lv[a]=v*v*(3-2*v);}}   // 粒ごとの とけ具合（0 かたまり〜1 液体）
+
 function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの距離）。近い相手の組は 1 度だけ探して使い回す
   const S=SCAT,C=S.cfg,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,WW=S.ww,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
-  const gx=g[0]*C.G,gy=g[1]*C.G,K=.007,Z=2*Math.sqrt(K)*S.damp,vort=S.rt==='vortex';
-  for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/.45));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww;
-    vx[a]+=gx*f+(S.hx[a]-px[a])*K*ww-vx[a]*Z*ww;vy[a]+=gy*f+(S.hy[a]-py[a])*K*ww-vy[a]*Z*ww;
+  const gx=g[0]*C.G,gy=g[1]*C.G,K=.007,Z=2*Math.sqrt(K)*S.damp,Kb=.12,Zb=2*Math.sqrt(Kb)*.28,vort=S.rt==='vortex',LV=S.lv;
+  for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/.45));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww,lv=LV[a],bd=1-lv;   // とけていない所は、もとの形に強くつながれて ぷるんと揺れ、とけかけは垂れる
+    const Ks=K*ww+Kb*bd*bd*f,Zs=Z*ww+Zb*bd*f,gf=f*(.1+.9*lv);
+    vx[a]+=gx*gf+(S.hx[a]-px[a])*Ks-vx[a]*Zs;vy[a]+=gy*gf+(S.hy[a]-py[a])*Ks-vy[a]*Zs;
     if(vort&&ww>0&&ww<1){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1,q=ww*f*1.4*S.spin;vx[a]-=dy/r*q;vy[a]+=dx/r*q;}}   // 渦を巻きながら戻る
   head.fill(-1);for(let a=0;a<m;a++){const c=Math.min(gc-1,Math.max(0,(px[a]/H)|0))+Math.min(gc-1,Math.max(0,(py[a]/H)|0))*gc;next[a]=head[c];head[c]=a;}
   const HL=H*1.2,HL2=HL*HL;if(!S.pa||S.pa.length<m*14){S.pa=new Int32Array(m*14);S.pb=new Int32Array(m*14);}const pa=S.pa,pb=S.pb,cap=pa.length;let np=0;
@@ -3537,35 +3548,38 @@ function scatPass(d,N){
   const m=SCAT.n,px=SCAT.px,py=SCAT.py,vx=SCAT.vx,vy=SCAT.vy;
   if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;
     if(SCAT.first){SCAT.first=false;scatInit(k);}
-    else for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(1.5+3*Math.random())*k;vx[a]+=hx/r*sp+(Math.random()-.5)*1.5*k;vy[a]+=hy/r*sp+(Math.random()-.5)*1.5*k;}}   // 振り足したとき：軽く揺さぶる
-  if(J&&J.on&&J.wz&&t-(J.wzT||0)<.2){const ph=J.wz*dt*.85,c=Math.cos(ph),sn=Math.sin(ph);   // 端末を画面の向きのまま回すと、中身は回らずに残る（画面から見ると逆へ回る）
-    for(let a=0;a<m;a++){const x=px[a]-233,y=py[a]-233;px[a]=233+x*c-y*sn;py[a]=233+x*sn+y*c;const u=vx[a],v=vy[a];vx[a]=u*c-v*sn;vy[a]=u*sn+v*c;}}
-  if(J&&(J.jx||J.jy)){const ix=J.jx/60,iy=J.jy/60;J.jx=J.jy=0;for(let a=0;a<m;a++){vx[a]+=ix;vy[a]+=iy;}if(Math.hypot(ix,iy)>2.5)SCAT.kickT=Math.max(SCAT.kickT,t-.6);}   // 端末が動いたぶん、中身は逆へ取り残される
-  const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-SCAT.hold)/SCAT.RD)),g=scatGrav(),te=t-SCAT.t0;   // 振るのをやめてしばらくすると、形へ吸い寄せる
+    else for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(1.5+3*Math.random())*k*(.4+.6*SCAT.lv[a]);vx[a]+=hx/r*sp+(Math.random()-.5)*1.5*k;vy[a]+=hy/r*sp+(Math.random()-.5)*1.5*k;}}   // 振り足したとき：軽く揺さぶる
+  if(J&&J.on&&J.wz&&t-(J.wzT||0)<.2){const ph0=J.wz*dt*.85;SCAT.agit=Math.min(1.2,SCAT.agit+Math.abs(J.wz)*dt*.05);   // 端末を画面の向きのまま回すと、とけた中身は回らずに残る（画面から見ると逆へ回る）。ひねるのも かき混ぜ
+    for(let a=0;a<m;a++){const ph=ph0*SCAT.lv[a];if(!ph)continue;const c=Math.cos(ph),sn=Math.sin(ph),x=px[a]-233,y=py[a]-233;px[a]=233+x*c-y*sn;py[a]=233+x*sn+y*c;const u=vx[a],v=vy[a];vx[a]=u*c-v*sn;vy[a]=u*sn+v*c;}}
+  if(J&&(J.jx||J.jy)){const ix=J.jx/60,iy=J.jy/60,im=Math.hypot(ix,iy);J.jx=J.jy=0;for(let a=0;a<m;a++){vx[a]+=ix;vy[a]+=iy;}SCAT.agit=Math.min(1.2,SCAT.agit+im*.004);if(im>2.5)SCAT.kickT=Math.max(SCAT.kickT,t-.6);}   // 端末が動いたぶん、中身は逆へ取り残される（揺するほど とける）
+  scatLv();let lvm=0;for(let a=0;a<m;a++)lvm+=SCAT.lv[a];lvm/=Math.max(1,m);
+  const ag=Math.min(1,SCAT.agit),hold=SCAT.hold*(.25+.75*ag),RD=SCAT.RD*(.5+.5*ag);   // 少し揺すっただけなら早く、とけきるほどなら ゆっくり戻る
+  const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-hold)/RD)),g=scatGrav(),te=t-SCAT.t0;   // 振るのをやめてしばらくすると、形へ吸い寄せる
   SCAT.acc+=dt;let st=0,hit=0;while(SCAT.acc>=1/60&&st<4){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=4)SCAT.acc=0;
   if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.3,.05+hit*.01),1.25+Math.random()*.3);}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
   let far=0,mean=0;for(let a=0;a<m;a++){const e=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);mean+=e;if(w>=1){const f=e+Math.abs(vx[a])*4+Math.abs(vy[a])*4;if(f>far)far=f;}}mean/=Math.max(1,m);
-  if(w>=1&&(far<.6||since>SCAT.hold+SCAT.RD+4)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
+  if(w>=1&&(far<.6||since>hold+RD+4)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
   const L=d.length;if(!SCAT.src||SCAT.src.length!==L)SCAT.src=new Uint8ClampedArray(L);const S=SCAT.src;S.set(d);
   const cd=SCAT.cd,gw=SCAT.gw,U=SCAT.U,isP=SCAT.isP,mix=w<=0?0:Math.max(0,Math.min(1,1-(mean-.6)/6)),sharp=mix*mix*(3-2*mix);   // ゲルの絵 → もとの絵（粒がほぼ家に着いてから入れ替える）
   for(let i=0;i<L;i+=4){d[i]=d[i+1]=d[i+2]=0;}
-  if(sharp<1)scatGel(d,N,S,1-sharp);
-  if(sharp>0){const blit=(i,dx,dy,al)=>{const cx=(i%gw)*cd,cy=((i/gw)|0)*cd;for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4,r=S[j]*al,gg=S[j+1]*al,b=S[j+2]*al;
+  if(!SCAT.lw||SCAT.lw.length!==m)SCAT.lw=new Float32Array(m);const LW=SCAT.lw;let anyL=false;for(let a=0;a<m;a++){LW[a]=SCAT.lv[a]*(1-sharp);if(LW[a]>.01)anyL=true;}   // 液体として描く重み
+  if(anyL)scatGel(d,N,S,1,LW);
+  {const blit=(i,dx,dy,al)=>{const cx=(i%gw)*cd,cy=((i/gw)|0)*cd;for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4,r=S[j]*al,gg=S[j+1]*al,b=S[j+2]*al;
       if(r>d[q])d[q]=r;if(gg>d[q+1])d[q+1]=gg;if(b>d[q+2])d[q+2]=b;}}};
-    for(let i=0;i<gw*gw;i++)if(!isP[i])blit(i,0,0,sharp);   // 散ったあとに光りはじめた所も、戻り際に溶けこませる
-    for(let a=0;a<m;a++)blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),sharp);}
+    const glow=Math.max(sharp,1-Math.min(1,lvm*1.4));if(glow>.01)for(let i=0;i<gw*gw;i++)if(!isP[i])blit(i,0,0,glow);   // 淡い光は、とけた量に応じて薄れ、戻り際に溶けこむ
+    for(let a=0;a<m;a++){const cw=Math.max(sharp,1-SCAT.lv[a]);if(cw>.01)blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw);}}   // とけていない所は、もとの絵のまま動く
 }
 /* 液体の絵：粒の色を柔らかく塗り重ねて面にし、厚みから傾きを出して照らす（左上の光・つやの照り返し・薄い縁は明るく透ける）
    ドットが多いときは、厚みと色を半分の細かさで集めて、なめらかに引き伸ばして照らす（重さを 1/4 に） */
-function scatGel(d,N,S,amp){
+function scatGel(d,N,S,amp,LW){
   const P=SCAT,m=P.n,cd=P.cd,gw=P.gw,U=P.U,F=N>=300?2:1,M=Math.ceil(N/F),MM=M*M;
   if(!P.fw||P.fw.length!==MM){P.fw=new Float32Array(MM);P.fc=new Float32Array(MM*3);}const FW=P.fw,FC=P.fc;FW.fill(0);FC.fill(0);
   const rr=Math.max(2.2,cd*2.1)/F,r2=rr*rr,ri=Math.ceil(rr);
   for(let a=0;a<m;a++){const i=P.cell[a],cx=(i%gw)*cd,cy=((i/gw)|0)*cd;let R=0,G=0,B=0,wt=0;
     for(let y=cy;y<cy+cd&&y<N;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4,v=S[j]+S[j+1]+S[j+2];if(v>12){R+=S[j]*v;G+=S[j+1]*v;B+=S[j+2]*v;wt+=v;}}
-    if(wt<=0)continue;R/=wt;G/=wt;B/=wt;const mx=Math.max(R,G,B,1),bo=Math.min(1.6,190/mx);R*=bo;G*=bo;B*=bo;
+    const lw=LW?LW[a]:1;if(wt<=0||lw<=.01)continue;R/=wt;G/=wt;B/=wt;const mx=Math.max(R,G,B,1),bo=Math.min(1.6,190/mx);R*=bo;G*=bo;B*=bo;
     const X=P.px[a]/U/F,Y=P.py[a]/U/F,x0=Math.max(0,Math.floor(X-ri)),x1=Math.min(M-1,Math.ceil(X+ri)),y0=Math.max(0,Math.floor(Y-ri)),y1=Math.min(M-1,Math.ceil(Y+ri));
-    for(let y=y0;y<=y1;y++){const dy=y+.5-Y;for(let x=x0;x<=x1;x++){const dx=x+.5-X,q=(dx*dx+dy*dy)/r2;if(q>=1)continue;const k=(1-q)*(1-q),o=y*M+x;FW[o]+=k;FC[o*3]+=k*R;FC[o*3+1]+=k*G;FC[o*3+2]+=k*B;}}}
+    for(let y=y0;y<=y1;y++){const dy=y+.5-Y;for(let x=x0;x<=x1;x++){const dx=x+.5-X,q=(dx*dx+dy*dy)/r2;if(q>=1)continue;const k=(1-q)*(1-q)*lw,o=y*M+x;FW[o]+=k;FC[o*3]+=k*R;FC[o*3+1]+=k*G;FC[o*3+2]+=k*B;}}}
   const T=.5,lo=T-.2,gs=1.6/Math.max(1,rr*.5),Lx=-.45,Ly=-.62,Lz=.64,Hx=Lx*.5,Hy=Ly*.5,Hz=(Lz+1)*.5,Hn=Math.hypot(Hx,Hy,Hz),hc=v=>v>2.4?2.4:v;   // 厚みは 2.4 で頭打ち（中は平らで、縁で丸く落ちる）
   for(let y=1;y<N-1;y++){const fy=(y+.5)/F-.5,yi=Math.max(1,Math.min(M-2,Math.floor(fy))),ty=Math.max(0,Math.min(1,fy-yi));
     for(let x=1;x<N-1;x++){const fx=(x+.5)/F-.5,xi=Math.max(1,Math.min(M-2,Math.floor(fx))),tx=Math.max(0,Math.min(1,fx-xi)),o=yi*M+xi;
@@ -3865,7 +3879,7 @@ function onMotion(e){
   if(!SENSOR.gotOri&&ag&&ag.x!=null){const m=Math.hypot(ag.x,ag.y,ag.z)||9.8;senGrav(-sgn*ag.x/m,-sgn*ag.y/m,-sgn*ag.z/m,t);}   // 傾きが取れない端末は重力で代用
 }
 try{(screen.orientation||{}).addEventListener?screen.orientation.addEventListener('change',senRecenter):window.addEventListener('orientationchange',senRecenter);}catch(e){}   // 縦横を変えたら、持ち方を取り直す
-setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
+setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));else if(shakeE>50)scatStir(Math.min(.03,(shakeE-50)/3300));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
 /* iPhone・iPad：claude.ai などの枠の中（別のドメイン）では、端末が傾きと動きの許可を出さない。
    このページを単独のタブで開けば許可を求められるので、その入口を出す（開けないときはリンクを写せるようにする） */
 function senSolo(show){
