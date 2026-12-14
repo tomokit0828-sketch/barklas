@@ -6285,7 +6285,7 @@ function duiFish(c,items,sel,pos){   // 一覧：真ん中の行が大きく、�
 }
 function duiTopBand(c,title,sub,idx,n){   // 見本を見せる画面の上の帯：名前と、いま何番目か（下は指で隠れるので、読むものは上）
   const g=c.createLinearGradient(0,0,0,170);g.addColorStop(0,'rgba(4,2,8,.94)');g.addColorStop(.6,'rgba(4,2,8,.8)');g.addColorStop(1,'rgba(4,2,8,0)');c.fillStyle=g;c.fillRect(0,0,466,170);
-  c.textAlign='center';c.textBaseline='middle';if(!(typeof styHeaderBand==='function'&&styHeaderBand(c,title,sub,idx,n))){c.fillStyle=duiRgb(DUI_C.mute);const st=sub+' '+(idx+1)+'/'+n;duiFit(c,st,25,312,'t');c.fillText(st,233,74);}   // y=65〜83 の丸い縁の内側（幅 322）に収める
+  c.textAlign='center';c.textBaseline='middle';if(!(typeof styHeaderBand==='function'&&styHeaderBand(c,title,sub,idx,n))){c.fillStyle=duiRgb(DUI_C.mute);const st=sub+' '+(idx+1)+'/'+n;duiFit(c,st,25,312,'t');c.fillText(st,233,78);}   // y=67〜89 の丸い縁の内側に収める（名前 y=97〜 とは重ならない）
   c.fillStyle=duiRgb(DUI_C.ink);duiFit(c,title,36,350);c.fillText(title,233,112);   // y=94 でも幅 374 ある
   const a0=Math.PI*1.38,a1=Math.PI*1.62,R=220;   // 上の縁に沿った位置の目盛り
   for(let i=0;i<n;i++){const a=n<2?-Math.PI/2:a0+(a1-a0)*i/(n-1),x=233+Math.cos(a)*R,y=233+Math.sin(a)*R,on=i===idx;
@@ -10869,14 +10869,17 @@ function styHeader(c,y,L,C,Rt,x0,x1,cSize){
   c.lineWidth=1.6;c.strokeStyle='rgba(240,240,248,.8)';c.beginPath();c.moveTo(x0-16,y-16);c.lineTo(x0,y);c.lineTo(x1,y);c.lineTo(x1+16,y-16);c.stroke();
   c.strokeStyle='rgba(90,240,220,.95)';c.lineWidth=2.2;c.beginPath();c.moveTo(x0-16,y-16);c.lineTo(x0,y);c.lineTo(x0+(x1-x0)*.22,y);c.stroke();
   c.textBaseline='middle';let cw=0;if(C){duiFont(c,cSize||25,cSize?'f':'t');cw=c.measureText(C).width;}
-  duiFont(c,25,'t');const lw=L?c.measureText(L).width:0,rw=Rt?c.measureText(Rt).width:0,room=(x1-x0)/2-cw/2-10,below=C?(lw>room||rw>room):(lw+rw+24>x1-x0),ly=below?y+18:y-16;
-  if(L&&Rt&&lw+rw+24>x1-x0)Rt=null;   // 2つが並ばないときは右の札を省く（字を 25px より小さくしない）
+  duiFont(c,25,'t');const lw=L?c.measureText(L).width:0;let rw=Rt?c.measureText(Rt).width:0;
+  if(!C&&L&&Rt&&lw+rw+24>x1-x0){const m=String(Rt).match(/^0*(\d+) \/ 0*(\d+)$/);if(m){Rt=m[1]+'/'+m[2];rw=c.measureText(Rt).width;}if(lw+rw+24>x1-x0){Rt=null;rw=0;}}   // 並ばないときは番号を詰め（02 / 13 → 2/13）、それでも並ばなければ省く（字を 25px より小さくしない）。省いてから置く高さを決める（前は省く前に決めていて、名前が下の大きな字に重なった）
+  const room=(x1-x0)/2-cw/2-10,below=C?(lw>room||rw>room):false,ly=below?y+18:y-16;
   c.fillStyle='rgba(240,240,248,.92)';if(L){c.textAlign='left';c.fillText(L,x0+6,ly);}if(Rt){c.textAlign='right';c.fillText(Rt,x1-6,ly);}
   if(C){c.textAlign='center';duiFont(c,cSize||25,cSize?'f':'t');c.fillText(C,233,y-(cSize?24:16));}
   c.textAlign='center';c.restore();
 }
 /* スキンの画面の上の帯（様式のとき）：Exodus の帯の形で「SKIN」・名前・「07 / 33」 */
-function styHeaderBand(c,title,sub,idx,n){if(duiSty()==='cyber')return false;styHeader(c,80,String(sub).toUpperCase(),null,String(idx+1).padStart(2,'0')+' / '+String(n).padStart(2,'0'),100,366);   // 名前（y=112）の上に置く
+function styHeaderBand(c,title,sub,idx,n){if(duiSty()==='cyber')return false;const L=String(sub).toUpperCase(),pad=i=>String(i).padStart(2,'0')+' / '+String(n).padStart(2,'0');
+  c.save();duiFont(c,25,'t');const lw=c.measureText(L).width;let mw=0;for(let i=1;i<=n;i++)mw=Math.max(mw,c.measureText(pad(i)).width);c.restore();   // 一覧の中でいちばん幅のある番号で形を決める（行ごとに 01 / 13 と 2/13 が入れかわらないように）
+  styHeader(c,80,L,null,lw+mw+24>266?(idx+1)+'/'+n:pad(idx+1),100,366);   // 名前（y=112）の上に置く
   const id=typeof SKIN_ORDER!=='undefined'&&String(sub).toUpperCase()==='SKIN'?SKIN_ORDER[idx]:null,sw=id&&SKINS[id]&&SKINS[id].sw;   // スキンの画面では、Mnlth_08 の選択の枠で見本の BARKRAS を囲み、番号の札と2色の見本
   if(sw)styMnSwatch(c,422,168,sw);return true;}   // 選択の枠は外した（作者の指示「スキン選択時の四角い格子外して 見にくい」）。2色の見本だけ残す
 /* トレース：MetaDungeon の操作の手がかり（「[I] Inventory」：四角い枠の中に印、横に名前）→ ホームの「MENU」 */
