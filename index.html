@@ -2100,7 +2100,7 @@ class Eye{
     if(P.s>1){const ex=P.s-1;P.dx+=sg*ex*60;P.dy+=ex*120;}   // 大きくなっても先端が丸い画面から切れないよう寄せる
     const C=this.clipAgg(),bRaw=this.blinkAmt(),b=Math.max(0,bRaw),bo=Math.min(0,bRaw);
     const base=clamp(lid+E.lid+dy.lid+C.dl+BIO.lidV+Math.max(0,this.p.y/4.5)*.16*CH.shape,0,1);   // 下を見るとまぶたも下がる
-    P.close=base+(1-base)*b;P.lidAng=E.lidAng;P.low=clamp(E.low,0,1);P.lowC=E.lowC;
+    P.close=(base+(1-base)*b)*(typeof BZK!=='undefined'?1-.75*BZK.w:1);P.lidAng=E.lidAng;P.low=clamp(E.low,0,1);P.lowC=E.lowC;
     const br=G.breath;
     P.line=(1+I.breathAmp*br*Math.sin(LIFE.ph+ph*.3)*LIFE.amp+I.purpleAmp*noise(now*.6,ph+1))*E.line*dy.line*(1+.45*BIO.hbV)*this.fxLine;
     P.red=(1+I.redAmp*noise(now*.5,ph+5))*E.red;
@@ -2108,7 +2108,7 @@ class Eye{
     const dr=(RM||this.snap)?0:I.drift*G.drift*CH.motion,tr=G.tremble;
     P.px=this.p.x+dr*noise(now*.9,ph+2)+E.gox*6*sg+(tr>.01?(Math.random()-.5)*1.6*tr:0);
     P.py=this.p.y+dr*.7*noise(now*.8,ph+9)+E.goy*4.5+.8*b-E.lift+(tr>.01?(Math.random()-.5)*1.2*tr:0);
-    P.ps=Math.min(1.6,E.ps*(1+.035*noise(now*.3,ph+7))*(1-.16*Math.min(1,this.flash))*BIO.pupV);   // 瞳はゆっくり揺らぎ、光ると一瞬すぼまり、気持ちが高ぶると開く
+    P.ps=Math.min(1.6,E.ps*(1+.035*noise(now*.3,ph+7))*(1-.16*Math.min(1,this.flash))*BIO.pupV)*(typeof BZK!=='undefined'?(1-BZK.w)*(1-.4*BZK.warn):1);   // 瞳はゆっくり揺らぎ、光ると一瞬すぼまり、気持ちが高ぶると開く
     P.heart=clamp(E.heart,0,1);P.spiral=clamp(E.spiral,0,1);
     P.armor=(ANIM.blink.armorDeg*P.close+E.armor)*D2R;P.armorUp=E.armorUp+Math.max(0,-this.p.y/4.5)*2.2*CH.shape;   // 上を見ると装甲も上がる
     P.svx=this.pv.x;P.svy=this.pv.y;P.irot=this.p.x*1.5;
@@ -2185,6 +2185,7 @@ class Eye{
       c.fillStyle=red;c.beginPath();c.moveTo(0,h);for(let x=0;x<=w;x+=3)c.lineTo(x,yl(x));c.lineTo(w,h);c.closePath();c.fill();
       c.strokeStyle='rgb(225,40,255)';c.lineWidth=3;c.beginPath();for(let x=0;x<=w;x+=3){if(x===0)c.moveTo(x,yl(x));else c.lineTo(x,yl(x));}c.stroke();
     }
+    if(typeof BZK!=='undefined'&&BZK.w>.01){c.globalCompositeOperation='destination-over';c.globalAlpha=BZK.w;c.fillStyle='rgb(255,252,245)';c.fillRect(B[0],B[1],B[2],B[3]);c.globalAlpha=1;}   // 白目（瞳孔が消える）
     c.globalCompositeOperation='destination-in';c.drawImage(IMG[this.k+'_SOCK'],0,0);
     c.globalCompositeOperation='destination-over';if(!TINT)c.drawImage(this.redIn,0,0);
     c.globalCompositeOperation='source-over';c.restore();
@@ -3459,11 +3460,11 @@ function glassOverlay(){
 const SCAT={cfg:{G:.34,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:60,vol:.27,cell:3},on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
 const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex','gather','column','rewind','rainup','zip','outside','nerve','nerve'];   // 神経 → 本体 は少し多めに
 function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
-function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;
+function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;if(typeof bzkLock==='function'&&bzkLock())return;const t=performance.now()/1000;if(!(SCAT.on&&t-SCAT.kickT<.5)&&typeof bzkKick==='function')bzkKick(k);
   if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;SCAT.agit=0;if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
   const cont=SCAT.on&&t-SCAT.kickT<.5;SCAT.pend+=cont?k*.12:k;SCAT.agit=Math.min(1.2,(SCAT.agit||0)+.3*k*(cont?.35:1));SCAT.kickT=t;SCAT.doneSnd=false;SCAT.on=true;}
 /* かき混ぜた量：振る・揺する・ひねるほど たまり、たまった所までが液体になる（少しなら ぷるんと揺れるだけ、強く長く振ると全部とける） */
-function scatStir(e){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;
+function scatStir(e){if(typeof DUI!=='undefined'&&DUI.motion===false)return;if(typeof bzkLock==='function'&&bzkLock())return;const t=performance.now()/1000;
   if(!SCAT.on){SCAT.first=true;SCAT.fresh=true;SCAT.t0=t;SCAT.agit=0;SCAT.on=true;SCAT.doneSnd=false;}
   SCAT.agit=Math.min(1.2,(SCAT.agit||0)+e);if(e>.004)SCAT.kickT=t;}   // 振りつづけている間は、はじけを足しすぎない（揺れは端末の動きから入る）
 function scatGrav(){   // 画面の上での重力（1 で真横に倒したとき）
@@ -3638,10 +3639,10 @@ function scatGel(d,N,S,amp,LW){
 }
 function present(){
   const N=NDOT;let im;
-  const sh=burnShift();
-  if(N===466){if(sh[0]||sh[1]){shiftX.setTransform(1,0,0,1,0,0);shiftX.fillStyle='#000';shiftX.fillRect(0,0,466,466);shiftX.drawImage(fb,sh[0],sh[1]);im=shiftX.getImageData(0,0,466,466);}else im=ctx.getImageData(0,0,466,466);}
+  const sh=burnShift(),ms=typeof BZK!=='undefined'?BZK.ms:1,mx0=233*(1-ms),my0=(typeof BZK!=='undefined'?BZK.cy:300)*(1-ms);   // ミニ状態：下にすわるように小さく
+  if(N===466){if(sh[0]||sh[1]||ms<.999){shiftX.setTransform(1,0,0,1,0,0);shiftX.fillStyle='#000';shiftX.fillRect(0,0,466,466);shiftX.drawImage(fb,sh[0]+mx0,sh[1]+my0,466*ms,466*ms);im=shiftX.getImageData(0,0,466,466);}else im=ctx.getImageData(0,0,466,466);}
   else{
-    midX.setTransform(1,0,0,1,0,0);midX.imageSmoothingEnabled=true;midX.imageSmoothingQuality='high';midX.clearRect(0,0,N*2,N*2);midX.fillStyle='#000';midX.fillRect(0,0,N*2,N*2);midX.drawImage(fb,sh[0]*N*2/466,sh[1]*N*2/466,N*2,N*2);
+    midX.setTransform(1,0,0,1,0,0);midX.imageSmoothingEnabled=true;midX.imageSmoothingQuality='high';midX.clearRect(0,0,N*2,N*2);midX.fillStyle='#000';midX.fillRect(0,0,N*2,N*2);midX.drawImage(fb,(sh[0]+mx0)*N*2/466,(sh[1]+my0)*N*2/466,N*2*ms,N*2*ms);
     lowX.setTransform(1,0,0,1,0,0);lowX.imageSmoothingEnabled=true;lowX.imageSmoothingQuality='high';lowX.clearRect(0,0,N,N);lowX.drawImage(midC,0,0,N,N);
     im=lowX.getImageData(0,0,N,N);
   }
@@ -3712,8 +3713,8 @@ function present(){
   if(!SPLASH.on&&!EXPORT.active)scatPass(d,N);   // 振ると散って、また集まる
   if(!SPLASH.on&&typeof asciiOn==='function'&&asciiOn())asciiPass(d,N);   // MATRIX スキン：本体を ASCII アートの質感で（patch50）
   if(SPLASH.on&&!EXPORT.active)splashWrite(d,N);   // 起動画面も表示のドットで描く
-  if(SMOOTH){lowX.putImageData(im,0,0);if(!stat&&typeof sbBioPost==='function')sbBioPost(lowX,N);if(!stat&&typeof sparkPost==='function')sparkPost(lowX,N);if(!stat&&typeof auraPost==='function')auraPost(lowX,N);skinFxPost(lowX,N,im);duiPost(lowX,N);dctx.setTransform(1,0,0,1,0,0);dctx.imageSmoothingEnabled=true;dctx.drawImage(lowC,0,0,CW,CW);if(typeof ezSprPost==='function')ezSprPost(dctx,CW);if(typeof hazPost==='function')hazPost();if(!stat)postDisplay();if(NDOT<466)duiPost(dctx,CW,true);if(typeof ezPost==='function')ezPost(dctx,CW);glassOverlay();burnPost();return;}
-  lowX.putImageData(im,0,0);if(!stat&&typeof sbBioPost==='function')sbBioPost(lowX,N);if(!stat&&typeof sparkPost==='function')sparkPost(lowX,N);if(!stat&&typeof auraPost==='function')auraPost(lowX,N);skinFxPost(lowX,N,im);duiPost(lowX,N);
+  if(SMOOTH){lowX.putImageData(im,0,0);if(!stat&&typeof sbBioPost==='function')sbBioPost(lowX,N);if(!stat&&typeof sparkPost==='function')sparkPost(lowX,N);if(!stat&&typeof auraPost==='function')auraPost(lowX,N);if(typeof bzkPost==='function')bzkPost(lowX,N);skinFxPost(lowX,N,im);duiPost(lowX,N);dctx.setTransform(1,0,0,1,0,0);dctx.imageSmoothingEnabled=true;dctx.drawImage(lowC,0,0,CW,CW);if(typeof ezSprPost==='function')ezSprPost(dctx,CW);if(typeof hazPost==='function')hazPost();if(!stat)postDisplay();if(NDOT<466)duiPost(dctx,CW,true);if(typeof ezPost==='function')ezPost(dctx,CW);glassOverlay();burnPost();return;}
+  lowX.putImageData(im,0,0);if(!stat&&typeof sbBioPost==='function')sbBioPost(lowX,N);if(!stat&&typeof sparkPost==='function')sparkPost(lowX,N);if(!stat&&typeof auraPost==='function')auraPost(lowX,N);if(typeof bzkPost==='function')bzkPost(lowX,N);skinFxPost(lowX,N,im);duiPost(lowX,N);
   dctx.setTransform(1,0,0,1,0,0);dctx.imageSmoothingEnabled=false;dctx.drawImage(lowC,0,0,CW,CW);
   if(typeof ezSprPost==='function')ezSprPost(dctx,CW);   // EYEZAC のドット絵（本体と同じドットの細かさ）
   if(typeof hazPost==='function')hazPost();   // ケースのガラスのひび・プラズマ・鎮静剤（tools/hazard_block.js。本体と同じドットの粒で）
@@ -10359,6 +10360,81 @@ function holoBodyAuto(id){const o=holoSC(id),key=id+JSON.stringify(o);if(HOLO_BA
   const disp='#'+lin.map(v=>Math.round(gm(v)*255).toString(16).padStart(2,'0')).join('');
   return HOLO_BA[key]={lin,disp,L,moved:L<base[0]};}
 
+/* ---- バーサーカーモード（作者の指示「崩壊を頻繁に起こすとバーサーカーモードに移行　瞳孔が消え、人間でいうところの白目状態に　強力なスパーキングを起こし一斉放電
+   スパーキングの規模によって前後するがミニ状態に移行する　そのあとはアイザックの治療、補充、端末の充電で元に戻る」）
+   ・負荷 BZK.strain：振って崩れるたびにたまり（続けて振っている間は1回分）、ゆっくり抜ける。たまるほど瞳がすぼまり、小さな火花が出る（前ぶれ）
+   ・しきい値を越えると、形に戻ったところで逆上：瞳孔が消えて白目になり、強い放電を何度も起こす（揺れ・ガラスに放電の痕）
+   ・最後に一斉放電（白い閃光）。それまでの放電の大きさの合計で、どれだけ小さくなるかが決まる（大きいほど小さく、回復にも時間がかかる）
+   ・ミニ状態：小さくなって下にすわる。足もとの電池の目盛りが満ちると元の大きさへ戻る
+     満たし方：EYEZAC の治療（しばらくすると駆けつけて薬を入れる。足りなければ何度か来る）／補充（光をあげる）／端末の充電（充電器につなぐ。電池の状態を読めるブラウザだけ）、光の充電 */
+const BZK={st:'idle',strain:0,t0:0,dur:7,w:0,warn:0,ms:1,msT:1,e:1,M:0,sum:0,nx:0,healT:0,heals:0,flash:0,fx:[],bat:null,tp:0,cy:300};
+try{if(navigator.getBattery)navigator.getBattery().then(b=>{BZK.bat=b;}).catch(()=>{});}catch(e){}
+function bzkLock(){return BZK.st==='berserk'||BZK.st==='blast'||BZK.st==='shrink';}   // 逆上から縮むまでは、振っても崩れない
+function bzkKick(k){if(BZK.st!=='idle')return;BZK.strain+=Math.max(.6,Math.min(1.6,k));if(BZK.strain>=4){BZK.st='pend';BZK.t0=now;}}
+function bzkSnd(n,v,p){if(typeof sfx==='function')try{sfx(n,v,p);}catch(e){}}
+function bzkFace(k,d){if(typeof showFor==='function'&&typeof swOk==='function')try{showFor(swOk(k),d);}catch(e){}}
+function bzkSpark(s){if(typeof SPK==='undefined'||typeof sparkStart!=='function')return 0;SPK.rest=0;if(SPK.t0>0&&now-SPK.t0<.6)SPK.t0=-9;return sparkStart(s)?s:0;}
+function bzkCharging(){return !!(BZK.bat&&BZK.bat.charging)||(typeof ECO!=='undefined'&&!!ECO.charging)||mode==='charging';}
+function bzkGain(v,src){if(BZK.st!=='mini')return;BZK.e=Math.min(1,BZK.e+v);
+  for(let i=0;i<(src==='charge'?1:10);i++)BZK.fx.push({x:233+(Math.random()-.5)*160,y:BZK.cy+40+Math.random()*40,vy:-(30+Math.random()*50),t0:now,life:1.2+Math.random()*.8,k:src});
+  if(src!=='charge')bzkSnd('robChargeDone',.45,1.1+BZK.e*.4);}
+function bzkHeal(x,y){   // EYEZAC の治療：薬（霧か小瓶）を入れて、目盛りを大きく満たす
+  BZK.heals++;if(typeof HAZ!=='undefined'&&HAZ.on&&HAZ.state==='idle'&&typeof hazDose==='function'){hazDose(Math.random()<.5?'smog':'ampoule',x,y);HAZ.rest=now+30;}
+  bzkGain(.55-.2*BZK.M,'heal');BZK.healT=now+14+10*BZK.M;}
+function bzkCall(){   // EYEZAC を呼ぶ（来られないときは、しばらく待って画面の下から薬を入れる）
+  BZK.healT=now+9;BZK.callT=now;if(typeof UNIT==='undefined')return;const U=UNIT;
+  if(U.on&&U.ph!=='out'){U.tricks=U.tricks.filter(x=>x!=='ezHeal');U.ph='trick';unitBegin('ezHeal');}
+  else if(!U.on&&typeof unitStart==='function'&&unitStart('summon')){U.tricks=['ezHeal'];U.plan=[{k:'T'}];U.entry='run';U.style='run';U.x=U.dir>0?-110:576;U.seen=0;U.sedCall=1;}
+  else BZK.fallT=now+7;}
+const BZK_EZL=[{id:9101,c:'heal',en:'Overload again? Patching you up.'},{id:9102,c:'heal',en:'Tiny mode. Cute. Fixing anyway.'},{id:9103,c:'heal',en:'Recharge shot. Hold still.'},{id:9104,c:'heal',en:'Who shook you? Repairs.'},{id:9105,c:'heal',en:'Field medic dog. On it.'}];
+if(typeof EZ_LINES!=='undefined')BZK_EZL.forEach(l=>EZ_LINES.push(l));
+if(typeof UNIT_FACE!=='undefined')UNIT_FACE.ezHeal='happy';
+{const _ts=typeof unitTrickStep==='function'?unitTrickStep:null;if(_ts)unitTrickStep=function(dt){const r=_ts.apply(this,arguments),U=UNIT;   // 治療の芸：小さくなった BARKRAS を見上げて、薬を入れる
+  if(U.trick==='ezHeal'){const t=U.t/UNIT_TD;U.lookAt=[U.x,UNIT_GY-60];
+    if(!U.fired.say){U.fired.say=1;U.sedCall=0;if(typeof ezSay==='function'){EZ.said=Math.min(EZ.said,2);ezSay('heal');}if(typeof duiSfx==='function')duiSfx('ezReload',.5,1.1);}
+    if(t>.35&&!U.fired.heal){U.fired.heal=1;const h=U.head||[U.x,UNIT_GY-40];if(BZK.st==='mini')bzkHeal(h[0],h[1]);}}
+  return r;};}
+{const _be=typeof bioEvent==='function'?bioEvent:null;if(_be)bioEvent=function(kind){if(kind==='fed')bzkGain(.3,'feed');return _be.apply(this,arguments);};}   // 補充：光をあげる
+function bzkStep(dt){
+  const B=BZK,mot=typeof DUI==='undefined'||DUI.motion!==false;
+  B.strain=Math.max(0,B.strain-dt*(B.st==='idle'?.05:0));B.warn=B.st==='idle'||B.st==='pend'?clamp((B.strain-1.8)/2.2,0,1):0;
+  if(B.st==='idle'&&B.warn>.3&&now>B.nx){B.nx=now+2+Math.random()*3/B.warn;bzkSpark(.15+.2*B.warn);}   // 前ぶれ：小さな火花
+  if(B.st==='pend'){if(typeof SCAT!=='undefined'&&SCAT.on){if(SCAT.hold)SCAT.hold=Math.min(SCAT.hold,1.2);if(SCAT.RD)SCAT.RD=Math.min(SCAT.RD,1.8);}   // 急いで形に戻ってから
+    else{B.st='berserk';B.t0=now;B.dur=5+Math.random()*4;B.sum=0;B.nx=now+.35;bzkSnd('mxSurge',.6,.8);bzkSnd('robBlackout',.4,1.3);bzkFace('menace',B.dur+.5);}}
+  else if(B.st==='berserk'){B.w=Math.min(1,B.w+dt*3);
+    if(now>B.nx){B.nx=now+.25+Math.random()*.45;const s=.5+Math.random()*.5;B.sum+=bzkSpark(s)||s*.6;
+      if(Math.random()<.5)bzkSnd('plasmaCrack'+((Math.random()*3)|0),.5,.8+Math.random()*.3);
+      if(mot&&typeof EYES!=='undefined')EYES.forEach(e=>{try{e.o.x.kick((Math.random()-.5)*260);e.o.y.kick((Math.random()-.5)*200);}catch(_){}});
+      if(typeof HAZ!=='undefined'&&HAZ.on&&Math.random()<.3&&typeof hazCrack==='function'){const p=hazImpactPt();HAZ.lastStyle='volt';hazCrack('tree',p[0],p[1],.4+.4*Math.random());if(mot)HAZ.shake={t0:now,dx:p[0]-.5,dy:p[1]-.5,a:3+4*s};}}
+    if(now-B.t0>B.dur){B.st='blast';B.t0=now;B.M=clamp((B.sum-6)/9,0,1);B.flash=1;bzkSpark(1);
+      bzkSnd('voidBoom',.7,.8);bzkSnd('plasmaIgnite',.6,.7);bzkSnd('alienCannon',.45,.7);
+      if(typeof HAZ!=='undefined'&&HAZ.on&&typeof hazCrack==='function'){HAZ.lastStyle='volt';for(let i=0;i<3;i++){const p=hazImpactPt();hazCrack(i?'tree':'crack',p[0],p[1],.7+.3*Math.random());}if(mot)HAZ.shake={t0:now,dx:0,dy:0,a:12};}}}
+  else if(B.st==='blast'){if(now-B.t0>.7){B.st='shrink';B.t0=now;B.msT=.62-.24*B.M;B.e=0;B.heals=0;B.healT=now+6+14*B.M;bzkSnd('robBlackout',.5,.8);}}
+  else if(B.st==='shrink'){B.w=Math.max(0,B.w-dt*1.5);if(Math.abs(B.ms-B.msT)<.01){B.st='mini';B.t0=now;bzkFace('sleepy',2.5);}}
+  else if(B.st==='mini'){B.w=Math.max(0,B.w-dt*1.5);
+    if(typeof HAZ!=='undefined'){HAZ.next=Math.max(HAZ.next,now+3);HAZ.rest=Math.max(HAZ.rest,now+3);}   // 小さい間はケースを攻撃しない
+    if(bzkCharging()){B.e=Math.min(1,B.e+dt*.04);if(Math.random()<dt*6)bzkGain(0,'charge');}   // 端末・光の充電：少しずつ
+    if(now>B.healT&&!(typeof UNIT!=='undefined'&&UNIT.on&&UNIT.trick==='ezHeal'))bzkCall();
+    if(B.fallT&&now>B.fallT){B.fallT=0;if(B.st==='mini')bzkHeal(233,470);}
+    if(B.e>=1&&now-B.t0>1.5){B.st='grow';B.t0=now;B.msT=1;bzkSnd('robChargeUp',.55,1);bzkSnd('plasmaIgnite',.4,1.2);}}
+  else if(B.st==='grow'){if(Math.abs(B.ms-1)<.005){B.ms=1;B.st='idle';B.strain=0;B.e=1;B.fallT=0;bzkFace('happy',2);}}
+  if(B.st!=='berserk'&&B.st!=='blast'&&B.st!=='shrink')B.w=Math.max(0,B.w-dt*1.5);
+  const k=B.st==='shrink'?6:B.st==='grow'?3.2:4;B.ms+=(B.msT-B.ms)*Math.min(1,dt*k);
+  if(B.st==='mini'&&mot)B.ms=B.msT*(1+.025*Math.sin(now*3.2));   // 小さいまま、浅く息をする
+  B.flash=Math.max(0,B.flash-dt*1.6);B.fx=B.fx.filter(f=>now-f.t0<f.life);}
+function bzkPost(lx,N){   // 一斉放電の閃光・ミニのときの電池の目盛り・回復の粒（本体と同じドットの板に描く）
+  const dt=Math.min(.1,Math.max(0,now-(BZK.tp||now)));BZK.tp=now;bzkStep(dt);const B=BZK,u=N/466;
+  if(B.flash>0){lx.save();lx.globalCompositeOperation='lighter';lx.fillStyle='rgba(255,250,235,'+Math.min(1,B.flash*1.1).toFixed(3)+')';lx.fillRect(0,0,N,N);lx.restore();}
+  for(const f of B.fx){const a=(now-f.t0)/f.life,x=f.x*u,y=(f.y+f.vy*(now-f.t0))*u,s=Math.max(1,3*u*(1-a*.5)),c=f.k==='heal'?'120,255,200':f.k==='feed'?'255,230,120':'140,220,255';
+    lx.fillStyle='rgba('+c+','+(1-a).toFixed(3)+')';lx.fillRect(x-s*1.5,y-s*.5,s*3,s);lx.fillRect(x-s*.5,y-s*1.5,s,s*3);}
+  if(B.st==='mini'||B.st==='shrink'||B.st==='grow'){const a=B.st==='mini'?1:B.st==='shrink'?clamp((now-B.t0)/.6,0,1):Math.max(0,1-(now-B.t0)/.5);if(a<=0)return;
+    const w=96*u,h=26*u,x=(233-48)*u,y=(B.cy-B.msT*150-34)*u,lw=Math.max(1,2*u);lx.save();lx.globalAlpha=a;
+    lx.strokeStyle='rgba(235,235,255,.85)';lx.lineWidth=lw;lx.strokeRect(x,y,w,h);lx.fillStyle='rgba(235,235,255,.85)';lx.fillRect(x+w,y+h*.3,5*u,h*.4);
+    const n=10,g=Math.max(1,2*u),cw=(w-g*(n+1))/n,lit=B.e*n;
+    for(let i=0;i<n;i++){const f=clamp(lit-i,0,1);if(f<=0)break;lx.fillStyle=B.e<.3?'rgba(255,70,90,'+f+')':B.e<.7?'rgba(255,200,70,'+f+')':'rgba(90,255,150,'+f+')';lx.fillRect(x+g+i*(cw+g),y+g,cw,h-2*g);}
+    if(bzkCharging()&&Math.sin(now*6)>-.3){lx.fillStyle='rgba(255,255,255,.95)';lx.beginPath();const cx=x+w/2,cy=y+h/2;lx.moveTo(cx+2*u,cy-11*u);lx.lineTo(cx-6*u,cy+2*u);lx.lineTo(cx,cy+2*u);lx.lineTo(cx-2*u,cy+11*u);lx.lineTo(cx+6*u,cy-2*u);lx.lineTo(cx,cy-2*u);lx.closePath();lx.fill();}   // 充電中の稲妻
+    lx.restore();}}
+window.__bzk=BZK;window.__bzkKick=bzkKick;window.__bzkGain=bzkGain;
 /* ---- 危険生命体の演出（作者の指示：「全体的に危険生命体を扱っているという雰囲気」「放電、体当たり、スキン固有の攻撃手段による画面のひび割れ、
    活性化しすぎたときのプラズマ状態への変異　沈静化などの表現」）
    ECOSYSTEM の BARKRAS はカプセル（ケース）の中で一時的に育てている姿。ガラスの内側から体当たりや放電をして、ひびを入れる。ひびは数秒で直る（ケースの自己修復）。
