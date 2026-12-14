@@ -3538,6 +3538,8 @@ function scatPass(d,N){
   if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;
     if(SCAT.first){SCAT.first=false;scatInit(k);}
     else for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(1.5+3*Math.random())*k;vx[a]+=hx/r*sp+(Math.random()-.5)*1.5*k;vy[a]+=hy/r*sp+(Math.random()-.5)*1.5*k;}}   // 振り足したとき：軽く揺さぶる
+  if(J&&J.on&&J.wz&&t-(J.wzT||0)<.2){const ph=J.wz*dt*.85,c=Math.cos(ph),sn=Math.sin(ph);   // 端末を画面の向きのまま回すと、中身は回らずに残る（画面から見ると逆へ回る）
+    for(let a=0;a<m;a++){const x=px[a]-233,y=py[a]-233;px[a]=233+x*c-y*sn;py[a]=233+x*sn+y*c;const u=vx[a],v=vy[a];vx[a]=u*c-v*sn;vy[a]=u*sn+v*c;}}
   if(J&&(J.jx||J.jy)){const ix=J.jx/60,iy=J.jy/60;J.jx=J.jy=0;for(let a=0;a<m;a++){vx[a]+=ix;vy[a]+=iy;}if(Math.hypot(ix,iy)>2.5)SCAT.kickT=Math.max(SCAT.kickT,t-.6);}   // 端末が動いたぶん、中身は逆へ取り残される
   const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-SCAT.hold)/SCAT.RD)),g=scatGrav(),te=t-SCAT.t0;   // 振るのをやめてしばらくすると、形へ吸い寄せる
   SCAT.acc+=dt;let st=0,hit=0;while(SCAT.acc>=1/60&&st<4){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=4)SCAT.acc=0;
@@ -3859,31 +3861,44 @@ function onMotion(e){
     const q=senScr(-sgn*a.x,-sgn*a.y),lx=q[0],ly=-q[1];SENSOR.jx=(SENSOR.jx||0)-lx*190*dt;SENSOR.jy=(SENSOR.jy||0)-ly*190*dt;   // 端末が加速した向きと逆へ、中身が押される（m/s² → 画面の点）
     SENSOR.still=m<.6?(SENSOR.still||0)+dt:0;}
   else if(ag&&ag.x!=null){if(lastA){const dd=Math.abs(ag.x-lastA.x)+Math.abs(ag.y-lastA.y)+Math.abs(ag.z-lastA.z);shakeE+=dd;SENSOR.still=dd<.4?(SENSOR.still||0)+dt:0;}lastA={x:ag.x,y:ag.y,z:ag.z};}
-  const rr=e.rotationRate;if(rr&&rr.alpha!=null){SENSOR.twist=rr.alpha;}            // 画面の向きのまま回したときのひねり
+  const rr=e.rotationRate;if(rr&&rr.alpha!=null){SENSOR.twist=rr.alpha;SENSOR.wz=(rr.alpha||0)*Math.PI/180;SENSOR.wzT=t;}   // 画面の向きのまま回したときのひねり（液体は回らずに残る）            // 画面の向きのまま回したときのひねり
   if(!SENSOR.gotOri&&ag&&ag.x!=null){const m=Math.hypot(ag.x,ag.y,ag.z)||9.8;senGrav(-sgn*ag.x/m,-sgn*ag.y/m,-sgn*ag.z/m,t);}   // 傾きが取れない端末は重力で代用
 }
 try{(screen.orientation||{}).addEventListener?screen.orientation.addEventListener('change',senRecenter):window.addEventListener('orientationchange',senRecenter);}catch(e){}   // 縦横を変えたら、持ち方を取り直す
 setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
-senBtn.addEventListener('click',()=>{
-  if(SENSOR.on){SENSOR.on=false;SENSOR.dev=false;window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);
-    senBtn.setAttribute('aria-pressed','false');senInfo.textContent='ジャイロを止めました。';return;}
-  const inFrame=window.self!==window.top;
-  const asks=[];   // iOSでは、ボタンを押した直後に許可を求める必要がある
+function senStop(){SENSOR.on=false;SENSOR.dev=false;window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);senBtn.setAttribute('aria-pressed','false');}
+function senStart(auto){   // auto：ページを開いたとき・最初に触れたときに、黙って始める（値が届かなければ何も言わずに待つ）
+  if(SENSOR.on)return;const inFrame=window.self!==window.top;
+  const asks=[];   // iOSでは、触れた直後に許可を求める必要がある
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')asks.push(DeviceOrientationEvent.requestPermission());
     if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')asks.push(DeviceMotionEvent.requestPermission());
   }catch(err){}
   // 許可の結果に関わらずセンサーを聞き始め、値が届いたかどうかで判断する
-  SENSOR.on=true;senRecenter();SENSOR.gv=false;SENSOR.still=0;SENSOR.gotOri=SENSOR.gotMotion=false;
+  SENSOR.on=true;SENSOR.auto=!!auto;senRecenter();SENSOR.gv=false;SENSOR.still=0;SENSOR.gotOri=SENSOR.gotMotion=false;
   window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMotion);
-  senBtn.setAttribute('aria-pressed','true');senInfo.textContent='ジャイロを起動しています…';if(mode==='static')setMode('idle');
+  senBtn.setAttribute('aria-pressed','true');if(!auto){senInfo.textContent='ジャイロを起動しています…';if(mode==='static')setMode('idle');}
   Promise.all(asks.map(p=>p.catch(()=>'denied'))).then(rs=>{
     const denied=rs.some(r=>r!=='granted');
     setTimeout(()=>{if(!SENSOR.on||SENSOR.gotOri||SENSOR.gotMotion)return;
+      if(auto){senStop();return;}   // 黙って試しただけ：センサーのない端末（パソコンなど）ではボタンを戻す
       senInfo.textContent=denied?('センサーの許可が得られませんでした。'+(inFrame?'このビューアの中では端末が許可を出さない場合があります。':'設定でモーションと画面の向きへのアクセスをオンにしてください。')+'左の円をドラッグすると傾きを試せます。')
         :('センサーの値が届いていません。'+(!window.isSecureContext?'安全な接続（https）で開いてください。':inFrame?'このビューアの中では端末のセンサーが使えないようです。':'この端末にはジャイロがないようです。')+'左の円をドラッグすると傾きを試せます。');},1800);
   });
+}
+senBtn.addEventListener('click',()=>{
+  if(SENSOR.on&&(SENSOR.gotOri||SENSOR.gotMotion||!SENSOR.auto)){senStop();try{localStorage.setItem('cbit_gyro','off');}catch(e){}senInfo.textContent='ジャイロを止めました。';return;}
+  if(SENSOR.on)senStop();try{localStorage.removeItem('cbit_gyro');}catch(e){}senStart(false);
 });
+/* スマホ：ジャイロを自動でつなぐ。許可の要らない端末は開いたときに、iPhone のように許可の要る端末は最初に画面へ触れたときに（止めたときは覚えておき、勝手には始めない） */
+{ let off=false;try{off=localStorage.getItem('cbit_gyro')==='off';}catch(e){}
+  const mobile=/Android|iPhone|iPad|iPod|Mobile/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform||''));
+  const needAsk=(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function')||(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function');
+  if(!off&&mobile){
+    if(!needAsk)setTimeout(()=>senStart(true),300);
+    else{const once=ev=>{if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#sensor'))return;document.removeEventListener('touchend',once,true);document.removeEventListener('click',once,true);if(!SENSOR.on)senStart(true);};
+      document.addEventListener('touchend',once,true);document.addEventListener('click',once,true);}}
+}
 // 仮想ジャイロ：円の中をドラッグすると傾き、すばやく揺らすと振ったことになる
 { const pad=document.getElementById('vpad'),knob=document.getElementById('vknob');let drag=false,last=null,lv=null,kx=0,ky=0,raf=0;
   const setK=(x,y)=>{kx=x;ky=y;knob.style.transform='translate('+(x*23)+'px,'+(y*23)+'px)';};
