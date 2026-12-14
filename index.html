@@ -3908,7 +3908,7 @@ function senSolo(show){
   bar.innerHTML='<div style="margin-bottom:8px">iPhone では、この表示枠の中ではジャイロが使えません。単独のタブで開くと、傾き・振り・ひねりで動かせます（開いたら画面に一度触れて「許可」を押してください）。</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="senSoloGo" style="flex:1;min-width:150px;padding:10px;border-radius:8px;border:0;background:#ff2a4d;color:#fff;font-weight:700">新しいタブで開く</button><button type="button" id="senSoloCopy" style="padding:10px;border-radius:8px;border:1px solid #666;background:#222;color:#fff">リンクをコピー</button><button type="button" id="senSoloX" aria-label="閉じる" style="padding:10px 14px;border-radius:8px;border:1px solid #666;background:#222;color:#fff">×</button></div><div id="senSoloMsg" style="margin-top:6px;font-size:12px;color:#bbb;word-break:break-all"></div><div id="senDiag" style="margin-top:6px;font-size:11px;color:#999;word-break:break-all"></div>';
   document.body.appendChild(bar);senDiag();const url=location.href,msg=bar.querySelector('#senSoloMsg');
   bar.querySelector('#senSoloGo').onclick=()=>{let w=null;try{w=window.open(url,'_blank');}catch(e){}
-    if(!w){try{window.top.location.href=url;return;}catch(e){}msg.textContent='開けませんでした。下のリンクをコピーして Safari のアドレス欄に貼ってください：'+url;}};
+    if(!w){try{window.top.location.href=url;}catch(e){}setTimeout(()=>{msg.textContent='この枠からは開けませんでした。「リンクをコピー」を押して、Safari の下のアドレス欄に貼って開いてください：'+url;},700);}};   // 枠がタブを開かせないとき：住所を見せて、貼って開いてもらう
   bar.querySelector('#senSoloCopy').onclick=()=>{const done=()=>{msg.textContent='コピーしました。Safari の新しいタブのアドレス欄に貼って開いてください。';};
     try{navigator.clipboard.writeText(url).then(done,()=>{msg.textContent=url;});}catch(e){msg.textContent=url;}};
   bar.querySelector('#senSoloX').onclick=()=>senSolo(false);
