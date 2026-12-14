@@ -419,7 +419,7 @@ body.devmode .duictl{display:flex}
   <div class="compare" id="compareRow"><span>元画像</span><input id="split" type="range" min="0" max="100" value="50" aria-label="元画像と再現の比較位置"><span>再現</span></div>
   <div class="row"><button class="tool" id="auto" type="button" aria-pressed="false">おまかせ（自律モード）</button><button class="tool" id="sensor" type="button" aria-pressed="false">ジャイロ</button></div>
   <div class="gyro"><div class="vpad" id="vpad" aria-label="仮想ジャイロ（ドラッグで傾き）"><div class="knob" id="vknob"></div></div>
-    <p class="lead2" id="senInfo">ジャイロを押すと、端末の傾きと振りで目が動きます。左の円をドラッグすると傾きを試せます。</p></div>
+    <p class="lead2" id="senInfo">ジャイロを押すと、端末の傾きと振りで目が動きます。左の円をドラッグすると傾きを試せます（速く揺らすと振ったことになります）。</p></div>
   </section>
   <aside class="pane left dev" id="devL" hidden>
   <h2>実機に載せるもの</h2>
@@ -2751,11 +2751,11 @@ function updateFx(dt){
 }
 
 /* ---- ジャイロの反映：傾きで目が転がる（顔の位置関係は保つ）・視線が下り坂を見る・ひねると回る ---- */
-const SENSOR={on:false,dev:false,virt:false,devX:0,devY:0,vX:0,vY:0,tx:0,ty:0,twist:0,base:null,gotOri:false,gotMotion:false};
+const SENSOR={on:false,dev:false,virt:false,devX:0,devY:0,vX:0,vY:0,tx:0,ty:0,twist:0,b:null,gx:0,gy:0,gv:false,jx:0,jy:0,still:0,gotOri:false,gotMotion:false};
 const TILT={x:new Ch(0,55,.32),y:new Ch(0,55,.32)};
 function sensorActive(){return (SENSOR.on&&SENSOR.dev)||SENSOR.virt;}
 function sensorStep(dt){
-  const act=sensorActive(),rx=SENSOR.virt?SENSOR.vX:(act?SENSOR.devX:0),ry=SENSOR.virt?SENSOR.vY:(act?SENSOR.devY:0),k=Math.min(1,dt*8);
+  const act=sensorActive(),rx=SENSOR.virt?SENSOR.vX:(act?SENSOR.devX:0),ry=SENSOR.virt?SENSOR.vY:(act?SENSOR.devY:0),k=Math.min(1,dt*(SENSOR.virt?10:16));   // 端末の値は 1€ でならしてあるので、追いかけを速く
   SENSOR.tx+=(rx-SENSOR.tx)*k;SENSOR.ty+=(ry-SENSOR.ty)*k;
   const st=mode==='static'&&!chain.length;
   TILT.x.to(st||ROAM.on?0:SENSOR.tx*16);TILT.y.to(st||ROAM.on?0:SENSOR.ty*12);TILT.x.step(dt);TILT.y.step(dt);   // 慣性つきで下り坂へずれる
@@ -3452,33 +3452,92 @@ function glassOverlay(){
    ・集まる：最後に振ってから 0.35 秒後、中心に近い粒から順に（外側ほど遅れて）元の位置へばねで引かれる。少し行きすぎてから止まる（減衰比 0.75）
    ・集まる途中は渦の向きの力を少し足して、流体らしくらせんを描いて戻る
    ・振り続けると散ったまま。MOTION：LOW では散らない */
-const SCAT={on:false,cells:null,N:0,cd:0,kickT:0,pend:0,last:0,src:null,doneSnd:false};
-function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;SCAT.on=true;SCAT.pend+=k;SCAT.kickT=performance.now()/1000;SCAT.doneSnd=false;
-  if(typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}}
+/* シェイク：BARKRAS が液体になって画面の中で揺れ、もとの形へ吸い寄せられて戻る
+   粒どうしは押し合って体積を保ち（Clavet ほか 2005 の二重密度）、粘りで寄り合う。丸い画面の縁で止まって跳ね返る
+   重力は端末の傾き（仮想ジャイロではつまみの向き）。端末を振ると、容れ物が動いたぶんだけ中身が取り残される（慣性） */
+const SCAT={cfg:{G:.42,k:.18,kn:.45,r0:.62,sig:.2,bet:.02,lit:60,vol:.3},on:false,n:0,N:0,cd:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0};
+function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;const t=performance.now()/1000;SCAT.pend+=SCAT.on&&t-SCAT.kickT<.5?k*.12:k;SCAT.kickT=t;SCAT.doneSnd=false;   // 振りつづけている間は、はじけを足しすぎない（揺れは端末の動きから入る）
+ 
+  if(!SCAT.on&&typeof sfx==='function'){try{sfx('plasmaCrack'+((Math.random()*3)|0),.5,.9+Math.random()*.25);}catch(e){}}SCAT.on=true;}
+function scatGrav(){   // 画面の上での重力（1 で真横に倒したとき）
+  if(typeof SENSOR==='undefined')return [0,1];
+  if(SENSOR.virt)return [SENSOR.tx,SENSOR.ty];
+  if(SENSOR.on&&SENSOR.dev&&SENSOR.gv)return [SENSOR.gx,SENSOR.gy];
+  return [0,1];   // センサーがないとき：画面の下が下
+}
+function scatBuild(d,N){
+  const cd=Math.max(2,Math.round(8*N/466)),gw=Math.ceil(N/cd),U=466/N,s=cd*U;SCAT.N=N;SCAT.cd=cd;SCAT.gw=gw;SCAT.U=U;SCAT.s=s;
+  const lit=new Uint8Array(gw*gw);
+  const br=new Float32Array(gw*gw),cand=[];
+  for(let cy=0;cy<gw;cy++)for(let cx=0;cx<gw;cx++){let mx=0;for(let y=cy*cd;y<cy*cd+cd&&y<N;y++)for(let x=cx*cd;x<cx*cd+cd&&x<N;x++){const j=(y*N+x)*4,v=d[j]+d[j+1]+d[j+2];if(v>mx)mx=v;}const i=cy*gw+cx;br[i]=mx;if(mx>SCAT.cfg.lit)cand.push(i);}
+  cand.sort((a,b)=>br[b]-br[a]);const cap=Math.floor(Math.PI*226*226/(s*s)*SCAT.cfg.vol);if(cand.length>cap)cand.length=cap;   // 液の量：明るい所から、画面の容れ物に収まる量まで（淡い光の輪は液にしない）
+  const idx=cand.sort((a,b)=>a-b);for(const i of idx)lit[i]=1;
+  const m=idx.length;SCAT.n=m;SCAT.cell=Int32Array.from(idx);SCAT.isP=lit;
+  const A=k=>new Float32Array(m);SCAT.px=A();SCAT.py=A();SCAT.vx=A();SCAT.vy=A();SCAT.hx=A();SCAT.hy=A();SCAT.qx=A();SCAT.qy=A();SCAT.dl=A();SCAT.hr=A();
+  for(let a=0;a<m;a++){const i=idx[a],hx=((i%gw)+.5)*s,hy=(((i/gw)|0)+.5)*s;SCAT.hx[a]=SCAT.px[a]=hx;SCAT.hy[a]=SCAT.py[a]=hy;SCAT.hr[a]=Math.hypot(hx-233,hy-233);SCAT.dl[a]=Math.random()*.22;}
+  SCAT.H=s*1.6;SCAT.gc=Math.ceil(466/SCAT.H)+1;SCAT.head=new Int32Array(SCAT.gc*SCAT.gc);SCAT.next=new Int32Array(m);
+  SCAT.nb=new Int32Array(64);SCAT.nq=new Float32Array(64);SCAT.nx=new Float32Array(64);SCAT.ny=new Float32Array(64);
+}
+function scatStep(w,g){   // 1/60 秒ぶん（速さは 1 コマあたりの距離）
+  const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
+  const C=S.cfg,G=C.G,gx=g[0]*G,gy=g[1]*G,K=.018,Z=2*Math.sqrt(K)*.85,ff=1-w;
+  for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/(1-.22)));ww=ww*ww*(3-2*ww);
+    vx[a]+=gx*ff+(S.hx[a]-px[a])*K*ww-vx[a]*Z*ww;vy[a]+=gy*ff+(S.hy[a]-py[a])*K*ww-vy[a]*Z*ww;}
+  head.fill(-1);for(let a=0;a<m;a++){const c=Math.min(gc-1,Math.max(0,(px[a]/H)|0))+Math.min(gc-1,Math.max(0,(py[a]/H)|0))*gc;next[a]=head[c];head[c]=a;}
+  const nb=S.nb,nq=S.nq,nx=S.nx,ny=S.ny,sig=C.sig*ff,bet=C.bet*ff;
+  for(let a=0;a<m;a++){const cx=(px[a]/H)|0,cy=(py[a]/H)|0;   // 粘り：近づいてくる相手とは速さをならす
+    for(let yy=cy-1;yy<=cy+1;yy++){if(yy<0||yy>=gc)continue;for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||xx>=gc)continue;for(let b=head[yy*gc+xx];b>=0;b=next[b]){if(b<=a)continue;
+      const dx=px[b]-px[a],dy=py[b]-py[a],r=Math.hypot(dx,dy);if(r>=H||r<1e-4)continue;const q=r/H,ux=dx/r,uy=dy/r,u=(vx[a]-vx[b])*ux+(vy[a]-vy[b])*uy;
+      if(u>0){const I=.5*(1-q)*(sig*u+bet*u*u);vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}}}}}
+  for(let a=0;a<m;a++){S.qx[a]=px[a];S.qy[a]=py[a];px[a]+=vx[a];py[a]+=vy[a];}
+  const k=C.k*ff,kn=C.kn*ff,r0=C.r0;
+  if(ff>.01)for(let a=0;a<m;a++){const cx=(px[a]/H)|0,cy=(py[a]/H)|0;let c=0,rho=0,rn=0;   // 押し合い：詰まると広がり、近すぎる相手を押しのける
+    for(let yy=cy-1;yy<=cy+1;yy++){if(yy<0||yy>=gc)continue;for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||xx>=gc)continue;for(let b=head[yy*gc+xx];b>=0&&c<64;b=next[b]){if(b===a)continue;
+      const dx=px[b]-px[a],dy=py[b]-py[a],r=Math.hypot(dx,dy);if(r>=H)continue;const q=r/H,o=1-q;rho+=o*o;rn+=o*o*o;if(r<1e-4){nx[c]=Math.random()-.5;ny[c]=Math.random()-.5;}else{nx[c]=dx/r;ny[c]=dy/r;}nq[c]=o;nb[c++]=b;}}}
+    const P=k*(rho-r0),Pn=kn*rn;let sx=0,sy=0;
+    for(let e=0;e<c;e++){const o=nq[e],D=H*.5*(P*o+Pn*o*o)*.5,b=nb[e];px[b]+=D*nx[e];py[b]+=D*ny[e];sx+=D*nx[e];sy+=D*ny[e];}
+    px[a]-=sx;py[a]-=sy;}
+  let hit=0;
+  for(let a=0;a<m;a++){let x=px[a]-R0,y=py[a]-R0,r=Math.hypot(x,y);let nvx=px[a]-S.qx[a],nvy=py[a]-S.qy[a];const Ra=Math.max(Rw,S.hr[a]+.5);   // 縁の近くが家の粒は、家までは行ける
+    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=1.3*vn*ux;nvy-=1.3*vn*uy;nvx*=.96;nvy*=.96;}}   // 縁：外向きの速さを 3 割だけ跳ね返し、沿う向きは少し滑らせる
+    const sp=Math.hypot(nvx,nvy);if(sp>26){nvx*=26/sp;nvy*=26/sp;}
+    vx[a]=nvx;vy[a]=nvy;}
+  return hit;
+}
 function scatPass(d,N){
-  if(!SCAT.on)return;
-  const t=performance.now()/1000,dt=Math.min(.05,Math.max(0,t-(SCAT.last||t)));SCAT.last=t;
-  const cd=Math.max(2,Math.round(8*N/466)),gw=Math.ceil(N/cd),U=466/N;   // 粒の大きさ（ドット）。位置は 466 の座標で持つ
-  if(!SCAT.cells||SCAT.N!==N){SCAT.N=N;SCAT.cd=cd;SCAT.gw=gw;SCAT.cells=new Float32Array(gw*gw*5);}   // [x のずれ, y のずれ, x の速さ, y の速さ, 遅れ]
-  const C=SCAT.cells,n=gw*gw;
-  if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;
-    for(let i=0;i<n;i++){const o=i*5,hx=((i%gw)+.5)*cd*U-233,hy=(((i/gw)|0)+.5)*cd*U-233,r=Math.hypot(hx,hy)||1,sp=(170+260*Math.random())*k,a=(Math.random()-.5)*.9,ca=Math.cos(a),sa=Math.sin(a);
-      C[o+2]+=(hx/r*ca-hy/r*sa)*sp+(Math.random()-.5)*140*k;C[o+3]+=(hx/r*sa+hy/r*ca)*sp+(Math.random()-.5)*140*k-60*k;C[o+4]=.35+.3*Math.min(1,r/233)+Math.random()*.08;}}
-  const since=t-SCAT.kickT,K=70,Z=2*Math.sqrt(K)*.75;let moving=0;
-  for(let i=0;i<n;i++){const o=i*5;let x=C[o],y=C[o+1],vx=C[o+2],vy=C[o+3];
-    if(since<C[o+4]){const f=Math.exp(-2.6*dt);vx*=f;vy*=f;}   // 散っている間：減速だけ
-    else{const sw=Math.max(0,1-(since-C[o+4])/1.2)*4;vx+=(-K*x-Z*vx-sw*y)*dt;vy+=(-K*y-Z*vy+sw*x)*dt;}   // 集まる：ばね＋減衰＋渦
-    x+=vx*dt;y+=vy*dt;
-    if(Math.abs(x)<.25&&Math.abs(y)<.25&&Math.abs(vx)<3&&Math.abs(vy)<3&&since>C[o+4]){x=y=vx=vy=0;}else moving++;
-    C[o]=x;C[o+1]=y;C[o+2]=vx;C[o+3]=vy;}
-  if(!moving){SCAT.on=false;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
+  const J=typeof SENSOR!=='undefined'?SENSOR:null;
+  if(!SCAT.on){if(J){J.jx=J.jy=0;}return;}
+  const t=performance.now()/1000,dt=Math.min(.1,Math.max(0,t-(SCAT.last||t)));SCAT.last=t;
+  if(!SCAT.px||SCAT.N!==N||SCAT.fresh){SCAT.fresh=false;scatBuild(d,N);SCAT.acc=0;}
+  const m=SCAT.n,px=SCAT.px,py=SCAT.py,vx=SCAT.vx,vy=SCAT.vy;
+  if(SCAT.pend>0){const k=Math.min(1.6,SCAT.pend);SCAT.pend=0;   // 振った瞬間：中心から外へはじける
+    for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(3+4.5*Math.random())*k,an=(Math.random()-.5)*.9,ca=Math.cos(an),sa=Math.sin(an);
+      vx[a]+=(hx/r*ca-hy/r*sa)*sp+(Math.random()-.5)*2*k;vy[a]+=(hx/r*sa+hy/r*ca)*sp+(Math.random()-.5)*2*k;}}
+  if(J&&(J.jx||J.jy)){const ix=J.jx/60,iy=J.jy/60;J.jx=J.jy=0;for(let a=0;a<m;a++){vx[a]+=ix;vy[a]+=iy;}if(Math.hypot(ix,iy)>2.5)SCAT.kickT=Math.max(SCAT.kickT,t-.6);}   // 端末が動いたぶん、中身は逆へ取り残される
+  const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-1.3)/.9)),g=scatGrav();   // 振るのをやめて 1.3 秒たつと、0.9 秒かけて形へ吸い寄せる
+  SCAT.acc+=dt;let st=0,hit=0;while(SCAT.acc>=1/60&&st<4){hit=Math.max(hit,scatStep(w,g));SCAT.acc-=1/60;st++;}if(st>=4)SCAT.acc=0;
+  if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.35,.06+hit*.012),1.25+Math.random()*.3);}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
+  let far=0,mean=0;for(let a=0;a<m;a++){const e=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);mean+=e;if(w>=1){const f=e+Math.abs(vx[a])*4+Math.abs(vy[a])*4;if(f>far)far=f;}}mean/=Math.max(1,m);
+  if(w>=1&&(far<.6||since>6)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
   const L=d.length;if(!SCAT.src||SCAT.src.length!==L)SCAT.src=new Uint8ClampedArray(L);const S=SCAT.src;S.set(d);
+  const cd=SCAT.cd,gw=SCAT.gw,U=SCAT.U,isP=SCAT.isP,mix=w<=0?0:Math.max(0,Math.min(1,1-(mean-1.5)/16)),sharp=mix*mix*(3-2*mix);   // 液体の絵 → もとの絵（粒がほぼ家に着いてから入れ替える）
   for(let i=0;i<L;i+=4){d[i]=d[i+1]=d[i+2]=0;}
-  for(let i=0;i<n;i++){const o=i*5,cx=(i%gw)*cd,cy=((i/gw)|0)*cd,dx=Math.round(C[o]/U),dy=Math.round(C[o+1]/U);
-    let lit=false;for(let y=cy;y<cy+cd&&y<N&&!lit;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4;if(S[j]+S[j+1]+S[j+2]>12){lit=true;break;}}
-    if(!lit)continue;
-    for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4;
-      if(S[j]>d[q])d[q]=S[j];if(S[j+1]>d[q+1])d[q+1]=S[j+1];if(S[j+2]>d[q+2])d[q+2]=S[j+2];}}}
+  if(sharp<1){   // 液体：粒の色を柔らかく塗り重ね、濃い所だけを面にする（縁は少し明るく、表面張力の照り）
+    const NN=N*N;if(!SCAT.fw||SCAT.fw.length!==NN){SCAT.fw=new Float32Array(NN);SCAT.fc=new Float32Array(NN*3);}const FW=SCAT.fw,FC=SCAT.fc;FW.fill(0);FC.fill(0);
+    const rr=cd*1.7,r2=rr*rr,ri=Math.ceil(rr);
+    for(let a=0;a<m;a++){const i=SCAT.cell[a],cx=(i%gw)*cd,cy=((i/gw)|0)*cd;let R=0,Gc=0,B=0,wt=0;
+      for(let y=cy;y<cy+cd&&y<N;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4,v=S[j]+S[j+1]+S[j+2];if(v>12){R+=S[j]*v;Gc+=S[j+1]*v;B+=S[j+2]*v;wt+=v;}}
+      if(wt<=0)continue;R/=wt;Gc/=wt;B/=wt;const mxc=Math.max(R,Gc,B,1),bo=Math.min(1.6,200/mxc);R*=bo;Gc*=bo;B*=bo;   // 暗いかけらも、液の色としては はっきりさせる
+      const X=px[a]/U,Y=py[a]/U,x0=Math.max(0,Math.floor(X-ri)),x1=Math.min(N-1,Math.ceil(X+ri)),y0=Math.max(0,Math.floor(Y-ri)),y1=Math.min(N-1,Math.ceil(Y+ri));
+      for(let y=y0;y<=y1;y++){const dy=y+.5-Y;for(let x=x0;x<=x1;x++){const dx=x+.5-X,q=(dx*dx+dy*dy)/r2;if(q>=1)continue;const k=(1-q)*(1-q),o=y*N+x;FW[o]+=k;FC[o*3]+=k*R;FC[o*3+1]+=k*Gc;FC[o*3+2]+=k*B;}}}
+    const T=.42,lo=T-.16,amp=1-sharp;
+    for(let o=0,j=0;o<NN;o++,j+=4){const f=FW[o];if(f<=lo)continue;const al=f>=T+.16?1:(f-lo)/.32,ed=1+.55*Math.max(0,1-(f-T)/.9),k=al*ed*amp/f;   // 面の縁ほど明るい
+      d[j]=Math.min(255,FC[o*3]*k);d[j+1]=Math.min(255,FC[o*3+1]*k);d[j+2]=Math.min(255,FC[o*3+2]*k);}
+  }
+  if(sharp>0){const blit=(i,dx,dy,al)=>{const cx=(i%gw)*cd,cy=((i/gw)|0)*cd;for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4,r=S[j]*al,gg=S[j+1]*al,b=S[j+2]*al;
+      if(r>d[q])d[q]=r;if(gg>d[q+1])d[q+1]=gg;if(b>d[q+2])d[q+2]=b;}}};
+    for(let i=0;i<gw*gw;i++)if(!isP[i])blit(i,0,0,sharp);   // 散ったあとに光りはじめた所も、戻り際に溶けこませる
+    for(let a=0;a<m;a++)blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),sharp);}
 }
 function present(){
   const N=NDOT;let im;
@@ -3736,20 +3795,38 @@ cv.addEventListener('mousedown',ev=>ev.preventDefault());cv.addEventListener('dr
 // ジャイロ：傾き（重力の向き）・ひねり・振りを読む。端末のセンサーが届かない環境では仮想ジャイロで代わりに動かせる
 const senBtn=document.getElementById('sensor'),senInfo=document.getElementById('senInfo');
 let shakeE=0,lastA=null;
+const SENF={};
+function oneEuro(key,x,t,minC,beta){let f=SENF[key];if(!f||t-f.t>.5){SENF[key]={x,dx:0,t};return x;}const dt=Math.max(1e-3,t-f.t);f.t=t;   // 揺れは抑え、速い動きには遅れない（Casiez ほか 2012 の 1€ フィルター）
+  const al=c=>1/(1+1/(2*Math.PI*c*dt)),dx=(x-f.x)/dt;f.dx+=al(1)*(dx-f.dx);f.x+=al(minC+beta*Math.abs(f.dx))*(x-f.x);return f.x;}
+function senAng(){const o=screen.orientation;const a=o&&typeof o.angle==='number'?o.angle:(typeof window.orientation==='number'?window.orientation:0);return a*Math.PI/180;}
+function senScr(x,y){const th=senAng(),c=Math.cos(th),s=Math.sin(th);return [x*c-y*s,x*s+y*c];}   // 端末の向き（右・上）→ 画面の向き（右・上）。横持ちでも合う
+const senDZ=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.04)/.96;   // 置いたままの細かい揺れは 0 にする
+function senGrav(ux,uy,uz,t){   // 上向きの単位ベクトル（端末の座標）から、画面の上での重力と傾きを出す
+  const q=senScr(ux,uy),gx=oneEuro('gx',-q[0],t,1.2,.5),gy=oneEuro('gy',q[1],t,1.2,.5);SENSOR.gx=gx;SENSOR.gy=gy;SENSOR.gv=true;
+  if(!SENSOR.b){SENSOR.b={x:gx,y:gy};}
+  const FS=.53;let dx=(gx-SENSOR.b.x)/FS,dy=(gy-SENSOR.b.y)/FS;   // 基準から 32 度で いっぱい
+  const r=Math.hypot(dx,dy),dtt=Math.min(.2,Math.max(0,t-(SENSOR.bt||t)));SENSOR.bt=t;
+  if(r<.22&&SENSOR.still>1.5){const k=dtt/8;SENSOR.b.x+=(gx-SENSOR.b.x)*k;SENSOR.b.y+=(gy-SENSOR.b.y)*k;}   // 小さく傾けたまま静かに持っていると、基準がゆっくり持ち方へ寄る（いつのまにか斜めにならない）
+  SENSOR.devX=clamp(senDZ(dx),-1,1);SENSOR.devY=clamp(senDZ(dy),-1,1);SENSOR.dev=true;
+}
+function senRecenter(){SENSOR.b=null;for(const k in SENF)delete SENF[k];}
 function onOri(e){
   if(e.beta==null||e.gamma==null)return;SENSOR.gotOri=true;
-  if(SENSOR.base==null)SENSOR.base=clamp(e.beta,10,80);            // 持ったときの角度を基準にする
-  SENSOR.devX=clamp(e.gamma/32,-1,1);SENSOR.devY=clamp((e.beta-SENSOR.base)/32,-1,1);SENSOR.dev=true;
+  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;   // 傾きの角度から、上向きのベクトルを作る（立てても横にしても途切れない）
+  senGrav(-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g),performance.now()/1000);
 }
 function onMotion(e){
-  SENSOR.gotMotion=true;
+  SENSOR.gotMotion=true;const t=performance.now()/1000,dt=SENSOR.mt?Math.min(.1,Math.max(.005,t-SENSOR.mt)):1/60;SENSOR.mt=t;
+  const sgn=/iPhone|iPad|iPod/.test(navigator.userAgent)?1:-1;
   const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:null,ag=e.accelerationIncludingGravity;
-  if(a){const m=Math.hypot(a.x,a.y,a.z);if(m>9)shakeE+=m*.9;}
-  else if(ag&&ag.x!=null){if(lastA)shakeE+=Math.abs(ag.x-lastA.x)+Math.abs(ag.y-lastA.y)+Math.abs(ag.z-lastA.z);lastA={x:ag.x,y:ag.y,z:ag.z};}
+  if(a){const m=Math.hypot(a.x,a.y,a.z);if(m>9)shakeE+=m*.9;
+    const q=senScr(-sgn*a.x,-sgn*a.y),lx=q[0],ly=-q[1];SENSOR.jx=(SENSOR.jx||0)-lx*190*dt;SENSOR.jy=(SENSOR.jy||0)-ly*190*dt;   // 端末が加速した向きと逆へ、中身が押される（m/s² → 画面の点）
+    SENSOR.still=m<.6?(SENSOR.still||0)+dt:0;}
+  else if(ag&&ag.x!=null){if(lastA){const dd=Math.abs(ag.x-lastA.x)+Math.abs(ag.y-lastA.y)+Math.abs(ag.z-lastA.z);shakeE+=dd;SENSOR.still=dd<.4?(SENSOR.still||0)+dt:0;}lastA={x:ag.x,y:ag.y,z:ag.z};}
   const rr=e.rotationRate;if(rr&&rr.alpha!=null){SENSOR.twist=rr.alpha;}            // 画面の向きのまま回したときのひねり
-  if(!SENSOR.gotOri&&ag&&ag.x!=null){SENSOR.dev=true;const sgn=/iPhone|iPad|iPod/.test(navigator.userAgent)?1:-1;   // 傾きが取れない端末は重力で代用
-    SENSOR.devX=clamp(sgn*ag.x/6,-1,1);SENSOR.devY=clamp(-sgn*ag.y/6+.8,-1,1);}
+  if(!SENSOR.gotOri&&ag&&ag.x!=null){const m=Math.hypot(ag.x,ag.y,ag.z)||9.8;senGrav(-sgn*ag.x/m,-sgn*ag.y/m,-sgn*ag.z/m,t);}   // 傾きが取れない端末は重力で代用
 }
+try{(screen.orientation||{}).addEventListener?screen.orientation.addEventListener('change',senRecenter):window.addEventListener('orientationchange',senRecenter);}catch(e){}   // 縦横を変えたら、持ち方を取り直す
 setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
 senBtn.addEventListener('click',()=>{
   if(SENSOR.on){SENSOR.on=false;SENSOR.dev=false;window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);
@@ -3761,7 +3838,7 @@ senBtn.addEventListener('click',()=>{
     if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function')asks.push(DeviceMotionEvent.requestPermission());
   }catch(err){}
   // 許可の結果に関わらずセンサーを聞き始め、値が届いたかどうかで判断する
-  SENSOR.on=true;SENSOR.base=null;SENSOR.gotOri=SENSOR.gotMotion=false;
+  SENSOR.on=true;senRecenter();SENSOR.gv=false;SENSOR.still=0;SENSOR.gotOri=SENSOR.gotMotion=false;
   window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMotion);
   senBtn.setAttribute('aria-pressed','true');senInfo.textContent='ジャイロを起動しています…';if(mode==='static')setMode('idle');
   Promise.all(asks.map(p=>p.catch(()=>'denied'))).then(rs=>{
@@ -3772,15 +3849,19 @@ senBtn.addEventListener('click',()=>{
   });
 });
 // 仮想ジャイロ：円の中をドラッグすると傾き、すばやく揺らすと振ったことになる
-{ const pad=document.getElementById('vpad'),knob=document.getElementById('vknob');let drag=false,last=null;
-  const setK=(x,y)=>{knob.style.transform='translate('+(x*23)+'px,'+(y*23)+'px)';};
-  const mv=ev=>{const r=pad.getBoundingClientRect(),x=clamp((ev.clientX-r.left-r.width/2)/(r.width/2),-1,1),y=clamp((ev.clientY-r.top-r.height/2)/(r.height/2),-1,1);
-    if(last)shakeE+=Math.hypot(x-last[0],y-last[1])*22;last=[x,y];SENSOR.vX=x;SENSOR.vY=y;SENSOR.virt=true;setK(x,y);};
-  pad.addEventListener('pointerdown',ev=>{drag=true;last=null;pad.setPointerCapture(ev.pointerId);if(mode==='static')setMode('idle');mv(ev);});
+{ const pad=document.getElementById('vpad'),knob=document.getElementById('vknob');let drag=false,last=null,lv=null,kx=0,ky=0,raf=0;
+  const setK=(x,y)=>{kx=x;ky=y;knob.style.transform='translate('+(x*23)+'px,'+(y*23)+'px)';};
+  const mv=ev=>{const r=pad.getBoundingClientRect(),t=performance.now()/1000;let x=(ev.clientX-r.left-r.width/2)/(r.width/2*.82),y=(ev.clientY-r.top-r.height/2)/(r.height/2*.82);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}   // 丸い範囲で止める（角で強くならない）。縁の少し手前でいっぱい
+    if(last){const dt=Math.max(.008,t-last[2]),vx=(x-last[0])/dt,vy=(y-last[1])/dt;shakeE+=Math.hypot(x-last[0],y-last[1])*34;
+      if(lv){SENSOR.jx=(SENSOR.jx||0)-(vx-lv[0])*28;SENSOR.jy=(SENSOR.jy||0)-(vy-lv[1])*28;}lv=[vx,vy];}   // つまみを速く動かすと、容れ物を揺すったように中身が取り残される
+    last=[x,y,t];SENSOR.vX=x;SENSOR.vY=y;SENSOR.virt=true;setK(x,y);};
+  pad.addEventListener('pointerdown',ev=>{drag=true;last=null;lv=null;cancelAnimationFrame(raf);pad.setPointerCapture(ev.pointerId);if(mode==='static')setMode('idle');mv(ev);});
   pad.addEventListener('pointermove',ev=>{if(drag)mv(ev);});
-  const up=()=>{drag=false;SENSOR.virt=false;SENSOR.vX=SENSOR.vY=0;setK(0,0);};
+  pad.addEventListener('dblclick',()=>{if(SENSOR.on){senRecenter();SENSOR.msgT=performance.now()+2000;senInfo.textContent='いまの持ち方を水平にしました。';}});   // ダブルクリック：端末の持ち方を取り直す
+  const up=()=>{if(!drag)return;drag=false;SENSOR.virt=false;SENSOR.vX=SENSOR.vY=0;let v=[0,0];   // 離すと、ばねで中央へ戻る（ぱっと消えない）
+    const back=()=>{v[0]=(v[0]-kx*.18)*.72;v[1]=(v[1]-ky*.18)*.72;const x=kx+v[0],y=ky+v[1];if(Math.hypot(x,y)+Math.hypot(v[0],v[1])<.01){setK(0,0);return;}setK(x,y);raf=requestAnimationFrame(back);};raf=requestAnimationFrame(back);};
   pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up); }
-setInterval(()=>{if(SENSOR.on&&(SENSOR.gotOri||SENSOR.gotMotion))senInfo.textContent='ジャイロ動作中　左右 '+SENSOR.tx.toFixed(2)+'　前後 '+SENSOR.ty.toFixed(2)+'　傾けると目が転がり、振ると目を回します。';},250);
+setInterval(()=>{if(SENSOR.on&&(SENSOR.gotOri||SENSOR.gotMotion)&&performance.now()>(SENSOR.msgT||0))senInfo.textContent='ジャイロ動作中　左右 '+SENSOR.tx.toFixed(2)+'　前後 '+SENSOR.ty.toFixed(2)+'　傾けると目が転がり、振ると液体になって揺れます。左の円をダブルクリックすると、いまの持ち方を水平にします。';},250);
 // 目の配置
 let rigSide='L';const rigBtns={},sideBtns={};
 function applyPreset(k){const P=RIG_PRESETS[k];['L','R'].forEach(s=>Object.assign(RIG[s],P[s]));for(const kk in rigBtns)rigBtns[kk].setAttribute('aria-pressed',kk===k?'true':'false');syncSliders();}
@@ -6611,7 +6692,7 @@ try{if(document.fonts&&document.fonts.load){document.fonts.load('32px RobotStep'
 function devApply(on){
   if(on===DEV.on)return;DEV.on=on;document.body.classList.toggle('devmode',on);duiSetOn(on);
   const show=(sel,v)=>document.querySelectorAll(sel).forEach(e=>e.hidden=!v);
-  show('#paneL,.pane.right:not(.dev),.pane.dock,#rail,.stage .gyro,.stage>.inline,#compareRow,#sensor',!on);show('.pane.dev',on);
+  show('#paneL,.pane.right:not(.dev),.pane.dock,#rail,.stage>.inline,#compareRow',!on);   // ジャイロと仮想ジャイロは実機モードでも使える（振る・傾けるを試せる）show('.pane.dev',on);
   document.querySelectorAll('#modesw button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.m==='device')===on?'true':'false'));
   if(on){
     if(UA.open)$('uaOpen').click();
