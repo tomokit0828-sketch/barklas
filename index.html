@@ -3866,6 +3866,21 @@ function onMotion(e){
 }
 try{(screen.orientation||{}).addEventListener?screen.orientation.addEventListener('change',senRecenter):window.addEventListener('orientationchange',senRecenter);}catch(e){}   // 縦横を変えたら、持ち方を取り直す
 setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
+/* iPhone・iPad：claude.ai などの枠の中（別のドメイン）では、端末が傾きと動きの許可を出さない。
+   このページを単独のタブで開けば許可を求められるので、その入口を出す（開けないときはリンクを写せるようにする） */
+function senSolo(show){
+  let bar=document.getElementById('senSolo');
+  if(!show){if(bar)bar.remove();return;}
+  if(bar)return;bar=document.createElement('div');bar.id='senSolo';bar.setAttribute('role','dialog');bar.setAttribute('aria-label','ジャイロを使うには');
+  bar.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9999;background:rgba(12,8,20,.96);border:1px solid #ff2a4d;border-radius:12px;padding:12px 14px;color:#fff;font:14px/1.5 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.6)';
+  bar.innerHTML='<div style="margin-bottom:8px">iPhone では、この表示枠の中ではジャイロが使えません。単独のタブで開くと、傾き・振り・ひねりで動かせます（開いたら画面に一度触れて「許可」を押してください）。</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="senSoloGo" style="flex:1;min-width:150px;padding:10px;border-radius:8px;border:0;background:#ff2a4d;color:#fff;font-weight:700">新しいタブで開く</button><button type="button" id="senSoloCopy" style="padding:10px;border-radius:8px;border:1px solid #666;background:#222;color:#fff">リンクをコピー</button><button type="button" id="senSoloX" aria-label="閉じる" style="padding:10px 14px;border-radius:8px;border:1px solid #666;background:#222;color:#fff">×</button></div><div id="senSoloMsg" style="margin-top:6px;font-size:12px;color:#bbb;word-break:break-all"></div>';
+  document.body.appendChild(bar);const url=location.href,msg=bar.querySelector('#senSoloMsg');
+  bar.querySelector('#senSoloGo').onclick=()=>{let w=null;try{w=window.open(url,'_blank');}catch(e){}
+    if(!w){try{window.top.location.href=url;return;}catch(e){}msg.textContent='開けませんでした。下のリンクをコピーして Safari のアドレス欄に貼ってください：'+url;}};
+  bar.querySelector('#senSoloCopy').onclick=()=>{const done=()=>{msg.textContent='コピーしました。Safari の新しいタブのアドレス欄に貼って開いてください。';};
+    try{navigator.clipboard.writeText(url).then(done,()=>{msg.textContent=url;});}catch(e){msg.textContent=url;}};
+  bar.querySelector('#senSoloX').onclick=()=>senSolo(false);
+}
 function senStop(){SENSOR.on=false;SENSOR.dev=false;window.removeEventListener('deviceorientation',onOri);window.removeEventListener('devicemotion',onMotion);senBtn.setAttribute('aria-pressed','false');}
 function senStart(auto){   // auto：ページを開いたとき・最初に触れたときに、黙って始める（値が届かなければ何も言わずに待つ）
   if(SENSOR.on)return;const inFrame=window.self!==window.top;
@@ -3878,9 +3893,10 @@ function senStart(auto){   // auto：ページを開いたとき・最初に触�
   SENSOR.on=true;SENSOR.auto=!!auto;senRecenter();SENSOR.gv=false;SENSOR.still=0;SENSOR.gotOri=SENSOR.gotMotion=false;
   window.addEventListener('deviceorientation',onOri);window.addEventListener('devicemotion',onMotion);
   senBtn.setAttribute('aria-pressed','true');if(!auto){senInfo.textContent='ジャイロを起動しています…';if(mode==='static')setMode('idle');}
-  Promise.all(asks.map(p=>p.catch(()=>'denied'))).then(rs=>{
+  Promise.all(asks.map(p=>p.catch(e=>'denied:'+((e&&e.message)||'')))).then(rs=>{
     const denied=rs.some(r=>r!=='granted');
     setTimeout(()=>{if(!SENSOR.on||SENSOR.gotOri||SENSOR.gotMotion)return;
+      if(asks.length&&inFrame){senStop();senSolo(true);if(auto)return;}   // iPhone：ほかのサイトの枠の中では許可が出ない → 単独で開く道を出す
       if(auto){senStop();return;}   // 黙って試しただけ：センサーのない端末（パソコンなど）ではボタンを戻す
       senInfo.textContent=denied?('センサーの許可が得られませんでした。'+(inFrame?'このビューアの中では端末が許可を出さない場合があります。':'設定でモーションと画面の向きへのアクセスをオンにしてください。')+'左の円をドラッグすると傾きを試せます。')
         :('センサーの値が届いていません。'+(!window.isSecureContext?'安全な接続（https）で開いてください。':inFrame?'このビューアの中では端末のセンサーが使えないようです。':'この端末にはジャイロがないようです。')+'左の円をドラッグすると傾きを試せます。');},1800);
