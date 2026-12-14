@@ -3925,7 +3925,7 @@ function onMotion(e){
   if(!SENSOR.gotOri&&ag&&ag.x!=null){const m=Math.hypot(ag.x,ag.y,ag.z)||9.8;senGrav(-sgn*ag.x/m,-sgn*ag.y/m,-sgn*ag.z/m,t);}   // 傾きが取れない端末は重力で代用
 }
 try{(screen.orientation||{}).addEventListener?screen.orientation.addEventListener('change',senRecenter):window.addEventListener('orientationchange',senRecenter);}catch(e){}   // 縦横を変えたら、持ち方を取り直す
-setInterval(()=>{shakeE*=.9;if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));else if(shakeE>50)scatStir(Math.min(.03,(shakeE-50)/3300));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
+setInterval(()=>{shakeE*=.9;if(typeof bzkShake==='function')bzkShake(shakeE);if(MOOD.on){if(shakeE>60){moodShake(Math.min(1.5,shakeE/220));shakeE*=.4;}return;}if(shakeE>150)scatKick(Math.min(1.6,shakeE/260));else if(shakeE>50)scatStir(Math.min(.03,(shakeE-50)/3300));if(shakeE>150&&activeSeq!=='dizzyShake'){shakeE=0;autoInput('shake');playSeq('dizzyShake',true);EYES.forEach(e=>e.play('shiver'));}},50);
 
 /* iPhone の単独タブ用：ジャイロをオンにするボタンと、うまくいかないときの手がかり（枠の中か・許可の答え・値が届いたか） */
 function senDiag(){const el=document.getElementById('senDiag');if(!el)return;
@@ -10379,7 +10379,11 @@ function bzkChgRead(){try{const v=JSON.parse(localStorage.getItem('cbit_chg')||'
   bzkChgRead();addEventListener('storage',e=>{if(e.key==='cbit_chg')bzkChgRead();});document.addEventListener('visibilitychange',bzkChgRead);addEventListener('focus',bzkChgRead);}
 function bzkSave(){try{if(BZK.st==='mini')localStorage.setItem('cbit_mini',JSON.stringify({e:BZK.e,M:BZK.M,msT:BZK.msT,t:Date.now()}));else localStorage.removeItem('cbit_mini');}catch(e){}}
 try{const v=JSON.parse(localStorage.getItem('cbit_mini')||'null');if(v&&Date.now()-v.t<7*864e5){BZK.st='mini';BZK.e=clamp(+v.e||0,0,.99);BZK.M=clamp(+v.M||0,0,1);BZK.msT=BZK.ms=clamp(+v.msT||.5,.3,.7);BZK.w=0;BZK.restored=1;}}catch(e){}
-function bzkLock(){return BZK.st==='berserk'||BZK.st==='blast'||BZK.st==='shrink';}   // 逆上から縮むまでは、振っても崩れない
+function bzkShake(e){   // 振りつづけた時間：13秒ほど振りつづけると逆上（0.4秒までの途切れは続きとみなす。止めると半分の速さで抜ける）
+  const t=performance.now()/1000,B=BZK,dt=Math.min(.2,Math.max(0,t-(B.shT||t)));B.shT=t;if(e>50)B.shLast=t;
+  if(t-(B.shLast||-9)<.4)B.shDur=(B.shDur||0)+dt;else B.shDur=Math.max(0,(B.shDur||0)-dt*.5);
+  if(B.st==='idle'&&B.shDur>=13){B.st='pend';B.t0=now;B.shDur=0;}}
+function bzkLock(){return BZK.st==='pend'||BZK.st==='berserk'||BZK.st==='blast'||BZK.st==='shrink';}   // 逆上から縮むまでは、振っても崩れない
 function bzkKick(k){if(BZK.st!=='idle')return;BZK.strain+=Math.max(.6,Math.min(1.6,k));if(BZK.strain>=4){BZK.st='pend';BZK.t0=now;}}
 function bzkSnd(n,v,p){if(typeof sfx==='function')try{sfx(n,v,p);}catch(e){}}
 function bzkFace(k,d){if(typeof showFor==='function'&&typeof swOk==='function')try{showFor(swOk(k),d);}catch(e){}}
@@ -10407,9 +10411,9 @@ if(typeof UNIT_FACE!=='undefined')UNIT_FACE.ezHeal='happy';
 {const _be=typeof bioEvent==='function'?bioEvent:null;if(_be)bioEvent=function(kind){if(kind==='fed')bzkGain(.3,'feed');return _be.apply(this,arguments);};}   // 補充：光をあげる
 function bzkStep(dt){
   const B=BZK,mot=typeof DUI==='undefined'||DUI.motion!==false;
-  B.strain=Math.max(0,B.strain-dt*(B.st==='idle'?.05:0));B.warn=B.st==='idle'||B.st==='pend'?clamp((B.strain-1.8)/2.2,0,1):0;
+  B.strain=Math.max(0,B.strain-dt*(B.st==='idle'?.05:0));B.warn=B.st==='idle'||B.st==='pend'?Math.max(clamp((B.strain-1.8)/2.2,0,1),clamp(((B.shDur||0)-5)/8,0,1)):0;
   if(B.st==='idle'&&B.warn>.3&&now>B.nx){B.nx=now+2+Math.random()*3/B.warn;bzkSpark(.15+.2*B.warn);}   // 前ぶれ：小さな火花
-  if(B.st==='pend'){if(typeof SCAT!=='undefined'&&SCAT.on){if(SCAT.hold)SCAT.hold=Math.min(SCAT.hold,1.2);if(SCAT.RD)SCAT.RD=Math.min(SCAT.RD,1.8);}   // 急いで形に戻ってから
+  if(B.st==='pend'){if(typeof SCAT!=='undefined'&&SCAT.on){SCAT.hold=0;SCAT.RD=Math.min(SCAT.RD||.9,.9);SCAT.kickT=Math.min(SCAT.kickT,performance.now()/1000-(now-B.t0));if(now-B.t0>1.4){SCAT.on=false;SCAT.fresh=true;}}   // 一気に形へ引き戻してから逆上   // 急いで形に戻ってから
     else{B.st='berserk';B.t0=now;B.dur=5+Math.random()*4;B.sum=0;B.nx=now+.35;bzkSnd('mxSurge',.6,.8);bzkSnd('robBlackout',.4,1.3);bzkFace('menace',B.dur+.5);}}
   else if(B.st==='berserk'){B.w=Math.min(1,B.w+dt*3);
     if(now>B.nx){B.nx=now+.25+Math.random()*.45;const s=.5+Math.random()*.5;B.sum+=bzkSpark(s)||s*.6;
@@ -10430,7 +10434,7 @@ function bzkStep(dt){
     if(now>B.healT&&!(typeof UNIT!=='undefined'&&UNIT.on&&UNIT.trick==='ezHeal'))bzkCall();
     if(B.fallT&&now>B.fallT){B.fallT=0;if(B.st==='mini')bzkHeal(233,470);}
     if(B.e>=1&&now-B.t0>1.5){B.st='grow';B.t0=now;B.msT=1;try{localStorage.removeItem('cbit_mini');}catch(e){}bzkSnd('robChargeUp',.55,1);bzkSnd('plasmaIgnite',.4,1.2);}}
-  else if(B.st==='grow'){if(Math.abs(B.ms-1)<.005){B.ms=1;B.st='idle';B.strain=0;B.e=1;B.fallT=0;bzkFace('happy',2);}}
+  else if(B.st==='grow'){if(Math.abs(B.ms-1)<.005){B.ms=1;B.st='idle';B.strain=0;B.shDur=0;B.e=1;B.fallT=0;bzkFace('happy',2);}}
   if(B.st!=='berserk'&&B.st!=='blast'&&B.st!=='shrink')B.w=Math.max(0,B.w-dt*1.5);
   const k=B.st==='shrink'?6:B.st==='grow'?3.2:4;B.ms+=(B.msT-B.ms)*Math.min(1,dt*k);
   if(B.st==='mini'&&mot)B.ms=B.msT*(1+.025*Math.sin(now*3.2));   // 小さいまま、浅く息をする
