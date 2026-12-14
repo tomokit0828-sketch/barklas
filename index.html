@@ -10369,12 +10369,22 @@ function holoBodyAuto(id){const o=holoSC(id),key=id+JSON.stringify(o);if(HOLO_BA
      満たし方：EYEZAC の治療（しばらくすると駆けつけて薬を入れる。足りなければ何度か来る）／補充（光をあげる）／端末の充電（充電器につなぐ。電池の状態を読めるブラウザだけ）、光の充電 */
 const BZK={st:'idle',strain:0,t0:0,dur:7,w:0,warn:0,ms:1,msT:1,e:1,M:0,sum:0,nx:0,healT:0,heals:0,flash:0,fx:[],bat:null,tp:0,cy:300};
 try{if(navigator.getBattery)navigator.getBattery().then(b=>{BZK.bat=b;}).catch(()=>{});}catch(e){}
+/* iPhone（Safari）は電池の状態を読めないので、ショートカットのオートメーション（充電器に接続／接続解除 → URL を開く）で知らせてもらう
+   ?charge=on / ?charge=off（#charge=on も可）で開かれたら、この端末に覚えて、開いているほかのタブにも伝える（storage イベント）。合図のないまま 3時間たったら切れたものとする
+   ミニ状態もこの端末に残す（開き直しても小さいまま。充電の合図で開いたページでも続きから満ちる） */
+const BZK_CHG={on:false,was:false};
+function bzkChgRead(){try{const v=JSON.parse(localStorage.getItem('cbit_chg')||'null');BZK_CHG.on=!!(v&&v.on&&Date.now()-v.t<3*3600e3);}catch(e){}}
+{try{const q=new URLSearchParams(location.search),hm=location.hash.match(/charge=(on|off|1|0)/);let c=q.get('charge');if(c==null&&hm)c=hm[1];
+  if(c!=null){localStorage.setItem('cbit_chg',JSON.stringify({on:c==='on'||c==='1'||c==='',t:Date.now()}));q.delete('charge');const qs=q.toString();history.replaceState(null,'',location.pathname+(qs?'?'+qs:'')+(hm?'':location.hash));}}catch(e){}
+  bzkChgRead();addEventListener('storage',e=>{if(e.key==='cbit_chg')bzkChgRead();});document.addEventListener('visibilitychange',bzkChgRead);addEventListener('focus',bzkChgRead);}
+function bzkSave(){try{if(BZK.st==='mini')localStorage.setItem('cbit_mini',JSON.stringify({e:BZK.e,M:BZK.M,msT:BZK.msT,t:Date.now()}));else localStorage.removeItem('cbit_mini');}catch(e){}}
+try{const v=JSON.parse(localStorage.getItem('cbit_mini')||'null');if(v&&Date.now()-v.t<7*864e5){BZK.st='mini';BZK.e=clamp(+v.e||0,0,.99);BZK.M=clamp(+v.M||0,0,1);BZK.msT=BZK.ms=clamp(+v.msT||.5,.3,.7);BZK.w=0;BZK.restored=1;}}catch(e){}
 function bzkLock(){return BZK.st==='berserk'||BZK.st==='blast'||BZK.st==='shrink';}   // 逆上から縮むまでは、振っても崩れない
 function bzkKick(k){if(BZK.st!=='idle')return;BZK.strain+=Math.max(.6,Math.min(1.6,k));if(BZK.strain>=4){BZK.st='pend';BZK.t0=now;}}
 function bzkSnd(n,v,p){if(typeof sfx==='function')try{sfx(n,v,p);}catch(e){}}
 function bzkFace(k,d){if(typeof showFor==='function'&&typeof swOk==='function')try{showFor(swOk(k),d);}catch(e){}}
 function bzkSpark(s){if(typeof SPK==='undefined'||typeof sparkStart!=='function')return 0;SPK.rest=0;if(SPK.t0>0&&now-SPK.t0<.6)SPK.t0=-9;return sparkStart(s)?s:0;}
-function bzkCharging(){return !!(BZK.bat&&BZK.bat.charging)||(typeof ECO!=='undefined'&&!!ECO.charging)||mode==='charging';}
+function bzkCharging(){return !!(BZK.bat&&BZK.bat.charging)||BZK_CHG.on||(typeof ECO!=='undefined'&&!!ECO.charging)||mode==='charging';}
 function bzkGain(v,src){if(BZK.st!=='mini')return;BZK.e=Math.min(1,BZK.e+v);
   for(let i=0;i<(src==='charge'?1:10);i++)BZK.fx.push({x:233+(Math.random()-.5)*160,y:BZK.cy+40+Math.random()*40,vy:-(30+Math.random()*50),t0:now,life:1.2+Math.random()*.8,k:src});
   if(src!=='charge')bzkSnd('robChargeDone',.45,1.1+BZK.e*.4);}
@@ -10410,13 +10420,16 @@ function bzkStep(dt){
       bzkSnd('voidBoom',.7,.8);bzkSnd('plasmaIgnite',.6,.7);bzkSnd('alienCannon',.45,.7);
       if(typeof HAZ!=='undefined'&&HAZ.on&&typeof hazCrack==='function'){HAZ.lastStyle='volt';for(let i=0;i<3;i++){const p=hazImpactPt();hazCrack(i?'tree':'crack',p[0],p[1],.7+.3*Math.random());}if(mot)HAZ.shake={t0:now,dx:0,dy:0,a:12};}}}
   else if(B.st==='blast'){if(now-B.t0>.7){B.st='shrink';B.t0=now;B.msT=.62-.24*B.M;B.e=0;B.heals=0;B.healT=now+6+14*B.M;bzkSnd('robBlackout',.5,.8);}}
-  else if(B.st==='shrink'){B.w=Math.max(0,B.w-dt*1.5);if(Math.abs(B.ms-B.msT)<.01){B.st='mini';B.t0=now;bzkFace('sleepy',2.5);}}
+  else if(B.st==='shrink'){B.w=Math.max(0,B.w-dt*1.5);if(Math.abs(B.ms-B.msT)<.01){B.st='mini';B.t0=now;bzkSave();bzkFace('sleepy',2.5);}}
   else if(B.st==='mini'){B.w=Math.max(0,B.w-dt*1.5);
+    if(B.restored){B.restored=0;B.t0=now;B.healT=now+8+10*B.M;}   // 開き直したとき：続きから
+    {const ch=bzkCharging();if(ch&&!BZK_CHG.was){bzkSnd('robChargeUp',.5,1.2);for(let i=0;i<8;i++)bzkGain(0,'charge');}BZK_CHG.was=ch;}   // 充電器につないだ瞬間
+    if(now>(B.saveT||0)){B.saveT=now+2;bzkSave();}
     if(typeof HAZ!=='undefined'){HAZ.next=Math.max(HAZ.next,now+3);HAZ.rest=Math.max(HAZ.rest,now+3);}   // 小さい間はケースを攻撃しない
     if(bzkCharging()){B.e=Math.min(1,B.e+dt*.04);if(Math.random()<dt*6)bzkGain(0,'charge');}   // 端末・光の充電：少しずつ
     if(now>B.healT&&!(typeof UNIT!=='undefined'&&UNIT.on&&UNIT.trick==='ezHeal'))bzkCall();
     if(B.fallT&&now>B.fallT){B.fallT=0;if(B.st==='mini')bzkHeal(233,470);}
-    if(B.e>=1&&now-B.t0>1.5){B.st='grow';B.t0=now;B.msT=1;bzkSnd('robChargeUp',.55,1);bzkSnd('plasmaIgnite',.4,1.2);}}
+    if(B.e>=1&&now-B.t0>1.5){B.st='grow';B.t0=now;B.msT=1;try{localStorage.removeItem('cbit_mini');}catch(e){}bzkSnd('robChargeUp',.55,1);bzkSnd('plasmaIgnite',.4,1.2);}}
   else if(B.st==='grow'){if(Math.abs(B.ms-1)<.005){B.ms=1;B.st='idle';B.strain=0;B.e=1;B.fallT=0;bzkFace('happy',2);}}
   if(B.st!=='berserk'&&B.st!=='blast'&&B.st!=='shrink')B.w=Math.max(0,B.w-dt*1.5);
   const k=B.st==='shrink'?6:B.st==='grow'?3.2:4;B.ms+=(B.msT-B.ms)*Math.min(1,dt*k);
