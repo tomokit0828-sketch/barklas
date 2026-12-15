@@ -6024,10 +6024,10 @@ const SYSV_SRC={menu_feel:'SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAA
 /* ---- システム音声（作者の声：tools/sounds/build_sysvoice.py・docs/system_voice_list.md）。操作の音と同じく HAPTIC が OFF なら鳴らさない
    メニューと設定の項目は、つまみがその項目で 0.4秒止まったときだけ読む（回している途中は読まない）。知らせは画面の知らせと同じ文言。新しい声が前の声を止める */
 const SYSV={buf:{},cur:null,tm:{},n:{},log:[]};
-const SYSV_MENU={feel:'menu_feel',friend:'menu_friend',skin:'menu_skin',clock:'menu_time',settings:'menu_setup',status:'menu_status',bright:'menu_light',auto:'menu_auto'};
-const SYSV_SET={HAPTIC:'set_haptic',MOTION:'set_motion',TIMEOUT:'set_timeout',DIM:'set_dim',SHIFT:'set_shift',KNOB:'set_knob',RESET:'set_reset',DISPLAY:'set_display'};
-const SYSV_VAL={ON:'val_on',OFF:'val_off',FULL:'val_full',LOW:'val_low','15S':'val_15s','30S':'val_30s','60S':'val_60s',STD:'val_standard',REV:'val_reverse'};
-const SYSV_NOTE={'AUTO: ON':'note_auto_on','AUTO: OFF':'note_auto_off','FRIEND CALLED':'note_friend_called','ALREADY HERE':'note_friend_here','NOT NOW':'note_not_now','RESET DONE':'note_reset_done','GOOD NIGHT':'note_good_night','AWAKE':'note_awake'};
+const SYSV_MENU={feel:'menu_feel',friend:'menu_friend',skin:'menu_skin',clock:'menu_time',settings:'menu_setup',status:'menu_status',bright:'menu_light',auto:'menu_auto',kicks:'menu_kicks',holo:'menu_holo'};
+const SYSV_SET={HAPTIC:'set_haptic',MOTION:'set_motion',TIMEOUT:'set_timeout',DIM:'set_dim',SHIFT:'set_shift',KNOB:'set_knob',RESET:'set_reset',DISPLAY:'set_display',HAZARD:'set_hazard',BGM:'set_bgm',STYLE:'set_style',SENSES:'set_senses'};
+const SYSV_VAL={ON:'val_on',OFF:'val_off',FULL:'val_full',LOW:'val_low','15S':'val_15s','30S':'val_30s','60S':'val_60s',STD:'val_standard',REV:'val_reverse',SHUFFLE:'val_shuffle'};
+const SYSV_NOTE={'AUTO: ON':'note_auto_on','AUTO: OFF':'note_auto_off','FRIEND CALLED':'note_friend_called','ALREADY HERE':'note_friend_here','NOT NOW':'note_not_now','RESET DONE':'note_reset_done','GOOD NIGHT':'note_good_night','AWAKE':'note_awake','LOW LIGHT: CHARGING':'note_low_light','NO KICKS':'note_no_kicks','SENSES ON':'note_senses_on','SENSES OFF':'note_senses_off','BGM: OFF':'note_bgm_off','BGM: SHUFFLE':'val_shuffle'};
 function sysvBuf(id){
   if(SYSV.buf[id])return Promise.resolve(SYSV.buf[id]);const A=sfxCtx();if(!A||!SYSV_SRC[id])return Promise.resolve(null);
   const s=atob(SYSV_SRC[id]),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);
@@ -6071,11 +6071,16 @@ function sysvAfterKnob(){
   if(s==='ring')id=SYSV_MENU[(DUI_RING[DUI.sel]||{}).id];
   else if(s==='settings'&&DUI.list)id=SYSV_SET[(duiSettings()[DUI.list.sel]||{}).en];
   else if(s==='confirm'&&DUI.confirm)id=DUI.confirm.sel===0?'confirm_yes':'confirm_no';
+  else if(DUI.list&&DUI.list.kind==='sty'&&typeof STY_LIST!=='undefined')id='sty_'+STY_LIST[DUI.list.sel];   // 様式の名前
+  else if(DUI.list&&DUI.list.kind==='bgm'&&typeof BGM_META!=='undefined'){const i=DUI.list.sel;id=i===0?'val_off':i===1?'val_shuffle':(BGM_META[i-2]?'bgm_'+BGM_META[i-2].key:null);}   // 曲の名前
   else if(s==='skin'){const k='skin_'+SKIN_ORDER[DUI.skinI];if(SYSV_SRC[k])id=k;}   // 種族のスキンは名前を読む（作者の録音があるものだけ）
   if(id)sysSay(id,s==='confirm'?.15:.4,'rest');else clearTimeout(SYSV.tm.rest);
 }
 function sysvToast(en){
   if(SYSV_NOTE[en]){sysSay(SYSV_NOTE[en],.12);return;}
+  if(/^STYLE: /.test(en)&&typeof STY!=='undefined'){sysSay('sty_'+STY.pick,.12);return;}
+  if(/^BGM: /.test(en)&&typeof BGM!=='undefined'&&BGM.on&&!BGM.shuf&&BGM_META[BGM.track]){sysSay('bgm_'+BGM_META[BGM.track].key,.12);return;}
+  if(DUI.scr==='feelRow'){sysSay('note_mood_set',.12);return;}   // きもちを決めた（名前は読まない）
   if(/^SKIN: /.test(en))sysSayAfterVoice(SYSV_SRC['skin_'+SKN.id]?'skin_'+SKN.id:'skin_changed');   // スキンを決めたときは ROAR のあと（種族のスキンは名前、ほかは Skin equipped.）
 }
 function sysvAfterOk(s,it,toast0){
@@ -10158,7 +10163,7 @@ function holoDrag(d,p){   // 指でなぞる：横＝回す（1画素＝0.6°）
   const dx=p[0]-d.hx,dy=p[1]-d.hy,dt=Math.max(8,t-d.ht);
   HOLO.yaw-=dx*.6;HOLO.yawT=null;HOLO.el=clamp(HOLO.el+dy*.35,-20,75);HOLO.vy=HOLO.vy*.5+(-dx*.6/dt)*.5;
   d.hx=p[0];d.hy=p[1];d.ht=t;HOLO.hold=HOLO.ui=t;}
-function holoTap(x,y){const t=performance.now();if(!HOLO.data&&holoUiA(t)<.5){HOLO.ui=t;return;}HOLO.ui=t;if(duiIn(HOLO_BL,x,y)){duiBack();return;}if(duiIn(HOLO_BR,x,y)){HOLO.data=!HOLO.data;HOLO.dt=t;duiHaptic(20);duiSfx(HOLO.data?'open':'close');return;}if(Math.hypot(x-233,y-228)<150)duiOk();}   // 右のボタン＝図鑑の頁（DATA）。BARKRAS を触ると歩く・止まる
+function holoTap(x,y){const t=performance.now();if(!HOLO.data&&holoUiA(t)<.5){HOLO.ui=t;return;}HOLO.ui=t;if(duiIn(HOLO_BL,x,y)){duiBack();return;}if(duiIn(HOLO_BR,x,y)){HOLO.data=!HOLO.data;HOLO.dt=t;if(HOLO.data){if(typeof sysSay==='function')sysSay('dex_'+((typeof SKN!=='undefined'&&SKN.id)||'plasma'),.35);}else if(SYSV.cur&&/^dex_/.test(SYSV.cur.id))sysvStop();duiHaptic(20);duiSfx(HOLO.data?'open':'close');return;}if(Math.hypot(x-233,y-228)<150)duiOk();}   // 右のボタン＝図鑑の頁（DATA）。BARKRAS を触ると歩く・止まる
 function holoUiA(t){const k=(t-HOLO.ui-3000)/400;return k<=0?1:Math.max(0,1-k);}
 function holoStep(t){
   const dt=HOLO.tl?Math.min(60,t-HOLO.tl):16;HOLO.tl=t;const mo=DUI.motion!==false;
@@ -10573,6 +10578,16 @@ function bzkPost(lx,N){   // 一斉放電の閃光・ミニのときの電池の
     if(bzkCharging()&&Math.sin(now*6)>-.3){lx.fillStyle='rgba(255,255,255,.95)';lx.beginPath();const cx=x+w/2,cy=y+h/2;lx.moveTo(cx+2*u,cy-11*u);lx.lineTo(cx-6*u,cy+2*u);lx.lineTo(cx,cy+2*u);lx.lineTo(cx-2*u,cy+11*u);lx.lineTo(cx+6*u,cy-2*u);lx.lineTo(cx,cy-2*u);lx.closePath();lx.fill();}   // 充電中の稲妻
     lx.restore();}}
 window.__bzk=BZK;window.__bzkKick=bzkKick;window.__bzkGain=bzkGain;
+/* 崩壊・逆上のシステム音声（ささやき声）：状態が変わったときだけ1回。崩れは 40秒に1回まで */
+{const _bs=bzkStep;let pst=BZK.st,pon=false,sb=0,wT=-1e9,cT=-1e9;bzkStep=function(dt){const r=_bs.apply(this,arguments),B=BZK,st=B.st;
+  if(typeof sysSay==='function'){
+    if(st!==pst){if(st==='berserk')sysSay('alert_berserk',.5);else if(st==='mini')sysSay('bzk_shrunk',.6);else if(st==='idle'&&(pst==='grow'||pst==='mini'))sysSay('bzk_restored',.4);}
+    else if(st==='idle'&&B.warn>.6&&now-wT>30){wT=now;sysSay('warn_unstable',.2);}
+    const on=typeof SCAT!=='undefined'&&!!SCAT.on;
+    if(on&&!pon&&B.st==='idle'&&now-cT>40){cT=now;sb=1;sysSay('scat_breach',.25);}
+    else if(!on&&pon&&sb){sb=0;if(B.st==='idle'&&now-cT>1.5)sysSay('scat_reform',.3);}
+    pon=on;}
+  pst=st;return r;};}
 /* ---- 崩れたときの EYEZAC（作者の指示「崩れたときに EYEZAC の挙動も変更して ランダム性を持たせて」）
    BARKRAS が液体に崩れると、いればその場で反応を1つ選ぶ（素材ごとに選ばれやすさが違う）。いなければ 4割ほどで駆けつける（入り方もばらばら）。
    反応：rush 真下へ駆けよって跳ねて呼ぶ／catch 落ちてくる中身を追って走る／scan ランプで走査して記録／flee 驚いて端へ逃げ、すくんでのぞく／cower その場で縮こまって震える

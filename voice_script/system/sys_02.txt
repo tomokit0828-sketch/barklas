@@ -1,0 +1,27 @@
+Rimowa. <break time="1.5s" />
+Minting. <break time="1.5s" />
+Rimowa Two. <break time="1.5s" />
+Afterglow. <break time="1.5s" />
+Drift. <break time="1.5s" />
+Geisai. <break time="1.5s" />
+Three D Files. <break time="1.5s" />
+Highlight. <break time="1.5s" />
+Exodus. <break time="1.5s" />
+Challenge. <break time="1.5s" />
+Clone X. <break time="1.5s" />
+Mechanics. <break time="1.5s" />
+Party. <break time="1.5s" />
+Horizon. <break time="1.5s" />
+Animus. <break time="1.5s" />
+Spotlight. <break time="1.5s" />
+Exodus Three. <break time="1.5s" />
+Mixtape. <break time="1.5s" />
+Arrival. <break time="1.5s" />
+Arrival Two. <break time="1.5s" />
+Trial. <break time="1.5s" />
+Showcase. <break time="1.5s" />
+Film. <break time="1.5s" />
+Creators. <break time="1.5s" />
+Ultima. <break time="1.5s" />
+Evolution. <break time="1.5s" />
+Exodus Two.

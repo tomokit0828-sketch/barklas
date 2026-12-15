@@ -1,0 +1,85 @@
+batch,order,id,scene_ja,text_on_screen,text_to_speak
+sys_01,1,menu_kicks,メニュー：スニーカー,KICKS,Kicks.
+sys_01,2,menu_holo,メニュー：ホロ,HOLO,Hologram.
+sys_01,3,set_hazard,設定：危険な演出,HAZARD,Hazard effects.
+sys_01,4,set_bgm,設定：BGM,BGM,Music.
+sys_01,5,set_style,設定：様式,STYLE,Style.
+sys_01,6,set_senses,設定：外の情報,SENSES,Senses.
+sys_01,7,val_shuffle,値：シャッフル,SHUFFLE,Shuffle.
+sys_01,8,note_bgm_off,知らせ：BGMを止めた,BGM: OFF,Music off.
+sys_01,9,note_low_light,知らせ：光が少ないので充電,LOW LIGHT: CHARGING,Low light. Charging.
+sys_01,10,note_no_kicks,知らせ：スニーカーなし,NO KICKS,No kicks found.
+sys_01,11,note_senses_on,知らせ：外の情報を使う,SENSES ON,Senses online.
+sys_01,12,note_senses_off,知らせ：外の情報を使わない,SENSES OFF,Senses offline.
+sys_01,13,note_mood_set,知らせ：きもちを決めた（おまかせオフ）,(mood name),Mood locked. Auto off.
+sys_01,14,warn_unstable,警告：崩れそう（揺らしすぎ）,-,Warning. Core unstable.
+sys_01,15,alert_berserk,警告：バーサーカーモード,-,Alert. Berserk mode.
+sys_01,16,bzk_shrunk,放電のあと小さくなった,-,Energy depleted. Compact form.
+sys_01,17,bzk_restored,元の大きさに戻った,-,Full size restored.
+sys_01,18,scat_breach,崩れた（液体になった）,-,Containment breach.
+sys_01,19,scat_reform,形に戻った,-,Form restored.
+sys_01,20,sty_animus,様式の名前,ANIMUS,Animus.
+sys_01,21,sty_clonex,様式の名前,CLONE X,Clone X.
+sys_01,22,sty_punks,様式の名前,PUNKS,Punks.
+sys_01,23,sty_mnlth,様式の名前,MNLTH,Monolith.
+sys_01,24,sty_cyber,様式の名前,CYBER,Cyber.
+sys_02,1,bgm_bgm4,BGMの曲名,RIMOWA,Rimowa.
+sys_02,2,bgm_bgm35,BGMの曲名,MINTING,Minting.
+sys_02,3,bgm_bgm5,BGMの曲名,RIMOWA II,Rimowa Two.
+sys_02,4,bgm_bgm6,BGMの曲名,AFTERGLOW,Afterglow.
+sys_02,5,bgm_bgm8,BGMの曲名,DRIFT,Drift.
+sys_02,6,bgm_bgm9,BGMの曲名,GEISAI,Geisai.
+sys_02,7,bgm_bgm11,BGMの曲名,3D FILES,Three D Files.
+sys_02,8,bgm_bgm3,BGMの曲名,HIGHLIGHT,Highlight.
+sys_02,9,bgm_bgm1,BGMの曲名,EXODUS,Exodus.
+sys_02,10,bgm_bgm2,BGMの曲名,CHALLENGE,Challenge.
+sys_02,11,bgm_bgm12,BGMの曲名,CLONE X,Clone X.
+sys_02,12,bgm_bgm14,BGMの曲名,MECHANICS,Mechanics.
+sys_02,13,bgm_bgm15,BGMの曲名,PARTY,Party.
+sys_02,14,bgm_bgm16,BGMの曲名,HORIZON,Horizon.
+sys_02,15,bgm_bgm18,BGMの曲名,ANIMUS,Animus.
+sys_02,16,bgm_bgm20,BGMの曲名,SPOTLIGHT,Spotlight.
+sys_02,17,bgm_bgm21,BGMの曲名,EXODUS III,Exodus Three.
+sys_02,18,bgm_bgm22,BGMの曲名,MIXTAPE,Mixtape.
+sys_02,19,bgm_bgm24,BGMの曲名,ARRIVAL,Arrival.
+sys_02,20,bgm_bgm25,BGMの曲名,ARRIVAL II,Arrival Two.
+sys_02,21,bgm_bgm26,BGMの曲名,TRIAL,Trial.
+sys_02,22,bgm_bgm27,BGMの曲名,SHOWCASE,Showcase.
+sys_02,23,bgm_bgm28,BGMの曲名,FILM,Film.
+sys_02,24,bgm_bgm30,BGMの曲名,CREATORS,Creators.
+sys_02,25,bgm_bgm32,BGMの曲名,ULTIMA,Ultima.
+sys_02,26,bgm_bgm33,BGMの曲名,EVOLUTION,Evolution.
+sys_02,27,bgm_bgm34,BGMの曲名,EXODUS II,Exodus Two.
+sys_03,1,dex_plasma,図鑑（DATA）：VOID,VOID / PLASMA TYPE / THREAT 3,Void. Plasma type. Threat level three. Base strain. Plasma held by will. Eats static.
+sys_03,2,dex_chrome,図鑑（DATA）：GHOST,GHOST / SPECTRAL TYPE / THREAT 3,Ghost. Spectral type. Threat level three. Slips through glass like mist. Chills hands.
+sys_03,3,dex_frost,図鑑（DATA）：SPECTER,SPECTER / CRYO TYPE / THREAT 3,Specter. Cryo type. Threat level three. Drops the case to minus forty degrees. Leaves frost cracks.
+sys_03,4,dex_molten,図鑑（DATA）：KAIJU,KAIJU / MAGMA TYPE / THREAT 5,Kaiju. Magma type. Threat level five. Its roar softens armored glass. Keep coolant.
+sys_03,5,dex_void,図鑑（DATA）：THORN,THORN / BRAMBLE TYPE / THREAT 4,Thorn. Bramble type. Threat level four. Grows black thorns when cornered.
+sys_03,6,dex_holo,図鑑（DATA）：PRISM,PRISM / LIGHT TYPE / THREAT 2,Prism. Light type. Threat level two. Splits light into blades. Still learning aim.
+sys_03,7,dex_aurora,図鑑（DATA）：MONO,MONO / MONOCHROME TYPE / THREAT 2,Mono. Monochrome type. Threat level two. Drains color from its case. Loves silence.
+sys_03,8,dex_gold,図鑑（DATA）：MELT,MELT / LIQUID METAL TYPE / THREAT 3,"Melt. Liquid Metal type. Threat level three. Drips molten gold. Seals cracks, makes more."
+sys_03,9,dex_nebula,図鑑（DATA）：DNA,DNA / GENETIC TYPE / THREAT 4,D-N-A. Genetic type. Threat level four. Rewrites its own code. No two scans match.
+sys_03,10,dex_circuit,図鑑（DATA）：ONI,ONI / STORM SPIRIT TYPE / THREAT 4,"Oni. Storm Spirit type. Threat level four. Horns of live current. Hits hard, laughs."
+sys_03,11,dex_toxic,図鑑（DATA）：SPIKE,SPIKE / TOXIN TYPE / THREAT 4,Spike. Toxin type. Threat level four. Sheds venom spikes. Eats the case inside.
+sys_03,12,dex_pearl,図鑑（DATA）：PSYCHEDELIC,PSYCHEDELIC / PSYCHIC TYPE / THREAT 3,Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare.
+sys_03,13,dex_sakura,図鑑（DATA）：JUDGEMENT,JUDGEMENT / HOLY VOLT TYPE / THREAT 5,Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper.
+sys_03,14,dex_ocean,図鑑（DATA）：STREAM,STREAM / HYDRO TYPE / THREAT 2,Stream. Hydro type. Threat level two. Moves like a current. Floods when bored.
+sys_03,15,dex_cyan,図鑑（DATA）：ICEAGE,ICEAGE / GLACIAL TYPE / THREAT 4,Iceage. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast.
+sys_03,16,dex_carbon,図鑑（DATA）：DRAGON,DRAGON / DRAKE TYPE / THREAT 5,Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch.
+sys_03,17,dex_sunset,図鑑（DATA）：SWALLOWTAIL,SWALLOWTAIL / WINGED TYPE / THREAT 2,Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.
+sys_04,1,dex_jade,図鑑（DATA）：MATRIX,MATRIX / DIGITAL TYPE / THREAT 3,Matrix. Digital type. Threat level three. Lives half in data. Glitches the display.
+sys_04,2,dex_iris,図鑑（DATA）：EMPEROR,EMPEROR / ROYAL TYPE / THREAT 4,Emperor. Royal type. Threat level four. Expects obedience. Shocks if ignored.
+sys_04,3,dex_signal,図鑑（DATA）：MANTIS,MANTIS / INSECTOID TYPE / THREAT 4,Mantis. Insectoid type. Threat level four. Faster than the eye. Claw marks everywhere.
+sys_04,4,dex_hazard,図鑑（DATA）：HAZARD,HAZARD / BIOHAZARD TYPE / THREAT 5,Hazard. Biohazard type. Threat level five. Classified. Leaks energy when excited.
+sys_04,5,dex_acid,図鑑（DATA）：ACID,ACID / CORROSIVE TYPE / THREAT 4,Acid. Corrosive type. Threat level four. Spits acid that eats glass. Smells of lime.
+sys_04,6,dex_lagoon,図鑑（DATA）：CREAM SODA,CREAM SODA / CARBONATED TYPE / THREAT 1,Cream Soda. Carbonated type. Threat level one. Sweet and fizzy. Pops when shaken.
+sys_04,7,dex_rotten,図鑑（DATA）：ROTTEN TO THE CORE,ROTTEN TO THE CORE / DECAY TYPE / THREAT 4,"Rotten To The Core. Decay type. Threat level four. Rots all it touches, even its own case."
+sys_04,8,dex_cyclone,図鑑（DATA）：CYCLONE,CYCLONE / STORM TYPE / THREAT 4,Cyclone. Storm type. Threat level four. Spins a storm inside the case. Never open.
+sys_04,9,dex_genesis,図鑑（DATA）：GENESIS,GENESIS / ORIGIN TYPE / THREAT 5,Genesis. Origin type. Threat level five. The first strain. Older than the lab.
+sys_04,10,dex_human,図鑑（DATA）：HUMAN,HUMAN / MIMIC TYPE / THREAT 2,Human. Mimic type. Threat level two. Copies its keeper. Learning to smile.
+sys_04,11,dex_robot,図鑑（DATA）：ROBOT,ROBOT / MECHA TYPE / THREAT 3,Robot. Mecha type. Threat level three. Half machine. Its core hums when it plots.
+sys_04,12,dex_demon,図鑑（DATA）：DEMON,DEMON / INFERNAL TYPE / THREAT 5,Demon. Infernal type. Threat level five. Burns hotter when you look away.
+sys_04,13,dex_angel,図鑑（DATA）：ANGEL,ANGEL / SERAPH TYPE / THREAT 2,"Angel. Seraph type. Threat level two. Soft light, sharp halo. Mends cracks."
+sys_04,14,dex_reptile,図鑑（DATA）：REPTILE,REPTILE / SCALED TYPE / THREAT 3,Reptile. Scaled type. Threat level three. Cold blooded. Basks under display light.
+sys_04,15,dex_undead,図鑑（DATA）：UNDEAD,UNDEAD / REVENANT TYPE / THREAT 4,Undead. Revenant type. Threat level four. It was gone once. It came back angrier.
+sys_04,16,dex_alien,図鑑（DATA）：ALIEN,ALIEN / XENO TYPE / THREAT 5,Alien. Xeno type. Threat level five. Origin unknown. Signals beyond the lab.

@@ -1,0 +1,24 @@
+Kicks. <break time="1.5s" />
+Hologram. <break time="1.5s" />
+Hazard effects. <break time="1.5s" />
+Music. <break time="1.5s" />
+Style. <break time="1.5s" />
+Senses. <break time="1.5s" />
+Shuffle. <break time="1.5s" />
+Music off. <break time="1.5s" />
+Low light. Charging. <break time="1.5s" />
+No kicks found. <break time="1.5s" />
+Senses online. <break time="1.5s" />
+Senses offline. <break time="1.5s" />
+Mood locked. Auto off. <break time="1.5s" />
+Warning. Core unstable. <break time="1.5s" />
+Alert. Berserk mode. <break time="1.5s" />
+Energy depleted. Compact form. <break time="1.5s" />
+Full size restored. <break time="1.5s" />
+Containment breach. <break time="1.5s" />
+Form restored. <break time="1.5s" />
+Animus. <break time="1.5s" />
+Clone X. <break time="1.5s" />
+Punks. <break time="1.5s" />
+Monolith. <break time="1.5s" />
+Cyber.

@@ -1,0 +1,16 @@
+Matrix. Digital type. Threat level three. Lives half in data. Glitches the display. <break time="1.5s" />
+Emperor. Royal type. Threat level four. Expects obedience. Shocks if ignored. <break time="1.5s" />
+Mantis. Insectoid type. Threat level four. Faster than the eye. Claw marks everywhere. <break time="1.5s" />
+Hazard. Biohazard type. Threat level five. Classified. Leaks energy when excited. <break time="1.5s" />
+Acid. Corrosive type. Threat level four. Spits acid that eats glass. Smells of lime. <break time="1.5s" />
+Cream Soda. Carbonated type. Threat level one. Sweet and fizzy. Pops when shaken. <break time="1.5s" />
+Rotten To The Core. Decay type. Threat level four. Rots all it touches, even its own case. <break time="1.5s" />
+Cyclone. Storm type. Threat level four. Spins a storm inside the case. Never open. <break time="1.5s" />
+Genesis. Origin type. Threat level five. The first strain. Older than the lab. <break time="1.5s" />
+Human. Mimic type. Threat level two. Copies its keeper. Learning to smile. <break time="1.5s" />
+Robot. Mecha type. Threat level three. Half machine. Its core hums when it plots. <break time="1.5s" />
+Demon. Infernal type. Threat level five. Burns hotter when you look away. <break time="1.5s" />
+Angel. Seraph type. Threat level two. Soft light, sharp halo. Mends cracks. <break time="1.5s" />
+Reptile. Scaled type. Threat level three. Cold blooded. Basks under display light. <break time="1.5s" />
+Undead. Revenant type. Threat level four. It was gone once. It came back angrier. <break time="1.5s" />
+Alien. Xeno type. Threat level five. Origin unknown. Signals beyond the lab.
