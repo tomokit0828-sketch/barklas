@@ -146,7 +146,7 @@ Exodus Two.
 12. `dex_pearl` Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare.　（図鑑（DATA）：PSYCHEDELIC）
 13. `dex_sakura` Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper.　（図鑑（DATA）：JUDGEMENT）
 14. `dex_ocean` Stream. Hydro type. Threat level two. Moves like a current. Floods when bored.　（図鑑（DATA）：STREAM）
-15. `dex_cyan` Iceage. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast.　（図鑑（DATA）：ICEAGE）
+15. `dex_cyan` Ice Age. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast.　（図鑑（DATA）：ICEAGE）
 16. `dex_carbon` Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch.　（図鑑（DATA）：DRAGON）
 17. `dex_sunset` Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.　（図鑑（DATA）：SWALLOWTAIL）
 
@@ -165,7 +165,7 @@ Spike. Toxin type. Threat level four. Sheds venom spikes. Eats the case inside. 
 Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare. <break time="1.5s" />
 Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper. <break time="1.5s" />
 Stream. Hydro type. Threat level two. Moves like a current. Floods when bored. <break time="1.5s" />
-Iceage. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast. <break time="1.5s" />
+Ice Age. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast. <break time="1.5s" />
 Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch. <break time="1.5s" />
 Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.
 ```
