@@ -3463,7 +3463,7 @@ const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise'
    G 重さ（負は浮く）・vis 粘り・xs 流れのそろい・coh 寄り合う強さ（玉になる）・bnc 縁での跳ね返り（1＋反発）・fr 縁で滑る割合・vmax 速さの上限・drag 空気の抵抗
    frz 時間とともに凍る・flick 炎のゆらぎ・fizz 泡が立つ・cen 中心へ吸われる・orb 中心のまわりを流れる・glitch 帯ごとに位置が飛ぶ・th とけやすさ（負でとけやすい）
    hold・RD 戻るまでの間と長さの倍率・sc 好む散り方・rt 好む戻り方・pit 崩れる音の高さ */
-const SCAT_MD={G:1,vis:1,xs:.3,coh:1,k:1,bnc:1.35,fr:.94,vmax:24,drag:1,frz:0,flick:0,fizz:0,cen:0,orb:0,glitch:0,th:0,hold:1,RD:1,sc:null,rt:null,pit:1};
+const SCAT_MD={G:1,vis:1,xs:.3,coh:1,k:1,bnc:1.35,fr:.94,vmax:24,drag:1,frz:0,flick:0,fizz:0,cen:0,orb:0,glitch:0,cell:null,plasma:0,th:0,hold:1,RD:1,sc:null,rt:null,pit:1};
 const SCAT_MAT={plasma:{},
   water:{G:1.15,vis:.45,xs:.16,bnc:1.62,fr:.985,vmax:30,th:-.06,hold:.85,RD:.9,sc:['burst','fountain','swirl'],rt:['rainup','flow','vortex','rise'],pit:1.25},   // 水：さらさら、よく跳ねて縁を滑る
   cold:{G:1.05,vis:1.5,xs:.42,bnc:1.12,fr:.82,vmax:22,frz:1,th:.06,hold:1.1,sc:['shatter','shatter','blobs'],rt:['gather','zip','rewind','column'],pit:1.45},   // 氷：割れて飛び、散ったまま凍りついていく
@@ -3483,6 +3483,48 @@ const SCAT_SKIN={void:{cen:1,G:.35,sc:['implode','swirl'],rt:['center','vortex',
   genesis:{rt:['mitosis','nerve','mitosis'],sc:['burst','implode']},human:{vis:1.5,G:1.1,coh:1.15,sc:['melt','burst'],rt:['nerve','nerve','mitosis']},
   reptile:{vis:1.9,coh:1.2,xs:.45,sc:['blobs','melt'],rt:['nerve','zip','rise']},alien:{coh:1.3,orb:.25,sc:['blobs','implode'],rt:['mitosis','gather','nerve']},
   toxic:{fizz:1},acid:{fizz:1.3,vis:1.6,G:.95},undead:{RD:1.6,hold:1.2,rt:['nerve','nerve','rise']},rotten:{fizz:.3},demon:{flick:.5,G:1.05},cyan:{sc:['fountain','burst']},molten:{}};
+/* 生きもの・プラズマの素材（作者の指示「脈打つ細胞、分裂、増殖細胞やプラズマ物質を追加」）
+   cell：崩れた中身がいくつかの細胞（かたまり）に分かれ、それぞれの中心へ寄り合う。n 最初の数・pulse 脈の強さ・bpm 脈の速さ・div 分かれる間隔[秒]・max いちばん多い数・dbl まとめて倍に増える（増殖）・wan 細胞がさまよう強さ
+   plasma：帯電した物質。動く磁場の結び目のまわりを らせんに流れ、粒どうしの間に放電の弧が走る */
+const SCAT_CELL={
+  human:{cell:{n:[2,3],pulse:1.2,bpm:72,div:0,max:3,wan:.6},rt:['nerve','nerve','mitosis']},   // 心臓のように どくん どくん
+  reptile:{cell:{n:[3,5],pulse:.7,bpm:40,div:0,max:5,wan:.9}},   // ゆっくり脈打つ
+  undead:{cell:{n:[2,4],pulse:.55,bpm:34,div:0,max:4,wan:.4,irr:1}},   // 弱く、乱れた脈
+  demon:{cell:{n:[1,2],pulse:1.4,bpm:96,div:0,max:2,wan:.5}},   // 速く強い鼓動
+  alien:{cell:{n:[2,3],pulse:.8,bpm:60,div:1.3,max:10,wan:1},rt:['mitosis','gather','nerve'],sc:['blobs','cell']},   // 脈打ちながら分裂していく
+  pearl:{cell:{n:[3,4],pulse:.3,bpm:50,div:1.6,max:9,wan:.7}},   // 真珠の粒が分かれて転がる
+  genesis:{cell:{n:[1,1],pulse:.6,bpm:70,div:.75,max:16,dbl:1,wan:.8},sc:['cell','cell','implode'],rt:['mitosis','mitosis','gather']},   // 1つの細胞が 2・4・8・16 と増殖
+  toxic:{cell:{n:[1,2],pulse:.4,bpm:80,div:.6,max:24,dbl:1,wan:1.2},sc:['cell','melt']},   // 菌のように増える
+  plasma:{plasma:1,sc:['burst','swirl','implode'],rt:['vortex','nerve','center','sweep']},   // プラズマ物質
+  nebula:{plasma:.55},hazard:{plasma:.8},circuit:{plasma:.5},iris:{plasma:.4}};
+for(const k in SCAT_CELL){if(SCAT_CELL[k].cell)SCAT_CELL[k]=Object.assign({G:.22,vis:1.3,xs:.4},SCAT_CELL[k]);SCAT_SKIN[k]=Object.assign(SCAT_SKIN[k]||{},SCAT_CELL[k]);}   // 細胞は液の中に浮かぶ（重さを軽く）
+function scatCells(S){   // 細胞を置く（いくつかの種から、いちばん近い種へ）
+  const MT=S.M,C=MT&&MT.cell;S.cl=null;if(!C)return;const m=S.n,px=S.px,py=S.py,R=Math.random,n0=C.n[0]+Math.floor(R()*(C.n[1]-C.n[0]+1)),MX=32;
+  const cl={n:n0,max:Math.min(MX,C.max),cid:new Int8Array(m),cx:new Float32Array(MX),cy:new Float32Array(MX),cn:new Float32Array(MX),ph:new Float32Array(MX),wx:new Float32Array(MX),wy:new Float32Array(MX),nxt:C.div?1+C.div*(.6+.6*R()):1e9,gen:0};
+  const sd=[];for(let j=0;j<n0;j++){const a=(R()*m)|0;sd.push([px[a],py[a]]);cl.ph[j]=R()*6.283;const an=R()*6.283;cl.wx[j]=Math.cos(an);cl.wy[j]=Math.sin(an);}
+  for(let a=0;a<m;a++){let bj=0,bd=1e9;for(let j=0;j<n0;j++){const d=(px[a]-sd[j][0])**2+(py[a]-sd[j][1])**2;if(d<bd){bd=d;bj=j;}}cl.cid[a]=bj;}
+  S.cl=cl;}
+function scatCellStep(S,te){   // 細胞の中心を数え直し、時が来たら分ける
+  const cl=S.cl,C=S.M.cell,m=S.n,px=S.px,py=S.py,cid=cl.cid,R=Math.random;cl.cx.fill(0);cl.cy.fill(0);cl.cn.fill(0);
+  for(let a=0;a<m;a++){const j=cid[a];cl.cx[j]+=px[a];cl.cy[j]+=py[a];cl.cn[j]++;}
+  if(!cl.rr)cl.rr=new Float32Array(32);for(let j=0;j<cl.n;j++)if(cl.cn[j]){cl.cx[j]/=cl.cn[j];cl.cy[j]/=cl.cn[j];cl.rr[j]=Math.sqrt(cl.cn[j]/Math.PI)*S.s*1.25+6;}else cl.rr[j]=0;   // 細胞の大きさ
+  for(let j=0;j<cl.n;j++){const an=Math.atan2(cl.wy[j],cl.wx[j])+(R()-.5)*.25;cl.wx[j]=Math.cos(an);cl.wy[j]=Math.sin(an);const dx=cl.cx[j]-233,dy=cl.cy[j]-233;if(dx*dx+dy*dy>150*150){cl.wx[j]-=dx*.002;cl.wy[j]-=dy*.002;}}   // さまよう向き（縁に寄りすぎたら内へ）
+  if(te<cl.nxt||cl.n>=cl.max||(S.agit||0)<.25)return;
+  const list=[];for(let j=0;j<cl.n;j++)if(cl.cn[j]>=24)list.push(j);if(!list.length){cl.nxt=te+C.div;return;}
+  const pick=C.dbl?list:[list.reduce((b,j)=>cl.cn[j]>cl.cn[b]?j:b,list[0])];   // 増殖はみんな一度に倍、分裂はいちばん大きい細胞から
+  for(const j of pick){if(cl.n>=cl.max)break;const k=cl.n++,an=R()*3.1416,ux=Math.cos(an),uy=Math.sin(an);cl.ph[k]=cl.ph[j]+.4;cl.wx[k]=-cl.wx[j];cl.wy[k]=-cl.wy[j];
+    for(let a=0;a<m;a++){if(cid[a]!==j)continue;const s=(px[a]-cl.cx[j])*ux+(py[a]-cl.cy[j])*uy;if(s>0){cid[a]=k;S.vx[a]+=ux*1.3;S.vy[a]+=uy*1.3;}else{S.vx[a]-=ux*1.3;S.vy[a]-=uy*1.3;}}}   // くびれて二つに分かれる
+  cl.gen++;cl.nxt=te+C.div*(.8+.5*R());cl.splitT=performance.now()/1000;
+  if(typeof sfx==='function')try{sfx('creamFizz',.22,1.3+R()*.4+cl.gen*.05);}catch(e){}}
+function scatBeat(x,irr){x=x-Math.floor(x);const g=(c,w)=>{const q=(x-c)/w;return Math.exp(-q*q);};return g(.05,.05)+.6*g(.2,.05)-(irr?.15*Math.sin(x*29):0);}   // どくん・どくん（2つの山）
+function scatArcs(d,N){   // プラズマの放電の弧：とけた粒どうしの間にぎざぎざの光の線
+  const S=SCAT,MT=S.M,m=S.n,U=S.U,R=Math.random;if(!MT||!MT.plasma||!m)return;const n=Math.round(2+MT.plasma*5*(.5+R()));
+  const put=(x,y,v)=>{x=x|0;y=y|0;if(x<0||y<0||x>=N||y>=N)return;const j=(y*N+x)*4;d[j]=Math.max(d[j],Math.min(255,215*v+40));d[j+1]=Math.max(d[j+1],Math.min(255,170*v+30));d[j+2]=Math.max(d[j+2],255*v);};
+  for(let k=0;k<n;k++){const a=(R()*m)|0;if(S.lv[a]<.5||S.ww[a]>.5)continue;let b=-1;for(let q=0;q<24;q++){const c=(R()*m)|0,dd=Math.hypot(S.px[c]-S.px[a],S.py[c]-S.py[a]);if(dd>25&&dd<120&&S.lv[c]>.5){b=c;break;}}if(b<0)continue;
+    let x=S.px[a]/U,y=S.py[a]/U;const ex=S.px[b]/U,ey=S.py[b]/U,seg=7,v=.55+.45*R(),jit=6/U;
+    for(let s=1;s<=seg;s++){const nx=s===seg?ex:x+(ex-x)/(seg-s+1)+(R()-.5)*jit*2,ny=s===seg?ey:y+(ey-y)/(seg-s+1)+(R()-.5)*jit*2,L=Math.max(1,Math.ceil(Math.hypot(nx-x,ny-y)));
+      for(let i=0;i<=L;i++){const px=x+(nx-x)*i/L,py=y+(ny-y)*i/L;put(px,py,v);put(px+1,py,v*.45);put(px,py+1,v*.45);}x=nx;y=ny;}}
+  if(R()<.08*MT.plasma&&typeof sfx==='function')try{sfx('plasmaCrack'+((R()*3)|0),.07,1.6+R()*.5);}catch(e){}}
 function scatMat(){const id=typeof SKN!=='undefined'&&SKN?SKN.id:'plasma',k=typeof PHY_SKIN!=='undefined'&&PHY_SKIN[id]||'plasma';return Object.assign({id,mat:k},SCAT_MD,SCAT_MAT[k]||{},SCAT_SKIN[id]||{});}
 function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
 function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;if(typeof bzkLock==='function'&&bzkLock())return;const t=performance.now()/1000;if(!(SCAT.on&&t-SCAT.kickT<.5)&&typeof bzkKick==='function')bzkKick(k);
@@ -3564,10 +3606,12 @@ function scatInit(k){   // 振った最初の瞬間：今回の散り方で動�
   else if(S.sc==='swirl'){for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(3+2.5*R())*k*(.45+.55*Math.min(1,r/200));vx[a]=-hy/r*sp*S.spin+hx/r*.9;vy[a]=hx/r*sp*S.spin+hy/r*.9;}}   // 縁に沿って渦を巻く
   else if(S.sc==='shatter'){const nb=9+((R()*7)|0),sd=[],bv=[];for(let j=0;j<nb;j++){const a=(R()*m)|0,hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(2.5+4.5*R())*k;sd.push([px[a],py[a]]);bv.push([hx/r*sp+(R()-.5)*2,hy/r*sp+(R()-.5)*2,(R()-.5)*.08]);}   // 割れる：かたい破片に分かれて、回りながら外へ
     for(let a=0;a<m;a++){let bj=0,bd=1e9;for(let j=0;j<nb;j++){const dd=(px[a]-sd[j][0])**2+(py[a]-sd[j][1])**2;if(dd<bd){bd=dd;bj=j;}}const w=bv[bj][2];vx[a]=bv[bj][0]-(py[a]-sd[bj][1])*w;vy[a]=bv[bj][1]+(px[a]-sd[bj][0])*w;}}
+  else if(S.sc==='cell'){for(let a=0;a<m;a++){vx[a]=(R()-.5)*1.5*k;vy[a]=(R()-.5)*1.5*k;}}   // ひとつの細胞のまま、ゆっくり崩れる
   else if(S.sc==='implode'){for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(2+3*R())*k;vx[a]=-hx/r*sp-hy/r*sp*.5*S.spin;vy[a]=-hy/r*sp+hx/r*sp*.5*S.spin;}}   // 中心へ吸いこまれてから、押し合いで噴き返す
   else if(S.sc==='glitch'){const bh=10+R()*22;for(let a=0;a<m;a++){const b=Math.floor(py[a]/bh),s=Math.sin(b*12.9898+S.ang0)*43758.5453,f=s-Math.floor(s),sp=(f-.5)*14*k;px[a]+=sp*2.2;vx[a]=sp*.6+(R()-.5)*.4;vy[a]=(R()-.5)*1.2;}}   // 走査線ごとに横へずれて、ちぎれる
   else{for(let a=0;a<m;a++){const up=(5+5*R())*k,sd=(R()-.5)*5*k;vx[a]=-ux*up-uy*sd;vy[a]=-uy*up+ux*sd;S.rel[a]=R()*.15;}}   // 重力と逆へ噴き上がって、降ってくる
   for(let a=0;a<m;a++){const q=.15+.85*S.lv[a];vx[a]*=q;vy[a]*=q;if(S.lv[a]<.5)S.rel[a]=0;}
+  scatCells(S);if(S.M&&S.M.plasma){S.pk=[0,1,2].map(i=>({ph:Math.random()*6.283,f1:.3+Math.random()*.4,f2:.25+Math.random()*.45,sp:Math.random()<.5?1:-1}));}else S.pk=null;
 }
 function scatLv(){const S=SCAT,ag=S.agit||0;for(let a=0;a<S.n;a++){let v=(ag-S.th[a])/.15;v=v<0?0:v>1?1:v;S.lv[a]=v*v*(3-2*v);}}   // 粒ごとの とけ具合（0 かたまり〜1 液体）
 
@@ -3586,6 +3630,8 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
       const all=[],L=[],Rr=[];for(let a=0;a<m;a++){all.push(a);(S.hx[a]<cx?L:Rr).push(a);}
       fill(all,sun(m,rc),S.mtx,S.mty);const rd=rc*Math.SQRT1_2;fill(L,sun(L.length,rd*Math.sqrt(2*L.length/m)),S.dtx,S.dty);fill(Rr,sun(Rr.length,rd*Math.sqrt(2*Rr.length/m)),S.dtx,S.dty);}}   // 戻りはじめの位置を覚える（巻き戻し・雫の出発点）
   const eo=x=>{x=x<0?0:x>1?1:x;return x*x*(3-2*x);},gs=.14+.86*eo((w-.3)/.6);
+  const CL=S.cl&&MT.cell?S.cl:null;if(CL)scatCellStep(S,te);const CB=CL?Array.from({length:CL.n},(_,j)=>scatBeat(te*MT.cell.bpm/60+CL.ph[j]/6.283,MT.cell.irr)):null;
+  const PK=S.pk&&MT.plasma?S.pk.map(k=>[233+120*Math.sin(te*k.f1+k.ph),233+120*Math.cos(te*k.f2+k.ph*1.7),k.sp]):null;   // 磁場の結び目（ゆっくり動く）
   for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/S.wr));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww,lv=LV[a],bd=1-lv;   // とけていない所は、もとの形に強くつながれて ぷるんと揺れ、とけかけは垂れる
     let tx=S.hx[a],ty=S.hy[a],Ka=K,Za=Z;
     if(guided&&ww>0){Ka=Kt;Za=Zt;const hx=S.hx[a],hy=S.hy[a];
@@ -3598,11 +3644,16 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
       else{const e=eo((w-S.dl[a])/.5),arc=rt==='rainup'?Math.sin(Math.PI*e)*70:Math.sin(Math.PI*e)*12*S.spin;tx=S.sx[a]+(hx-S.sx[a])*e-ux*arc;ty=S.sy[a]+(hy-S.sy[a])*e-uy*arc;}}   // 巻き戻し・逆さの雨：出発点から元の場所へ弧を描いて
     const Ks=Ka*ww,Zs=Za*ww+Zb*bd*f,Kh=Kb*bd*bd*f,gf=f*(.1+.9*lv);
     vx[a]+=gx*gf+(tx-px[a])*Ks+(S.hx[a]-px[a])*Kh-vx[a]*Zs;vy[a]+=gy*gf+(ty-py[a])*Ks+(S.hy[a]-py[a])*Kh-vy[a]*Zs;
-    if((MT.cen||MT.orb||MT.flick||MT.fizz||MT.drag<1||fz)&&f>0){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1;   // 素材の個性（崩れている間だけ）
+    if((MT.cen||MT.orb||MT.flick||MT.fizz||MT.drag<1||fz||CL||PK)&&f>0){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1;   // 素材の個性（崩れている間だけ）
       if(MT.cen){const q=MT.cen*.16*gf*Math.min(1,r/60);vx[a]-=dx/r*q;vy[a]-=dy/r*q;}   // 中心へ吸われる
       if(MT.orb){const q=MT.orb*.09*gf*Math.min(1,r/90);vx[a]-=dy/r*q*S.spin;vy[a]+=dx/r*q*S.spin;}   // 中心のまわりを流れる
       if(MT.flick){vx[a]+=(Math.random()-.5)*.5*MT.flick*gf;vy[a]-=Math.random()*.18*MT.flick*gf;}   // 炎のゆらぎ
       if(MT.fizz&&Math.random()<.0025*MT.fizz*lv){vy[a]-=2.5+Math.random()*3;vx[a]+=(Math.random()-.5)*2;}   // 泡がはじける
+      if(CL){const j=CL.cid[a],cx=CL.cx[j]-px[a],cy=CL.cy[j]-py[a],rc=Math.hypot(cx,cy)||1,C=MT.cell,pb=(CB[j]-.28)*C.pulse*.55;   // 細胞：中心へ寄り合い、脈で ふくらんでは縮む・細胞ごとにさまよう
+        let ex=0,ey=0;for(let k=0;k<CL.n;k++){if(k===j)continue;const R2=CL.rr[k]+CL.rr[j]*.35,qx=px[a]-CL.cx[k],qy=py[a]-CL.cy[k],d2=qx*qx+qy*qy;if(d2<R2*R2&&d2>1e-3){const d=Math.sqrt(d2),q=.45*(1-d/R2);ex+=qx/d*q;ey+=qy/d*q;}}   // ほかの細胞とは膜で押し合う（混ざらない）
+        vx[a]+=(cx*.011-cx/rc*pb+CL.wx[j]*.06*C.wan+ex)*gf;vy[a]+=(cy*.011-cy/rc*pb+CL.wy[j]*.06*C.wan+ey)*gf;}
+      if(PK){let bk=PK[0],bd=1e9;for(const k of PK){const d2=(px[a]-k[0])**2+(py[a]-k[1])**2;if(d2<bd){bd=d2;bk=k;}}const kx=px[a]-bk[0],ky=py[a]-bk[1],rk=Math.sqrt(bd)||1,q=MT.plasma*gf;   // プラズマ：結び目のまわりを らせんに
+        vx[a]+=(-ky/rk*.22*bk[2]-kx/rk*.05+(Math.random()-.5)*.6)*q;vy[a]+=(kx/rk*.22*bk[2]-ky/rk*.05+(Math.random()-.5)*.6)*q;}
       const dr=MT.drag*(1-.06*fz*f);if(dr<1){vx[a]*=dr;vy[a]*=dr;}}   // 空気の抵抗・凍って止まる
     if(vort&&ww>0&&ww<1){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1,q=ww*f*1.4*S.spin;vx[a]-=dy/r*q;vy[a]+=dx/r*q;}}   // 渦を巻きながら戻る
   const HL=H*1.25,HL2=HL*HL;if(!S.pa||S.pa.length<m*14){S.pa=new Int32Array(m*14);S.pb=new Int32Array(m*14);S.np=0;S.pAge=9;}const pa=S.pa,pb=S.pb,cap=pa.length;let np=S.np;   // 近い相手の組は 2コマに1回だけ探しなおす（少し広めに探しておく）
@@ -3665,7 +3716,8 @@ function scatPass0(d,N){
       if(r>d[q])d[q]=r;if(gg>d[q+1])d[q+1]=gg;if(b>d[q+2])d[q+2]=b;}}};
     {const OL=SCAT.ol,OO=SCAT.oo;for(let k=0;k<OL.length;k++){const a=OO[k],cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;blit(OL[k],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw);}}   // 淡い光も、運んでいる粒と一緒に動き、粒が着いた所から戻る
     const nv=SCAT.rt==='nerve'&&w>0?Math.max(0,1-w/.85):0;   // 神経：伸びている間は電気のように明るく光る
-    for(let a=0;a<m;a++){const cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;const ng=nv&&SCAT.ner[a]?nv*AR[a]:0;bw=ng*90;const fl=SCAT.at[a]>0?Math.max(0,1-(t-SCAT.at[a])/.35):0;blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw*(1+ng*.8+fl*fl*1.3));}bw=0;}   // とけていない所は、もとの絵のまま動く
+    for(let a=0;a<m;a++){const cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;const ng=nv&&SCAT.ner[a]?nv*AR[a]:0;bw=ng*90;const fl=SCAT.at[a]>0?Math.max(0,1-(t-SCAT.at[a])/.35):0;blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw*(1+ng*.8+fl*fl*1.3));}bw=0;}
+  if(SCAT.M&&SCAT.M.plasma&&w<.7)scatArcs(d,N);   // とけていない所は、もとの絵のまま動く
 }
 /* 液体の絵：粒の色を柔らかく塗り重ねて面にし、厚みから傾きを出して照らす（左上の光・つやの照り返し・薄い縁は明るく透ける）
    ドットが多いときは、厚みと色を半分の細かさで集めて、なめらかに引き伸ばして照らす（重さを 1/4 に） */
