@@ -3457,7 +3457,7 @@ function glassOverlay(){
    粒どうしは押し合って体積を保ち（Clavet ほか 2005 の二重密度）、弱い粘りで さらさらと流れる。丸い画面の縁で止まって跳ね返る
    重力は端末の傾き（仮想ジャイロではつまみの向き）。端末を振ると、容れ物が動いたぶんだけ中身が取り残される（慣性）
    散り方（はじける・溶け落ちる・かたまりで飛ぶ・渦を巻く・噴き上がる）と戻り方（ばらばらに・下から積む・中心から・ぐるりと・渦で）は毎回選び直す */
-const SCAT={cfg:{G:.34,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:60,vol:.27,cell:3},on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
+const SCAT={cfg:{G:.34,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:40,vol:.4,cell:3},on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
 const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex','gather','column','rewind','rainup','zip','outside','nerve','nerve','mitosis','mitosis'];   // 神経 → 本体 は少し多めに
 function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
 function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;if(typeof bzkLock==='function'&&bzkLock())return;const t=performance.now()/1000;if(!(SCAT.on&&t-SCAT.kickT<.5)&&typeof bzkKick==='function')bzkKick(k);
@@ -3485,6 +3485,11 @@ function scatBuild(d,N){
   for(let a=0;a<m;a++){const i=idx[a],hx=((i%gw)+.5)*s,hy=(((i/gw)|0)+.5)*s;S.hx[a]=S.px[a]=hx;S.hy[a]=S.py[a]=hy;S.hr[a]=Math.hypot(hx-233,hy-233);
     const n=.5+.28*Math.sin(hx*.031+f1)*Math.sin(hy*.027+f2)+.22*Math.sin((hx+hy)*.019+f3);   // どこから とけるか：なめらかなむら＋淡い所ほど先に＋少しのばらつき
     S.th[a]=Math.max(.04,Math.min(1,.12+.62*n-.28*(1-Math.min(1,br[i]/600))+(Math.random()-.5)*.1));}
+  {const G=gw*gw,own=new Int32Array(G).fill(-1),q=new Int32Array(G);let h=0,t=0;for(let a=0;a<m;a++){own[idx[a]]=a;q[t++]=idx[a];}   // 保存のきまり：光っている升はすべて、いちばん近い粒が運ぶ（粒にならなかった淡い所も、粒と一緒に散って一緒に戻る。何もない所からは現れない）
+    while(h<t){const i=q[h++],cx=i%gw,cy=(i/gw)|0;if(cx>0&&own[i-1]<0){own[i-1]=own[i];q[t++]=i-1;}if(cx<gw-1&&own[i+1]<0){own[i+1]=own[i];q[t++]=i+1;}if(cy>0&&own[i-gw]<0){own[i-gw]=own[i];q[t++]=i-gw;}if(cy<gw-1&&own[i+gw]<0){own[i+gw]=own[i];q[t++]=i+gw;}}
+    const oc=[],cnt=new Int32Array(m+1);for(let i=0;i<G;i++)if(!lit[i]&&br[i]>12&&own[i]>=0){oc.push(i);cnt[own[i]+1]++;}
+    for(let a=0;a<m;a++)cnt[a+1]+=cnt[a];const ol=new Int32Array(oc.length),fp=cnt.slice(0,m),oo=new Int32Array(oc.length);oc.forEach((i,k)=>{const a=own[i];ol[fp[a]++]=i;});
+    for(let a=0;a<m;a++)for(let k=cnt[a];k<cnt[a+1];k++)oo[k]=a;S.ol=ol;S.oo=oo;S.os=cnt;S.at=new Float32Array(m).fill(-1);S.away=new Uint8Array(m);}
   S.H=s*1.6;S.gc=Math.ceil(466/S.H)+1;S.head=new Int32Array(S.gc*S.gc);S.next=new Int32Array(m);
   S.nb=new Int32Array(64);S.nq=new Float32Array(64);S.nx=new Float32Array(64);S.ny=new Float32Array(64);
   {const pid=new Int32Array(gw*gw).fill(-1);for(let a=0;a<m;a++)pid[idx[a]]=a;   // 神経：中心に近い粒から、つながった粒をたどる木（枝分かれ）。末端は形の外側のあちこち
@@ -3614,13 +3619,13 @@ function scatPass(d,N){
   const L=d.length;if(!SCAT.src||SCAT.src.length!==L)SCAT.src=new Uint8ClampedArray(L);const S=SCAT.src;S.set(d);
   const cd=SCAT.cd,gw=SCAT.gw,U=SCAT.U,isP=SCAT.isP,mix=w<=0?0:Math.max(0,Math.min(1,1-(mean-.6)/6)),sharp=mix*mix*(3-2*mix);   // ゲルの絵 → もとの絵（粒がほぼ家に着いてから入れ替える）
   for(let i=0;i<L;i+=4){d[i]=d[i+1]=d[i+2]=0;}
-  if(!SCAT.lw||SCAT.lw.length!==m)SCAT.lw=new Float32Array(m);const LW=SCAT.lw;let anyL=false;if(!SCAT.ar||SCAT.ar.length!==m)SCAT.ar=new Float32Array(m);const AR=SCAT.ar;for(let a=0;a<m;a++){const dd=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);AR[a]=w>0?SCAT.ww[a]*Math.max(0,Math.min(1,1.6-dd/4)):0;const nf=SCAT.rt==='nerve'&&w>0&&SCAT.ner[a]&&SCAT.ww[a]>0;if(nf)AR[a]=1;LW[a]=SCAT.lv[a]*(1-sharp)*(1-AR[a]);if(LW[a]>.01)anyL=true;}   // 着いた粒から、もとの絵に戻る   // 液体として描く重み
+  if(!SCAT.lw||SCAT.lw.length!==m)SCAT.lw=new Float32Array(m);const LW=SCAT.lw;let anyL=false;if(!SCAT.ar||SCAT.ar.length!==m)SCAT.ar=new Float32Array(m);const AR=SCAT.ar;for(let a=0;a<m;a++){const dd=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);AR[a]=w>0?SCAT.ww[a]*Math.max(0,Math.min(1,1.6-dd/4)):0;if(dd>10)SCAT.away[a]=1;if(SCAT.away[a]&&AR[a]>.85&&SCAT.at[a]<0)SCAT.at[a]=t;const nf=SCAT.rt==='nerve'&&w>0&&SCAT.ner[a]&&SCAT.ww[a]>0;if(nf)AR[a]=1;LW[a]=SCAT.lv[a]*(1-sharp)*(1-AR[a]);if(LW[a]>.01)anyL=true;}   // 着いた粒から、もとの絵に戻る   // 液体として描く重み
   if(anyL)scatGel(d,N,S,1,LW);
   {let bw=0;const blit=(i,dx,dy,al)=>{const cx=(i%gw)*cd,cy=((i/gw)|0)*cd;for(let y=cy;y<cy+cd&&y<N;y++){const ty=y+dy;if(ty<0||ty>=N)continue;for(let x=cx;x<cx+cd&&x<N;x++){const tx=x+dx;if(tx<0||tx>=N)continue;const j=(y*N+x)*4,q=(ty*N+tx)*4,r=Math.min(255,S[j]*al+bw),gg=Math.min(255,S[j+1]*al+bw),b=Math.min(255,S[j+2]*al+bw);
       if(r>d[q])d[q]=r;if(gg>d[q+1])d[q+1]=gg;if(b>d[q+2])d[q+2]=b;}}};
-    const glow=Math.max(sharp,1-Math.min(1,lvm*1.4));if(glow>.01)for(let i=0;i<gw*gw;i++)if(!isP[i])blit(i,0,0,glow);   // 淡い光は、とけた量に応じて薄れ、戻り際に溶けこむ
+    {const OL=SCAT.ol,OO=SCAT.oo;for(let k=0;k<OL.length;k++){const a=OO[k],cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;blit(OL[k],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw);}}   // 淡い光も、運んでいる粒と一緒に動き、粒が着いた所から戻る
     const nv=SCAT.rt==='nerve'&&w>0?Math.max(0,1-w/.85):0;   // 神経：伸びている間は電気のように明るく光る
-    for(let a=0;a<m;a++){const cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;const ng=nv&&SCAT.ner[a]?nv*AR[a]:0;bw=ng*90;blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw*(1+ng*.8));}bw=0;}   // とけていない所は、もとの絵のまま動く
+    for(let a=0;a<m;a++){const cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;const ng=nv&&SCAT.ner[a]?nv*AR[a]:0;bw=ng*90;const fl=SCAT.at[a]>0?Math.max(0,1-(t-SCAT.at[a])/.35):0;blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw*(1+ng*.8+fl*fl*1.3));}bw=0;}   // とけていない所は、もとの絵のまま動く
 }
 /* 液体の絵：粒の色を柔らかく塗り重ねて面にし、厚みから傾きを出して照らす（左上の光・つやの照り返し・薄い縁は明るく透ける）
    ドットが多いときは、厚みと色を半分の細かさで集めて、なめらかに引き伸ばして照らす（重さを 1/4 に） */
@@ -3628,9 +3633,14 @@ function scatGel(d,N,S,amp,LW){
   const P=SCAT,m=P.n,cd=P.cd,gw=P.gw,U=P.U,F=N>=300?2:1,M=Math.ceil(N/F),MM=M*M;
   if(!P.fw||P.fw.length!==MM){P.fw=new Float32Array(MM);P.fc=new Float32Array(MM*3);}const FW=P.fw,FC=P.fc;FW.fill(0);FC.fill(0);
   const rr=Math.max(2.2,cd*2.1)/F,r2=rr*rr,ri=Math.ceil(rr);
-  for(let a=0;a<m;a++){const i=P.cell[a],cx=(i%gw)*cd,cy=((i/gw)|0)*cd;let R=0,G=0,B=0,wt=0;
+  if(!P.pcol||P.pcol.length!==m*3){P.pcol=new Float32Array(m*3);P.pcolF=0;}const PC=P.pcol,upd=(P.pcolF++%3)===0;   // 粒の色は 3コマに1回だけ集める（重さを減らす）
+  for(let a=0;a<m;a++){const lw=LW?LW[a]:1;if(lw<=.01&&!upd)continue;let R,G,B;
+   if(upd){const i=P.cell[a],cx=(i%gw)*cd,cy=((i/gw)|0)*cd;R=0;G=0;B=0;let wt=0;
     for(let y=cy;y<cy+cd&&y<N;y++)for(let x=cx;x<cx+cd&&x<N;x++){const j=(y*N+x)*4,v=S[j]+S[j+1]+S[j+2];if(v>12){R+=S[j]*v;G+=S[j+1]*v;B+=S[j+2]*v;wt+=v;}}
-    const lw=LW?LW[a]:1;if(wt<=0||lw<=.01)continue;R/=wt;G/=wt;B/=wt;const mx=Math.max(R,G,B,1),bo=Math.min(1.6,190/mx);R*=bo;G*=bo;B*=bo;
+    if(P.os)for(let k=P.os[a];k<P.os[a+1];k++){const i2=P.ol[k],ex=(i2%gw)*cd,ey=((i2/gw)|0)*cd;for(let y=ey;y<ey+cd&&y<N;y++)for(let x=ex;x<ex+cd&&x<N;x++){const j=(y*N+x)*4,v=S[j]+S[j+1]+S[j+2];if(v>12){const v2=v*.5;R+=S[j]*v2;G+=S[j+1]*v2;B+=S[j+2]*v2;wt+=v2;}}}   // 運んでいる淡い所の色も、液に溶かして運ぶ
+    if(wt>0){R/=wt;G/=wt;B/=wt;const mx=Math.max(R,G,B,1),bo=Math.min(1.6,190/mx);R*=bo;G*=bo;B*=bo;}else R=G=B=-1;PC[a*3]=R;PC[a*3+1]=G;PC[a*3+2]=B;}
+   else{R=PC[a*3];G=PC[a*3+1];B=PC[a*3+2];}
+    if(R<0||lw<=.01)continue;
     const X=P.px[a]/U/F,Y=P.py[a]/U/F,x0=Math.max(0,Math.floor(X-ri)),x1=Math.min(M-1,Math.ceil(X+ri)),y0=Math.max(0,Math.floor(Y-ri)),y1=Math.min(M-1,Math.ceil(Y+ri));
     for(let y=y0;y<=y1;y++){const dy=y+.5-Y;for(let x=x0;x<=x1;x++){const dx=x+.5-X,q=(dx*dx+dy*dy)/r2;if(q>=1)continue;const k=(1-q)*(1-q)*lw,o=y*M+x;FW[o]+=k;FC[o*3]+=k*R;FC[o*3+1]+=k*G;FC[o*3+2]+=k*B;}}}
   {if(!P.fb||P.fb.length!==MM*4){P.fb=new Float32Array(MM*4);P.fb2=new Float32Array(MM*4);}const A=P.fb,B=P.fb2;   // 色だけを ぼかして混ぜる（液の中で色がなめらかにつながる）。厚みはそのまま
