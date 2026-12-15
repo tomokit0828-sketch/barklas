@@ -1,12 +1,12 @@
 # システム音声（ささやき声）の台本（ElevenLabs 用）
 
-音声がまだない所：**84本**（4回に分けて生成）
+**sys_01・sys_02 は組み込み済み**。残り：**47本**（sys_03・sys_04）。図鑑の読み上げは作らない
 
 ## 使い方
 
 1. ElevenLabs の Text to Speech で、**前にシステム音声（Menu・Confirmed・Skin equipped など）で使ったささやき声**を選ぶ
 2. `sys_01.txt` の中身をそのまま貼って生成 → mp3 をダウンロード（Eleven v3 なら `_v3.txt` の方）
-3. 4本そろったら、このチャットに mp3 を送ってください。こちらで1本ずつに切り、前のシステム音声と同じ音量にそろえて組み込みます
+3. そろったら、このチャットに mp3 を送ってください。こちらで1本ずつに切り、前のシステム音声と同じ音量にそろえて組み込みます
 4. **コードの配線は済んでいます**。音声が入ったものから自動で鳴ります（入るまでは今までどおり無音）
 
 声の設定：前のシステム音声と同じ（低めの Stability で、ささやき・平坦・機械的に）。Speed 1.0
@@ -129,83 +129,111 @@ Evolution. <break time="1.5s" />
 Exodus Two.
 ```
 
-### sys_03（17本・1426字）
-内容：図鑑の説明（前半）
+### sys_03（24本）
+内容：きもちの系統の名前（FEEL の一覧）
 
-1. `dex_plasma` Void. Plasma type. Threat level three. Base strain. Plasma held by will. Eats static.　（図鑑（DATA）：VOID）
-2. `dex_chrome` Ghost. Spectral type. Threat level three. Slips through glass like mist. Chills hands.　（図鑑（DATA）：GHOST）
-3. `dex_frost` Specter. Cryo type. Threat level three. Drops the case to minus forty degrees. Leaves frost cracks.　（図鑑（DATA）：SPECTER）
-4. `dex_molten` Kaiju. Magma type. Threat level five. Its roar softens armored glass. Keep coolant.　（図鑑（DATA）：KAIJU）
-5. `dex_void` Thorn. Bramble type. Threat level four. Grows black thorns when cornered.　（図鑑（DATA）：THORN）
-6. `dex_holo` Prism. Light type. Threat level two. Splits light into blades. Still learning aim.　（図鑑（DATA）：PRISM）
-7. `dex_aurora` Mono. Monochrome type. Threat level two. Drains color from its case. Loves silence.　（図鑑（DATA）：MONO）
-8. `dex_gold` Melt. Liquid Metal type. Threat level three. Drips molten gold. Seals cracks, makes more.　（図鑑（DATA）：MELT）
-9. `dex_nebula` D-N-A. Genetic type. Threat level four. Rewrites its own code. No two scans match.　（図鑑（DATA）：DNA）
-10. `dex_circuit` Oni. Storm Spirit type. Threat level four. Horns of live current. Hits hard, laughs.　（図鑑（DATA）：ONI）
-11. `dex_toxic` Spike. Toxin type. Threat level four. Sheds venom spikes. Eats the case inside.　（図鑑（DATA）：SPIKE）
-12. `dex_pearl` Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare.　（図鑑（DATA）：PSYCHEDELIC）
-13. `dex_sakura` Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper.　（図鑑（DATA）：JUDGEMENT）
-14. `dex_ocean` Stream. Hydro type. Threat level two. Moves like a current. Floods when bored.　（図鑑（DATA）：STREAM）
-15. `dex_cyan` Ice Age. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast.　（図鑑（DATA）：ICEAGE）
-16. `dex_carbon` Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch.　（図鑑（DATA）：DRAGON）
-17. `dex_sunset` Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.　（図鑑（DATA）：SWALLOWTAIL）
-
-```
-Void. Plasma type. Threat level three. Base strain. Plasma held by will. Eats static. <break time="1.5s" />
-Ghost. Spectral type. Threat level three. Slips through glass like mist. Chills hands. <break time="1.5s" />
-Specter. Cryo type. Threat level three. Drops the case to minus forty degrees. Leaves frost cracks. <break time="1.5s" />
-Kaiju. Magma type. Threat level five. Its roar softens armored glass. Keep coolant. <break time="1.5s" />
-Thorn. Bramble type. Threat level four. Grows black thorns when cornered. <break time="1.5s" />
-Prism. Light type. Threat level two. Splits light into blades. Still learning aim. <break time="1.5s" />
-Mono. Monochrome type. Threat level two. Drains color from its case. Loves silence. <break time="1.5s" />
-Melt. Liquid Metal type. Threat level three. Drips molten gold. Seals cracks, makes more. <break time="1.5s" />
-D-N-A. Genetic type. Threat level four. Rewrites its own code. No two scans match. <break time="1.5s" />
-Oni. Storm Spirit type. Threat level four. Horns of live current. Hits hard, laughs. <break time="1.5s" />
-Spike. Toxin type. Threat level four. Sheds venom spikes. Eats the case inside. <break time="1.5s" />
-Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare. <break time="1.5s" />
-Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper. <break time="1.5s" />
-Stream. Hydro type. Threat level two. Moves like a current. Floods when bored. <break time="1.5s" />
-Ice Age. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast. <break time="1.5s" />
-Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch. <break time="1.5s" />
-Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.
-```
-
-### sys_04（16本・1284字）
-内容：図鑑の説明（後半）
-
-1. `dex_jade` Matrix. Digital type. Threat level three. Lives half in data. Glitches the display.　（図鑑（DATA）：MATRIX）
-2. `dex_iris` Emperor. Royal type. Threat level four. Expects obedience. Shocks if ignored.　（図鑑（DATA）：EMPEROR）
-3. `dex_signal` Mantis. Insectoid type. Threat level four. Faster than the eye. Claw marks everywhere.　（図鑑（DATA）：MANTIS）
-4. `dex_hazard` Hazard. Biohazard type. Threat level five. Classified. Leaks energy when excited.　（図鑑（DATA）：HAZARD）
-5. `dex_acid` Acid. Corrosive type. Threat level four. Spits acid that eats glass. Smells of lime.　（図鑑（DATA）：ACID）
-6. `dex_lagoon` Cream Soda. Carbonated type. Threat level one. Sweet and fizzy. Pops when shaken.　（図鑑（DATA）：CREAM SODA）
-7. `dex_rotten` Rotten To The Core. Decay type. Threat level four. Rots all it touches, even its own case.　（図鑑（DATA）：ROTTEN TO THE CORE）
-8. `dex_cyclone` Cyclone. Storm type. Threat level four. Spins a storm inside the case. Never open.　（図鑑（DATA）：CYCLONE）
-9. `dex_genesis` Genesis. Origin type. Threat level five. The first strain. Older than the lab.　（図鑑（DATA）：GENESIS）
-10. `dex_human` Human. Mimic type. Threat level two. Copies its keeper. Learning to smile.　（図鑑（DATA）：HUMAN）
-11. `dex_robot` Robot. Mecha type. Threat level three. Half machine. Its core hums when it plots.　（図鑑（DATA）：ROBOT）
-12. `dex_demon` Demon. Infernal type. Threat level five. Burns hotter when you look away.　（図鑑（DATA）：DEMON）
-13. `dex_angel` Angel. Seraph type. Threat level two. Soft light, sharp halo. Mends cracks.　（図鑑（DATA）：ANGEL）
-14. `dex_reptile` Reptile. Scaled type. Threat level three. Cold blooded. Basks under display light.　（図鑑（DATA）：REPTILE）
-15. `dex_undead` Undead. Revenant type. Threat level four. It was gone once. It came back angrier.　（図鑑（DATA）：UNDEAD）
-16. `dex_alien` Alien. Xeno type. Threat level five. Origin unknown. Signals beyond the lab.　（図鑑（DATA）：ALIEN）
+1. `w_joy` Joy.
+2. `w_anger` Anger.
+3. `w_sorrow` Sorrow.
+4. `w_fear` Fear.
+5. `w_surprise` Surprise.
+6. `w_love` Love.
+7. `w_calm` Calm.
+8. `w_thought` Thought.
+9. `w_social` Social.
+10. `w_body` Body.
+11. `w_fluid` Fluid.
+12. `w_comic` Comic.
+13. `w_core` Core.
+14. `w_vessel` Vessel.
+15. `w_phase` Phase.
+16. `w_spirit` Spirit.
+17. `w_cyber` Cyber.
+18. `w_senses` Senses.
+19. `w_bond` Bond.
+20. `w_instinct` Instinct.
+21. `w_time` Time.
+22. `w_play` Play.
+23. `w_heart` Heart.
+24. `w_sounds` Sounds.
 
 ```
-Matrix. Digital type. Threat level three. Lives half in data. Glitches the display. <break time="1.5s" />
-Emperor. Royal type. Threat level four. Expects obedience. Shocks if ignored. <break time="1.5s" />
-Mantis. Insectoid type. Threat level four. Faster than the eye. Claw marks everywhere. <break time="1.5s" />
-Hazard. Biohazard type. Threat level five. Classified. Leaks energy when excited. <break time="1.5s" />
-Acid. Corrosive type. Threat level four. Spits acid that eats glass. Smells of lime. <break time="1.5s" />
-Cream Soda. Carbonated type. Threat level one. Sweet and fizzy. Pops when shaken. <break time="1.5s" />
-Rotten To The Core. Decay type. Threat level four. Rots all it touches, even its own case. <break time="1.5s" />
-Cyclone. Storm type. Threat level four. Spins a storm inside the case. Never open. <break time="1.5s" />
-Genesis. Origin type. Threat level five. The first strain. Older than the lab. <break time="1.5s" />
-Human. Mimic type. Threat level two. Copies its keeper. Learning to smile. <break time="1.5s" />
-Robot. Mecha type. Threat level three. Half machine. Its core hums when it plots. <break time="1.5s" />
-Demon. Infernal type. Threat level five. Burns hotter when you look away. <break time="1.5s" />
-Angel. Seraph type. Threat level two. Soft light, sharp halo. Mends cracks. <break time="1.5s" />
-Reptile. Scaled type. Threat level three. Cold blooded. Basks under display light. <break time="1.5s" />
-Undead. Revenant type. Threat level four. It was gone once. It came back angrier. <break time="1.5s" />
-Alien. Xeno type. Threat level five. Origin unknown. Signals beyond the lab.
+Joy. <break time="1.5s" />
+Anger. <break time="1.5s" />
+Sorrow. <break time="1.5s" />
+Fear. <break time="1.5s" />
+Surprise. <break time="1.5s" />
+Love. <break time="1.5s" />
+Calm. <break time="1.5s" />
+Thought. <break time="1.5s" />
+Social. <break time="1.5s" />
+Body. <break time="1.5s" />
+Fluid. <break time="1.5s" />
+Comic. <break time="1.5s" />
+Core. <break time="1.5s" />
+Vessel. <break time="1.5s" />
+Phase. <break time="1.5s" />
+Spirit. <break time="1.5s" />
+Cyber. <break time="1.5s" />
+Senses. <break time="1.5s" />
+Bond. <break time="1.5s" />
+Instinct. <break time="1.5s" />
+Time. <break time="1.5s" />
+Play. <break time="1.5s" />
+Heart. <break time="1.5s" />
+Sounds.
+```
+
+### sys_04（23本）
+内容：見え方の項目（DISPLAY・ホロの体の色）・スニーカーの名前（KICKS の一覧。種族と同じ名前はスキンの声を使う）
+
+1. `w_color` Color.
+2. `w_dots` Dots.
+3. `w_shape` Shape.
+4. `w_move` Move.
+5. `w_glow` Glow.
+6. `w_hue` Hue.
+7. `w_mode` Mode.
+8. `w_sat` Saturation.
+9. `w_light` Light.
+10. `w_all` All.
+11. `w_cybrstomper` Cyber Stomper.
+12. `w_nzxt` N-Z-X-T.
+13. `w_xevolution` X Evolution.
+14. `w_mkpigeon` M-K Pigeon.
+15. `w_kminuspigeon` K-Minus Pigeon.
+16. `w_colorways` Colorways.
+17. `w_evo` Evo.
+18. `w_arhelmet` A-R Helmet.
+19. `w_pigeonff` Pigeon F-F.
+20. `w_pigeonog` Pigeon O-G.
+21. `w_clonexvial` Clone X Vial.
+22. `w_fewobox` Fewo Box.
+23. `w_arhoodie` A-R Hoodie.
+
+```
+Color. <break time="1.5s" />
+Dots. <break time="1.5s" />
+Shape. <break time="1.5s" />
+Move. <break time="1.5s" />
+Glow. <break time="1.5s" />
+Hue. <break time="1.5s" />
+Mode. <break time="1.5s" />
+Saturation. <break time="1.5s" />
+Light. <break time="1.5s" />
+All. <break time="1.5s" />
+Cyber Stomper. <break time="1.5s" />
+N-Z-X-T. <break time="1.5s" />
+X Evolution. <break time="1.5s" />
+M-K Pigeon. <break time="1.5s" />
+K-Minus Pigeon. <break time="1.5s" />
+Colorways. <break time="1.5s" />
+Evo. <break time="1.5s" />
+A-R Helmet. <break time="1.5s" />
+Pigeon F-F. <break time="1.5s" />
+Pigeon O-G. <break time="1.5s" />
+Clone X Vial. <break time="1.5s" />
+Fewo Box. <break time="1.5s" />
+A-R Hoodie.
 ```
 

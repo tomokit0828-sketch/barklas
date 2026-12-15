@@ -50,36 +50,50 @@ sys_02,24,bgm_bgm30,BGMの曲名,CREATORS,Creators.
 sys_02,25,bgm_bgm32,BGMの曲名,ULTIMA,Ultima.
 sys_02,26,bgm_bgm33,BGMの曲名,EVOLUTION,Evolution.
 sys_02,27,bgm_bgm34,BGMの曲名,EXODUS II,Exodus Two.
-sys_03,1,dex_plasma,図鑑（DATA）：VOID,VOID / PLASMA TYPE / THREAT 3,Void. Plasma type. Threat level three. Base strain. Plasma held by will. Eats static.
-sys_03,2,dex_chrome,図鑑（DATA）：GHOST,GHOST / SPECTRAL TYPE / THREAT 3,Ghost. Spectral type. Threat level three. Slips through glass like mist. Chills hands.
-sys_03,3,dex_frost,図鑑（DATA）：SPECTER,SPECTER / CRYO TYPE / THREAT 3,Specter. Cryo type. Threat level three. Drops the case to minus forty degrees. Leaves frost cracks.
-sys_03,4,dex_molten,図鑑（DATA）：KAIJU,KAIJU / MAGMA TYPE / THREAT 5,Kaiju. Magma type. Threat level five. Its roar softens armored glass. Keep coolant.
-sys_03,5,dex_void,図鑑（DATA）：THORN,THORN / BRAMBLE TYPE / THREAT 4,Thorn. Bramble type. Threat level four. Grows black thorns when cornered.
-sys_03,6,dex_holo,図鑑（DATA）：PRISM,PRISM / LIGHT TYPE / THREAT 2,Prism. Light type. Threat level two. Splits light into blades. Still learning aim.
-sys_03,7,dex_aurora,図鑑（DATA）：MONO,MONO / MONOCHROME TYPE / THREAT 2,Mono. Monochrome type. Threat level two. Drains color from its case. Loves silence.
-sys_03,8,dex_gold,図鑑（DATA）：MELT,MELT / LIQUID METAL TYPE / THREAT 3,"Melt. Liquid Metal type. Threat level three. Drips molten gold. Seals cracks, makes more."
-sys_03,9,dex_nebula,図鑑（DATA）：DNA,DNA / GENETIC TYPE / THREAT 4,D-N-A. Genetic type. Threat level four. Rewrites its own code. No two scans match.
-sys_03,10,dex_circuit,図鑑（DATA）：ONI,ONI / STORM SPIRIT TYPE / THREAT 4,"Oni. Storm Spirit type. Threat level four. Horns of live current. Hits hard, laughs."
-sys_03,11,dex_toxic,図鑑（DATA）：SPIKE,SPIKE / TOXIN TYPE / THREAT 4,Spike. Toxin type. Threat level four. Sheds venom spikes. Eats the case inside.
-sys_03,12,dex_pearl,図鑑（DATA）：PSYCHEDELIC,PSYCHEDELIC / PSYCHIC TYPE / THREAT 3,Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare.
-sys_03,13,dex_sakura,図鑑（DATA）：JUDGEMENT,JUDGEMENT / HOLY VOLT TYPE / THREAT 5,Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper.
-sys_03,14,dex_ocean,図鑑（DATA）：STREAM,STREAM / HYDRO TYPE / THREAT 2,Stream. Hydro type. Threat level two. Moves like a current. Floods when bored.
-sys_03,15,dex_cyan,図鑑（DATA）：ICEAGE,ICEAGE / GLACIAL TYPE / THREAT 4,Ice Age. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast.
-sys_03,16,dex_carbon,図鑑（DATA）：DRAGON,DRAGON / DRAKE TYPE / THREAT 5,Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch.
-sys_03,17,dex_sunset,図鑑（DATA）：SWALLOWTAIL,SWALLOWTAIL / WINGED TYPE / THREAT 2,Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.
-sys_04,1,dex_jade,図鑑（DATA）：MATRIX,MATRIX / DIGITAL TYPE / THREAT 3,Matrix. Digital type. Threat level three. Lives half in data. Glitches the display.
-sys_04,2,dex_iris,図鑑（DATA）：EMPEROR,EMPEROR / ROYAL TYPE / THREAT 4,Emperor. Royal type. Threat level four. Expects obedience. Shocks if ignored.
-sys_04,3,dex_signal,図鑑（DATA）：MANTIS,MANTIS / INSECTOID TYPE / THREAT 4,Mantis. Insectoid type. Threat level four. Faster than the eye. Claw marks everywhere.
-sys_04,4,dex_hazard,図鑑（DATA）：HAZARD,HAZARD / BIOHAZARD TYPE / THREAT 5,Hazard. Biohazard type. Threat level five. Classified. Leaks energy when excited.
-sys_04,5,dex_acid,図鑑（DATA）：ACID,ACID / CORROSIVE TYPE / THREAT 4,Acid. Corrosive type. Threat level four. Spits acid that eats glass. Smells of lime.
-sys_04,6,dex_lagoon,図鑑（DATA）：CREAM SODA,CREAM SODA / CARBONATED TYPE / THREAT 1,Cream Soda. Carbonated type. Threat level one. Sweet and fizzy. Pops when shaken.
-sys_04,7,dex_rotten,図鑑（DATA）：ROTTEN TO THE CORE,ROTTEN TO THE CORE / DECAY TYPE / THREAT 4,"Rotten To The Core. Decay type. Threat level four. Rots all it touches, even its own case."
-sys_04,8,dex_cyclone,図鑑（DATA）：CYCLONE,CYCLONE / STORM TYPE / THREAT 4,Cyclone. Storm type. Threat level four. Spins a storm inside the case. Never open.
-sys_04,9,dex_genesis,図鑑（DATA）：GENESIS,GENESIS / ORIGIN TYPE / THREAT 5,Genesis. Origin type. Threat level five. The first strain. Older than the lab.
-sys_04,10,dex_human,図鑑（DATA）：HUMAN,HUMAN / MIMIC TYPE / THREAT 2,Human. Mimic type. Threat level two. Copies its keeper. Learning to smile.
-sys_04,11,dex_robot,図鑑（DATA）：ROBOT,ROBOT / MECHA TYPE / THREAT 3,Robot. Mecha type. Threat level three. Half machine. Its core hums when it plots.
-sys_04,12,dex_demon,図鑑（DATA）：DEMON,DEMON / INFERNAL TYPE / THREAT 5,Demon. Infernal type. Threat level five. Burns hotter when you look away.
-sys_04,13,dex_angel,図鑑（DATA）：ANGEL,ANGEL / SERAPH TYPE / THREAT 2,"Angel. Seraph type. Threat level two. Soft light, sharp halo. Mends cracks."
-sys_04,14,dex_reptile,図鑑（DATA）：REPTILE,REPTILE / SCALED TYPE / THREAT 3,Reptile. Scaled type. Threat level three. Cold blooded. Basks under display light.
-sys_04,15,dex_undead,図鑑（DATA）：UNDEAD,UNDEAD / REVENANT TYPE / THREAT 4,Undead. Revenant type. Threat level four. It was gone once. It came back angrier.
-sys_04,16,dex_alien,図鑑（DATA）：ALIEN,ALIEN / XENO TYPE / THREAT 5,Alien. Xeno type. Threat level five. Origin unknown. Signals beyond the lab.
+sys_03,1,w_joy,きもちの系統,JOY,Joy.
+sys_03,2,w_anger,きもちの系統,ANGER,Anger.
+sys_03,3,w_sorrow,きもちの系統,SORROW,Sorrow.
+sys_03,4,w_fear,きもちの系統,FEAR,Fear.
+sys_03,5,w_surprise,きもちの系統,SURPRISE,Surprise.
+sys_03,6,w_love,きもちの系統,LOVE,Love.
+sys_03,7,w_calm,きもちの系統,CALM,Calm.
+sys_03,8,w_thought,きもちの系統,THOUGHT,Thought.
+sys_03,9,w_social,きもちの系統,SOCIAL,Social.
+sys_03,10,w_body,きもちの系統,BODY,Body.
+sys_03,11,w_fluid,きもちの系統,FLUID,Fluid.
+sys_03,12,w_comic,きもちの系統,COMIC,Comic.
+sys_03,13,w_core,きもちの系統,CORE,Core.
+sys_03,14,w_vessel,きもちの系統,VESSEL,Vessel.
+sys_03,15,w_phase,きもちの系統,PHASE,Phase.
+sys_03,16,w_spirit,きもちの系統,SPIRIT,Spirit.
+sys_03,17,w_cyber,きもちの系統,CYBER,Cyber.
+sys_03,18,w_senses,きもちの系統,SENSES,Senses.
+sys_03,19,w_bond,きもちの系統,BOND,Bond.
+sys_03,20,w_instinct,きもちの系統,INSTINCT,Instinct.
+sys_03,21,w_time,きもちの系統,TIME,Time.
+sys_03,22,w_play,きもちの系統,PLAY,Play.
+sys_03,23,w_heart,きもちの系統,HEART,Heart.
+sys_03,24,w_sounds,きもちの系統,SOUNDS,Sounds.
+sys_04,1,w_color,見え方の項目,COLOR,Color.
+sys_04,2,w_dots,見え方の項目,DOTS,Dots.
+sys_04,3,w_shape,見え方の項目,SHAPE,Shape.
+sys_04,4,w_move,見え方の項目,MOVE,Move.
+sys_04,5,w_glow,見え方の項目,GLOW,Glow.
+sys_04,6,w_hue,見え方の項目,HUE,Hue.
+sys_04,7,w_mode,見え方の項目,MODE,Mode.
+sys_04,8,w_sat,見え方の項目,SAT,Saturation.
+sys_04,9,w_light,見え方の項目,LIGHT,Light.
+sys_04,10,w_all,スニーカーの名前,ALL,All.
+sys_04,11,w_cybrstomper,スニーカーの名前,CYBR STOMPER,Cyber Stomper.
+sys_04,12,w_nzxt,スニーカーの名前,NZXT,N-Z-X-T.
+sys_04,13,w_xevolution,スニーカーの名前,X EVOLUTION,X Evolution.
+sys_04,14,w_mkpigeon,スニーカーの名前,MK PIGEON,M-K Pigeon.
+sys_04,15,w_kminuspigeon,スニーカーの名前,K-MINUS PIGEON,K-Minus Pigeon.
+sys_04,16,w_colorways,スニーカーの名前,COLORWAYS,Colorways.
+sys_04,17,w_evo,スニーカーの名前,EVO,Evo.
+sys_04,18,w_arhelmet,スニーカーの名前,AR HELMET,A-R Helmet.
+sys_04,19,w_pigeonff,スニーカーの名前,PIGEON FF,Pigeon F-F.
+sys_04,20,w_pigeonog,スニーカーの名前,PIGEON OG,Pigeon O-G.
+sys_04,21,w_clonexvial,スニーカーの名前,CLONE X VIAL,Clone X Vial.
+sys_04,22,w_fewobox,スニーカーの名前,FEWO BOX,Fewo Box.
+sys_04,23,w_arhoodie,スニーカーの名前,AR HOODIE,A-R Hoodie.

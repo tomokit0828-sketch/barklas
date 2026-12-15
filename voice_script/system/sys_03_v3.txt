@@ -1,33 +1,47 @@
-Void. Plasma type. Threat level three. Base strain. Plasma held by will. Eats static.
+Joy.
 
-Ghost. Spectral type. Threat level three. Slips through glass like mist. Chills hands.
+Anger.
 
-Specter. Cryo type. Threat level three. Drops the case to minus forty degrees. Leaves frost cracks.
+Sorrow.
 
-Kaiju. Magma type. Threat level five. Its roar softens armored glass. Keep coolant.
+Fear.
 
-Thorn. Bramble type. Threat level four. Grows black thorns when cornered.
+Surprise.
 
-Prism. Light type. Threat level two. Splits light into blades. Still learning aim.
+Love.
 
-Mono. Monochrome type. Threat level two. Drains color from its case. Loves silence.
+Calm.
 
-Melt. Liquid Metal type. Threat level three. Drips molten gold. Seals cracks, makes more.
+Thought.
 
-D-N-A. Genetic type. Threat level four. Rewrites its own code. No two scans match.
+Social.
 
-Oni. Storm Spirit type. Threat level four. Horns of live current. Hits hard, laughs.
+Body.
 
-Spike. Toxin type. Threat level four. Sheds venom spikes. Eats the case inside.
+Fluid.
 
-Psychedelic. Psychic type. Threat level three. Its patterns cause dizziness. Do not stare.
+Comic.
 
-Judgement. Holy Volt type. Threat level five. Strikes the guilty. Usually the keeper.
+Core.
 
-Stream. Hydro type. Threat level two. Moves like a current. Floods when bored.
+Vessel.
 
-Ice Age. Glacial type. Threat level four. Freezes the air. Glass turns brittle fast.
+Phase.
 
-Dragon. Drake type. Threat level five. Ancient fire in a small body. See scorch.
+Spirit.
 
-Swallowtail. Winged type. Threat level two. Wing scales cut like paper. Calm at dusk.
+Cyber.
+
+Senses.
+
+Bond.
+
+Instinct.
+
+Time.
+
+Play.
+
+Heart.
+
+Sounds.
