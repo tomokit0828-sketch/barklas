@@ -3490,7 +3490,7 @@ function scatBuild(d,N){
     const oc=[],cnt=new Int32Array(m+1);for(let i=0;i<G;i++)if(!lit[i]&&br[i]>12&&own[i]>=0){oc.push(i);cnt[own[i]+1]++;}
     for(let a=0;a<m;a++)cnt[a+1]+=cnt[a];const ol=new Int32Array(oc.length),fp=cnt.slice(0,m),oo=new Int32Array(oc.length);oc.forEach((i,k)=>{const a=own[i];ol[fp[a]++]=i;});
     for(let a=0;a<m;a++)for(let k=cnt[a];k<cnt[a+1];k++)oo[k]=a;S.ol=ol;S.oo=oo;S.os=cnt;S.at=new Float32Array(m).fill(-1);S.away=new Uint8Array(m);}
-  S.H=s*1.6;S.gc=Math.ceil(466/S.H)+1;S.head=new Int32Array(S.gc*S.gc);S.next=new Int32Array(m);
+  S.H=s*1.6;S.pAge=9;S.np=0;S.gc=Math.ceil(466/S.H)+1;S.head=new Int32Array(S.gc*S.gc);S.next=new Int32Array(m);
   S.nb=new Int32Array(64);S.nq=new Float32Array(64);S.nx=new Float32Array(64);S.ny=new Float32Array(64);
   {const pid=new Int32Array(gw*gw).fill(-1);for(let a=0;a<m;a++)pid[idx[a]]=a;   // 神経：中心に近い粒から、つながった粒をたどる木（枝分かれ）。末端は形の外側のあちこち
     let root=0,bd2=1e9;for(let a=0;a<m;a++){const d2=(S.hx[a]-233)**2+(S.hy[a]-233)**2;if(d2<bd2){bd2=d2;root=a;}}
@@ -3570,11 +3570,11 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
     const Ks=Ka*ww,Zs=Za*ww+Zb*bd*f,Kh=Kb*bd*bd*f,gf=f*(.1+.9*lv);
     vx[a]+=gx*gf+(tx-px[a])*Ks+(S.hx[a]-px[a])*Kh-vx[a]*Zs;vy[a]+=gy*gf+(ty-py[a])*Ks+(S.hy[a]-py[a])*Kh-vy[a]*Zs;
     if(vort&&ww>0&&ww<1){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1,q=ww*f*1.4*S.spin;vx[a]-=dy/r*q;vy[a]+=dx/r*q;}}   // 渦を巻きながら戻る
-  head.fill(-1);for(let a=0;a<m;a++){const c=Math.min(gc-1,Math.max(0,(px[a]/H)|0))+Math.min(gc-1,Math.max(0,(py[a]/H)|0))*gc;next[a]=head[c];head[c]=a;}
-  const HL=H*1.2,HL2=HL*HL;if(!S.pa||S.pa.length<m*14){S.pa=new Int32Array(m*14);S.pb=new Int32Array(m*14);}const pa=S.pa,pb=S.pb,cap=pa.length;let np=0;
+  const HL=H*1.25,HL2=HL*HL;if(!S.pa||S.pa.length<m*14){S.pa=new Int32Array(m*14);S.pb=new Int32Array(m*14);S.np=0;S.pAge=9;}const pa=S.pa,pb=S.pb,cap=pa.length;let np=S.np;   // 近い相手の組は 2コマに1回だけ探しなおす（少し広めに探しておく）
+  if(++S.pAge>=2){S.pAge=0;np=0;head.fill(-1);for(let a=0;a<m;a++){const c=Math.min(gc-1,Math.max(0,(px[a]/H)|0))+Math.min(gc-1,Math.max(0,(py[a]/H)|0))*gc;next[a]=head[c];head[c]=a;}
   for(let a=0;a<m&&np<cap;a++){const cx=Math.min(gc-1,Math.max(0,(px[a]/H)|0)),cy=Math.min(gc-1,Math.max(0,(py[a]/H)|0));
     for(let yy=cy-1;yy<=cy+1;yy++){if(yy<0||yy>=gc)continue;for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||xx>=gc)continue;for(let b=head[yy*gc+xx];b>=0;b=next[b]){if(b<=a)continue;
-      const dx=px[b]-px[a],dy=py[b]-py[a];if(dx*dx+dy*dy<HL2&&np<cap){pa[np]=a;pb[np++]=b;}}}}}
+      const dx=px[b]-px[a],dy=py[b]-py[a];if(dx*dx+dy*dy<HL2&&np<cap){pa[np]=a;pb[np++]=b;}}}}}S.np=np;}
   const sig=C.sig,bet=C.bet;
   for(let e=0;e<np;e++){const a=pa[e],b=pb[e],dx=px[b]-px[a],dy=py[b]-py[a],r=Math.sqrt(dx*dx+dy*dy);if(r>=H||r<1e-4)continue;   // 粘り：近づいてくる相手とは速さを少しならす（液体の流れ）
     const q=r/H,ux=dx/r,uy=dy/r,u=(vx[a]-vx[b])*ux+(vy[a]-vy[b])*uy;if(u>0){const I=Math.min(.5*u,.5*(1-q)*(sig*u+bet*u*u));vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}}
@@ -3615,7 +3615,7 @@ function scatPass0(d,N){
   scatLv();let lvm=0;for(let a=0;a<m;a++)lvm+=SCAT.lv[a];lvm/=Math.max(1,m);
   const ag=Math.min(1,SCAT.agit),hold=SCAT.hold*(.25+.75*ag),RD=SCAT.RD*(.5+.5*ag);   // 少し揺すっただけなら早く、とけきるほどなら ゆっくり戻る
   const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-hold)/RD)),g=scatGrav(),te=t-SCAT.t0;   // 振るのをやめてしばらくすると、形へ吸い寄せる
-  SCAT.acc+=dt;let st=0,hit=0;while(SCAT.acc>=1/60&&st<4){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=4)SCAT.acc=0;
+  SCAT.acc+=dt;let st=0,hit=0;const smax=SCAT.ms>7||SCAT.q>=2?1:2;while(SCAT.acc>=1/60&&st<smax){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=smax)SCAT.acc=Math.min(SCAT.acc,1/60);   // 追いつこうとして重ねて計算しない（遅い端末では、少しゆっくり流れる）
   if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.3,.05+hit*.01),1.25+Math.random()*.3);}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
   let far=0,mean=0;for(let a=0;a<m;a++){const e=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);mean+=e;if(w>=1){const f=e+Math.abs(vx[a])*4+Math.abs(vy[a])*4;if(f>far)far=f;}}mean/=Math.max(1,m);
   if(w>=1&&(far<.6||since>hold+RD+4)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
