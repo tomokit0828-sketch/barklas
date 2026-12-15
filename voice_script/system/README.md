@@ -244,6 +244,9 @@ A-R Hoodie.
 - Stability 100・Similarity 0 にすると、声がこもって息っぽさが減り、響きも約1.5半音低くなる
 
 ## 組み込むときの加工
+**2026-12-15 の Stability 100・Similarity 100（ファイル名 `_s100_sim100_v4`）** は元の声に近い（響きの差は約2%）。元と同じく4半音下げるだけで合う。
+Kicks・Hologram・Hazard effects・Music・Style・Senses・Shuffle・Music off の8本はこの設定で作り直して差し替え済み（150Hz・110Hz ハイパス、3.3kHz +9dB、7kHz −4dB）。
+
 元の声（s0・sim100）の場合：ピッチを **4半音下げる**だけ（rubberband pitch=0.7937、響きも一緒に下がる）。既存の81本はすべてこれ。
 
 s100・sim0 で作った声の場合（sys_01・sys_02 の51本）は、設定の違いを埋めるために次のようにした：
