@@ -10246,53 +10246,21 @@ function holoDraw(c,t){
 /* 図鑑（作者の指示「ECOSYSTEM がモンスターボール、ホロが図鑑。説明文もあると嬉しい　スキンごとに変えたい」）：
    ECOSYSTEM のケースの中にいるのは育成中の仮の姿、ホロに映るのは本来の完全体のイメージ図。DATA ボタンで、スキンごとの記録（番号・名前・分類・危険度・攻撃・説明）を重ねて出す。
    実機の字は英語だけ（日本語の訳は firmware/UI_SPEC.md の HOLO の節） */
-const HOLO_DEX={plasma:['PLASMA',3,'VOID PULSE','Base strain. Plasma held by will. Eats static.'],
-  chrome:['SPECTRAL',3,'PHASE GRIP','Slips through glass like mist. Chills hands.'],
-  frost:['CRYO',3,'FROST NOVA','Drops the case to -40C. Leaves frost cracks.'],
-  molten:['MAGMA',5,'MELT ROAR','Its roar softens armored glass. Keep coolant.'],
-  void:['BRAMBLE',4,'THORN LASH','Grows black thorns when cornered.'],
-  holo:['LIGHT',2,'REFRACT BEAM','Splits light into blades. Still learning aim.'],
-  aurora:['MONOCHROME',2,'NULL SHADE','Drains color from its case. Loves silence.'],
-  gold:['LIQUID METAL',3,'GILD DRIP','Drips molten gold. Seals cracks, makes more.'],
-  nebula:['GENETIC',4,'SPLICE','Rewrites its own code. No two scans match.'],
-  circuit:['STORM SPIRIT',4,'THUNDER CLUB','Horns of live current. Hits hard, laughs.'],
-  toxic:['TOXIN',4,'NEEDLE RAIN','Sheds venom spikes. Eats the case inside.'],
-  pearl:['PSYCHIC',3,'MIND WARP','Its patterns cause dizziness. Do not stare.'],
-  sakura:['HOLY VOLT',5,'VERDICT BOLT','Strikes the guilty. Usually the keeper.'],
-  ocean:['HYDRO',2,'RIPTIDE','Moves like a current. Floods when bored.'],
-  cyan:['GLACIAL',4,'ICE AGE','Freezes the air. Glass turns brittle fast.'],
-  carbon:['DRAKE',5,'DRAGON BREATH','Ancient fire in a small body. See scorch.'],
-  sunset:['WINGED',2,'WING CUT','Wing scales cut like paper. Calm at dusk.'],
-  jade:['DIGITAL',3,'CODE RAIN','Lives half in data. Glitches the display.'],
-  iris:['ROYAL',4,'CROWN STRIKE','Expects obedience. Shocks if ignored.'],
-  signal:['INSECTOID',4,'SCYTHE','Faster than the eye. Claw marks everywhere.'],
-  hazard:['BIOHAZARD',5,'MELTDOWN','Classified. Leaks energy when excited.'],
-  acid:['CORROSIVE',4,'ACID SPIT','Spits acid that eats glass. Smells of lime.'],
-  lagoon:['CARBONATED',1,'FIZZ BURST','Sweet and fizzy. Pops when shaken.'],
-  rotten:['DECAY',4,'ROT BITE','Rots all it touches, even its own case.'],
-  cyclone:['STORM',4,'VORTEX','Spins a storm inside the case. Never open.'],
-  genesis:['ORIGIN',5,'BIG BANG','The first strain. Older than the lab.'],
-  human:['MIMIC',2,'COPYCAT','Copies its keeper. Learning to smile.'],
-  robot:['MECHA',3,'OVERLOAD','Half machine. Its core hums when it plots.'],
-  demon:['INFERNAL',5,'HELLFIRE','Burns hotter when you look away.'],
-  angel:['SERAPH',2,'HALO RING','Soft light, sharp halo. Mends cracks.'],
-  reptile:['SCALED',3,'TAIL WHIP','Cold blooded. Basks under display light.'],
-  undead:['REVENANT',4,'GRAVE GRIP','It was gone once. It came back angrier.'],
-  alien:['XENO',5,'ABDUCT','Origin unknown. Signals beyond the lab.']};
+const HOLO_DEX={plasma:['STATIC',0.3,4.1,'It feeds on static from screens. On dry nights its whole body crackles faintly.'],chrome:['MIST',0.3,0.8,'Its body is mostly vapor. It drifts through glass and leaves the room cold.'],frost:['CHILL',0.3,3.5,'Its breath is far below freezing. Frost ferns cover its case every morning.'],molten:['MAGMA',0.5,22.0,'Its belly glows like a furnace. When it roars, nearby glass turns soft.'],void:['BRAMBLE',0.4,5.2,'Black thorns sprout from its back when it is scared. They regrow overnight.'],holo:['PRISM',0.3,2.4,'Its skin bends light into thin blades. It often misses and hits itself.'],aurora:['SHADE',0.3,3.0,'It drains the color from anything it touches. It hates loud sounds.'],gold:['GILDED',0.3,9.8,'Molten gold drips from its body. Cooled drops are hard enough to seal cracks.'],nebula:['HELIX',0.3,3.3,'It rewrites its own genes when stressed. No two scans of it ever match.'],circuit:['THUNDER',0.4,7.6,'Live current runs through its horns. It laughs whenever it lands a hit.'],toxic:['VENOM',0.3,4.0,'It sheds venom spikes as it grows. The case floor must be cleaned daily.'],pearl:['TRANCE',0.3,2.9,'The patterns on its body shift slowly. Staring at them causes dizziness.'],sakura:['VERDICT',0.4,6.1,'It strikes anyone it judges guilty. Most often that is its own keeper.'],ocean:['CURRENT',0.3,3.8,'It moves like flowing water. When it gets bored, it floods its own case.'],cyan:['GLACIER',0.4,11.5,'The air around it freezes solid. Glass near it turns brittle in hours.'],carbon:['DRAKE',0.5,18.0,'An ancient flame burns in its small body. The walls of its case are scorched.'],sunset:['WINGED',0.3,1.2,'The scales on its wings cut like paper. It grows calm at dusk.'],jade:['CODE',0.3,0.1,'Half of it lives inside data. When it moves, the display glitches.'],iris:['SOVEREIGN',0.4,8.0,'It expects to be obeyed. If ignored, it shocks whoever is nearest.'],signal:['SCYTHE',0.4,3.6,'It moves faster than the eye can follow. Claw marks cover its case.'],hazard:['BIOHAZARD',0.4,6.6,'Its records are classified. When excited, it leaks unstable energy.'],acid:['CORROSIVE',0.3,4.4,'It spits acid that eats through glass. Its breath smells of lime.'],lagoon:['FIZZ',0.2,1.5,'Its body is sweet and fizzy. If shaken, it pops and sprays bubbles.'],rotten:['DECAY',0.3,5.0,'Everything it touches starts to rot, even the walls of its own case.'],cyclone:['VORTEX',0.4,2.2,'A small storm spins inside its body. Opening its case is forbidden.'],genesis:['ORIGIN',0.4,7.0,'The first known strain. Its cells are older than the lab itself.'],human:['MIMIC',0.3,4.5,'It copies the face of its keeper. It is still learning how to smile.'],robot:['MECHA',0.4,12.4,'Half of its body is machine. Its core hums softly when it is plotting.'],demon:['INFERNAL',0.4,6.6,'Its flames burn hotter whenever no one is watching it.'],angel:['SERAPH',0.3,2.0,'Its halo is sharp as glass. The soft light it gives off mends small cracks.'],reptile:['SCALE',0.3,4.8,'It is cold-blooded. It basks under the display light to stay warm.'],undead:['REVENANT',0.3,3.9,'It vanished once and came back. It has been angrier ever since.'],alien:['XENO',0.4,3.1,'Its origin is unknown. It sends signals to something beyond the lab.']};   // 図鑑：分類・高さ m・重さ kg・説明
 function holoDexWrap(c,txt,maxW){const out=[];let cur='';for(const w of txt.split(' ')){const t=cur?cur+' '+w:w;if(cur&&c.measureText(t).width>maxW){out.push(cur);cur=w;}else cur=t;}if(cur)out.push(cur);return out;}
-function holoDexDraw(c,t,a){   // 図鑑の頁：上に番号と名前、中央の帯に危険度・攻撃・説明（モデルは帯の後ろに薄く見える）
+function holoDexDraw(c,t,a){   // 図鑑の頁：番号・名前・分類・高さと重さ、点の並ぶ区切り線、その下に説明（最大5行）（モデルは帯の後ろに薄く見える）
   const id=(typeof SKN!=='undefined'&&SKN.id)||'plasma',S=(typeof SKINS!=='undefined'&&SKINS[id])||{},D=HOLO_DEX[id]||HOLO_DEX.plasma,no=Math.max(0,(typeof SKIN_ORDER!=='undefined'?SKIN_ORDER.indexOf(id):0))+1;
   const sw=S.sw||['#ff2a4d','#8a3cff'],ink=duiRgb(DUI_C.ink),fit=(txt,sz,maxW,role)=>{let z=sz;duiFont(c,z,role);while(z>DUI_L.txtMin&&c.measureText(txt).width>maxW){z--;duiFont(c,z,role);}};
   c.save();c.globalAlpha=a;c.textAlign='center';c.textBaseline='middle';
-  const bd=c.createLinearGradient(0,150,0,345);bd.addColorStop(0,'rgba(4,2,10,0)');bd.addColorStop(.12,'rgba(4,2,10,.82)');bd.addColorStop(.88,'rgba(4,2,10,.82)');bd.addColorStop(1,'rgba(4,2,10,0)');c.fillStyle=bd;c.fillRect(0,150,466,195);
-  c.strokeStyle=duiRgb(DUI_C.purple,.7);c.lineWidth=1.5;for(const y of [170,328]){c.beginPath();c.moveTo(70,y);c.lineTo(396,y);c.stroke();}
-  c.fillStyle=duiRgb(DUI_C.purple);duiFont(c,25,'f');c.fillText('NO.'+String(no).padStart(3,'0')+' BARKRAS',233,64);
-  c.fillStyle=ink;fit(S.en||id.toUpperCase(),36,300,'f');c.fillText(S.en||id.toUpperCase(),233,100);
-  c.fillStyle=sw[0];duiFont(c,25,'f');c.fillText(D[0]+' TYPE',233,136);
-  duiFont(c,25,'f');c.textAlign='left';c.fillStyle=ink;c.fillText('THREAT',92,192);
-  for(let i=0;i<5;i++){const on=i<D[1],x=232+i*30;c.fillStyle=on?(D[1]>=4?duiRgb(DUI_C.red):sw[0]):duiRgb(DUI_C.deep,.6);if(on&&D[1]>=5&&DUI.motion!==false&&Math.floor(t/400)%2)c.globalAlpha=a*.55;c.fillRect(x,180,22,24);c.globalAlpha=a;}   // 危険度：5本の棒（5 は点滅）
-  c.textAlign='center';c.fillStyle=sw[1]||sw[0];fit('ATK '+D[2],25,330,'f');c.fillText('ATK '+D[2],233,226);
-  c.fillStyle=ink;duiFont(c,25,'f');const L=holoDexWrap(c,D[3],330).slice(0,3);L.forEach((l,i)=>c.fillText(l,233,262+i*29-(L.length-3)*14));
+  const bd=c.createLinearGradient(0,140,0,410);bd.addColorStop(0,'rgba(4,2,10,0)');bd.addColorStop(.1,'rgba(4,2,10,.84)');bd.addColorStop(.9,'rgba(4,2,10,.84)');bd.addColorStop(1,'rgba(4,2,10,0)');c.fillStyle=bd;c.fillRect(0,140,466,270);
+  c.fillStyle=duiRgb(DUI_C.purple);duiFont(c,25,'f');c.fillText('NO.'+String(no).padStart(3,'0'),233,46);
+  c.fillStyle=ink;fit(S.en||id.toUpperCase(),36,300,'f');c.fillText(S.en||id.toUpperCase(),233,80);
+  c.fillStyle=sw[0];fit(D[0]+' BARKRAS',25,320,'f');c.fillText(D[0]+' BARKRAS',233,113);
+  duiFont(c,25,'f');c.fillStyle=ink;c.textAlign='left';c.fillText('HT',112,152);c.fillText('WT',112,184);
+  c.textAlign='right';c.fillText(D[1].toFixed(1)+' m',354,152);c.fillText(D[2].toFixed(1)+' kg',354,184);
+  const ry=214,rc=sw[1]||sw[0];c.strokeStyle=rc;c.lineWidth=3;c.beginPath();c.moveTo(56,ry);c.lineTo(410,ry);c.stroke();
+  c.fillStyle='rgb(4,2,10)';c.lineWidth=2.5;for(let x=72;x<=396;x+=36){c.fillRect(x-6,ry-6,12,12);c.strokeRect(x-6,ry-6,12,12);}   // 区切り線：線の上に小さな四角が並ぶ
+  c.textAlign='left';c.fillStyle=ink;duiFont(c,25,'f');const L=holoDexWrap(c,D[3],340).slice(0,5);L.forEach((l,i)=>c.fillText(l,63,250+i*33));
   c.restore();}
 function holoIcon(c,x,y,s,col){   // 360°の絵記号：BARKRAS の頭（丸と2本の角）と、まわりを回る矢印の楕円（線だけ。実機でも描ける）
   c.save();c.translate(x,y);c.scale(s/40,s/40);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=3.2;c.lineCap='round';c.lineJoin='round';
