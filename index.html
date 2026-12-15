@@ -3457,20 +3457,20 @@ function glassOverlay(){
    粒どうしは押し合って体積を保ち（Clavet ほか 2005 の二重密度）、弱い粘りで さらさらと流れる。丸い画面の縁で止まって跳ね返る
    重力は端末の傾き（仮想ジャイロではつまみの向き）。端末を振ると、容れ物が動いたぶんだけ中身が取り残される（慣性）
    散り方（はじける・溶け落ちる・かたまりで飛ぶ・渦を巻く・噴き上がる）と戻り方（ばらばらに・下から積む・中心から・ぐるりと・渦で）は毎回選び直す */
-const SCAT={cfg:{G:.34,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:40,vol:.4,cell:3},q:(()=>{try{return matchMedia('(pointer:coarse)').matches?2:1;}catch(e){return 1;}})(),ms:0,on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
-const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex','gather','column','rewind','rainup','zip','outside','nerve','nerve','mitosis','mitosis'];   // 神経 → 本体 は少し多めに
+const SCAT={cfg:{G:.5,k:.2,kn:.55,r0:.64,sig:.09,bet:.01,lit:40,vol:.4,cell:3},q:(()=>{try{return matchMedia('(pointer:coarse)').matches?2:1;}catch(e){return 1;}})(),ms:0,on:false,n:0,N:0,kickT:0,pend:0,last:0,acc:0,src:null,doneSnd:false,hitT:0,first:false,lastSc:'',lastRt:''};
+const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise','center','sweep','vortex','gather','column','rewind','rainup','zip','outside','nerve','nerve','mitosis','mitosis','coalesce','coalesce'];   // 神経 → 本体 は少し多めに
 /* スキンごとの素材の個性（作者の指示「各スキンごとに崩れ方 各マテリアルの挙動にも個性を」）
    G 重さ（負は浮く）・vis 粘り・xs 流れのそろい・coh 寄り合う強さ（玉になる）・bnc 縁での跳ね返り（1＋反発）・fr 縁で滑る割合・vmax 速さの上限・drag 空気の抵抗
    frz 時間とともに凍る・flick 炎のゆらぎ・fizz 泡が立つ・cen 中心へ吸われる・orb 中心のまわりを流れる・glitch 帯ごとに位置が飛ぶ・th とけやすさ（負でとけやすい）
    hold・RD 戻るまでの間と長さの倍率・sc 好む散り方・rt 好む戻り方・pit 崩れる音の高さ */
-const SCAT_MD={G:1,vis:1,xs:.3,coh:1,k:1,bnc:1.35,fr:.94,vmax:24,drag:1,frz:0,flick:0,fizz:0,cen:0,orb:0,glitch:0,cell:null,plasma:0,th:0,hold:1,RD:1,sc:null,rt:null,pit:1};
+const SCAT_MD={film:.5,st:.6,wd:.012,G:1,vis:1,xs:.3,coh:1,k:1,bnc:1.35,fr:.94,vmax:24,drag:1,frz:0,flick:0,fizz:0,cen:0,orb:0,glitch:0,cell:null,plasma:0,th:0,hold:1,RD:1,sc:null,rt:null,pit:1};
 const SCAT_MAT={plasma:{},
-  water:{G:1.15,vis:.45,xs:.16,bnc:1.62,fr:.985,vmax:30,th:-.06,hold:.85,RD:.9,sc:['burst','fountain','swirl'],rt:['rainup','flow','vortex','rise'],pit:1.25},   // 水：さらさら、よく跳ねて縁を滑る
-  cold:{G:1.05,vis:1.5,xs:.42,bnc:1.12,fr:.82,vmax:22,frz:1,th:.06,hold:1.1,sc:['shatter','shatter','blobs'],rt:['gather','zip','rewind','column'],pit:1.45},   // 氷：割れて飛び、散ったまま凍りついていく
-  metal:{G:1.5,vis:.75,xs:.34,coh:1.4,k:1.15,bnc:1.08,fr:.9,vmax:19,sc:['blobs','blobs','melt','shatter'],rt:['gather','mitosis','zip','center'],RD:.85,pit:.7},   // 液体金属：重く、玉になって転がる
-  glycerol:{G:.8,vis:2.6,xs:.55,bnc:1.02,fr:.8,vmax:11,th:-.04,hold:1.25,RD:1.3,fizz:.4,sc:['melt','melt','blobs'],rt:['rise','nerve','column','flow'],pit:.85},   // ねばる液：どろりと垂れて、ゆっくり
-  lava:{G:1.25,vis:3.2,xs:.6,coh:1.2,bnc:1,fr:.75,vmax:9,hold:1.3,RD:1.45,fizz:.25,sc:['melt','fountain'],rt:['rise','column','nerve','center'],pit:.6},   // 溶岩：重く遅く、泡がはじける
-  flame:{G:-.6,vis:.5,xs:.2,bnc:1.3,vmax:22,flick:1,drag:.992,hold:.8,sc:['fountain','swirl','burst'],rt:['rainup','center','vortex','flow'],pit:1.1}};   // 炎：上へ昇ってゆらめく
+  water:{film:.75,st:.9,wd:.003,G:1.15,vis:.45,xs:.16,bnc:1.62,fr:.985,vmax:30,th:-.06,hold:.85,RD:.9,sc:['burst','fountain','swirl'],rt:['rainup','flow','vortex','rise','coalesce','coalesce'],pit:1.25},   // 水：さらさら、よく跳ねて縁を滑る
+  cold:{film:.3,st:.5,wd:.02,G:1.05,vis:1.5,xs:.42,bnc:1.12,fr:.82,vmax:22,frz:1,th:.06,hold:1.1,sc:['shatter','shatter','blobs'],rt:['gather','zip','rewind','column'],pit:1.45},   // 氷：割れて飛び、散ったまま凍りついていく
+  metal:{film:0,st:1.8,wd:.005,G:1.5,vis:.75,xs:.34,coh:1.4,k:1.15,bnc:1.08,fr:.9,vmax:19,sc:['blobs','blobs','melt','shatter'],rt:['gather','mitosis','zip','center','coalesce','coalesce'],RD:.85,pit:.7},   // 液体金属：重く、玉になって転がる
+  glycerol:{film:1.3,st:.8,wd:.075,G:.8,vis:2.6,xs:.55,bnc:1.02,fr:.8,vmax:11,th:-.04,hold:1.25,RD:1.3,fizz:.4,sc:['melt','melt','blobs'],rt:['rise','nerve','column','flow'],pit:.85},   // ねばる液：どろりと垂れて、ゆっくり
+  lava:{film:.6,st:.5,wd:.1,G:1.25,vis:3.2,xs:.6,coh:1.2,bnc:1,fr:.75,vmax:9,hold:1.3,RD:1.45,fizz:.25,sc:['melt','fountain'],rt:['rise','column','nerve','center'],pit:.6},   // 溶岩：重く遅く、泡がはじける
+  flame:{film:0,st:0,wd:0,G:-.6,vis:.5,xs:.2,bnc:1.3,vmax:22,flick:1,drag:.992,hold:.8,sc:['fountain','swirl','burst'],rt:['rainup','center','vortex','flow'],pit:1.1}};   // 炎：上へ昇ってゆらめく
 const SCAT_SKIN={void:{cen:1,G:.35,sc:['implode','swirl'],rt:['center','vortex','gather']},   // 虚無：中心へ吸いこまれる
   holo:{glitch:1,sc:['glitch','burst'],rt:['zip','rewind','sweep']},signal:{glitch:.7,sc:['glitch','blobs'],rt:['zip','sweep','rewind']},   // ホロ・信号：帯ごとに飛ぶ
   circuit:{glitch:.35,rt:['nerve','nerve','zip']},robot:{glitch:.25,rt:['zip','mitosis','gather']},hazard:{glitch:.2,G:1.3},
@@ -3478,7 +3478,7 @@ const SCAT_SKIN={void:{cen:1,G:.35,sc:['implode','swirl'],rt:['center','vortex',
   aurora:{G:.5,orb:.7,drag:.99,sc:['swirl','swirl','fountain'],rt:['sweep','vortex','flow']},   // オーロラ：帯のように流れる
   nebula:{G:.3,orb:.35,vis:.6,drag:.988,sc:['burst','swirl','implode'],rt:['gather','vortex','center']},   // 星雲：ふわりと漂う
   sakura:{G:.4,drag:.982,orb:.2,sc:['burst','swirl'],rt:['rainup','sweep','flow']},angel:{G:-.28,drag:.985,sc:['fountain','burst'],rt:['rainup','gather','center']},   // 花びら・羽：舞う
-  cyclone:{orb:1.3,sc:['swirl','swirl'],rt:['vortex','sweep']},pearl:{coh:1.55,vis:1.2,sc:['blobs','blobs'],rt:['mitosis','gather']},   // 竜巻・真珠
+  cyclone:{orb:1.3,sc:['swirl','swirl'],rt:['vortex','sweep']},pearl:{coh:1.55,vis:1.2,sc:['blobs','blobs'],rt:['mitosis','gather','coalesce']},   // 竜巻・真珠
   jade:{vis:1.5,xs:.4,sc:['shatter','shatter'],rt:['zip','gather','column'],pit:1.3},iris:{orb:.5,sc:['swirl','burst'],rt:['sweep','mitosis']},sunset:{G:.9,rt:['rise','sweep','flow']},
   genesis:{rt:['mitosis','nerve','mitosis'],sc:['burst','implode']},human:{vis:1.5,G:1.1,coh:1.15,sc:['melt','burst'],rt:['nerve','nerve','mitosis']},
   reptile:{vis:1.9,coh:1.2,xs:.45,sc:['blobs','melt'],rt:['nerve','zip','rise']},alien:{coh:1.3,orb:.25,sc:['blobs','implode'],rt:['mitosis','gather','nerve']},
@@ -3587,13 +3587,13 @@ function scatBuild(d,N){
     else if(S.rt==='sweep'){let an=(Math.atan2(hy,hx)-S.ang0)*S.spin;an=((an%6.283)+6.283)%6.283;v=an/6.283*.5+r*.05;}   // 時計の針のように、ぐるりと
     else if(S.rt==='zip')v=(S.spin>0?S.hx[a]/466:1-S.hx[a]/466)*.5+r*.04;   // 片側から順に、ファスナーのように閉じる
     else if(S.rt==='outside')v=(1-Math.min(1,S.hr[a]/233))*.5+r*.05;   // 外側から内へ
-    else if(S.rt==='gather'||S.rt==='column'||S.rt==='mitosis')v=r*.06;   // 小さな形に集まって膨らむ・床からせり上がる（みんな一緒に）
+    else if(S.rt==='gather'||S.rt==='column'||S.rt==='mitosis'||S.rt==='coalesce')v=r*.06;   // 小さな形に集まって膨らむ・床からせり上がる（みんな一緒に）
     else if(S.rt==='nerve')v=S.ner[a]?S.gd[a]*.38+r*.03:.42+S.dep[a]*.3+r*.04;   // 神経が中心から枝分かれして伸び、そのまわりに本体が満ちる
     else if(S.rt==='rewind')v=r*.3;   // 来た道を巻き戻すように
     else if(S.rt==='rainup')v=r*.55;   // 雫がひとつずつ、下から上へ降る
     else v=r*.45;
     S.dl[a]=Math.min(S.rt==='nerve'?.76:.55,v);}
-  S.wr=S.rt==='nerve'?.24:S.rt==='mitosis'?.12:.45;if(S.rt==='nerve')S.RD*=1.35;if(S.rt==='mitosis')S.RD*=1.7;   // 神経は一本ずつ すっと着く
+  S.wr=S.rt==='nerve'?.24:S.rt==='mitosis'?.12:.45;if(S.rt==='nerve')S.RD*=1.35;if(S.rt==='mitosis')S.RD*=1.7;if(S.rt==='coalesce')S.RD*=1.6;S.fd=[];S.ow=new Uint8Array(m);   // 神経は一本ずつ すっと着く
 }
 function scatInit(k){   // 振った最初の瞬間：今回の散り方で動き出す（とけていない所は、少し揺れるだけ）
   const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,R=Math.random;k=Math.max(.7,Math.min(1.6,k));scatLv();
@@ -3613,12 +3613,58 @@ function scatInit(k){   // 振った最初の瞬間：今回の散り方で動�
   for(let a=0;a<m;a++){const q=.15+.85*S.lv[a];vx[a]*=q;vy[a]*=q;if(S.lv[a]<.5)S.rel[a]=0;}
   scatCells(S);if(S.M&&S.M.plasma){S.pk=[0,1,2].map(i=>({ph:Math.random()*6.283,f1:.3+Math.random()*.4,f2:.25+Math.random()*.45,sp:Math.random()<.5?1:-1}));}else S.pk=null;
 }
+/* 液体の研究から足したもの（作者の指示「容器の中の液体の挙動をリサーチして、崩壊と復活をより自然に」）
+   ・壁の膜と雫：液が引いたあとのガラスには雫が残る。雫は接触線で壁に引っかかり（ピン止め）、重さが勝つと滑り出し、通り道に小さな雫を残しながら痩せていく。重力が壁から離す向きなら、雫は壁から落ちる
+   ・合体（coalesce）：散った液がいくつかの雫に丸まり、順に中心へ流れて吸いこまれ、大きな玉に育ってから形になる */
+const SCAT_WET={water:1,metal:1,glycerol:1,lava:1};   // 縁に当たると水の音がする素材（ほかは放電の音）
+function scatFilmAdd(S,a,ux,uy,Ra){if(!S.fd)S.fd=[];if(S.fd.length>=70)return;S.fd.push({x:233+ux*(Ra+.5),y:233+uy*(Ra+.5),m:.55+Math.random()*.9,a:1,c:a,fall:0,vx:0,vy:0,tr:0});}
+function scatFilmStep(d,N,dt,w,g){   // 雫を動かして描く
+  const S=SCAT,MT=S.M||SCAT_MD,FD=S.fd,Rw=233-S.s*.5-1.5,H=S.H,gc=S.gc,f60=dt*60,pin=.28,sl=1.6/(.6+MT.vis),PC=S.pcol,U=S.U,gx=g[0],gy=g[1],GG=S.cfg.G*Math.max(.2,MT.G);
+  for(let i=FD.length-1;i>=0;i--){const f=FD[i];
+    f.a-=dt*(w>0?.9+1.6*w:.045);   // ゆっくり乾く。戻りはじめたら本体へ吸い戻される
+    if(f.fall){f.vx+=gx*GG*f60;f.vy+=gy*GG*f60;f.x+=f.vx*f60;f.y+=f.vy*f60;const r=Math.hypot(f.x-233,f.y-233);if(r>Rw){f.x=233+(f.x-233)/r*Rw;f.y=233+(f.y-233)/r*Rw;f.fall=0;f.vx=f.vy=0;}}   // 落ちた雫は向かいの壁か液に着く
+    else{const r=Math.hypot(f.x-233,f.y-233)||1,ux=(f.x-233)/r,uy=(f.y-233)/r,tx=-uy,ty=ux,gt=gx*tx+gy*ty,gn=gx*ux+gy*uy;
+      if(gn<-.55&&f.m>.9){f.fall=1;f.vx=gx*.5;f.vy=gy*.5;}   // 天井側になった大きな雫は、ぶら下がりきれずに落ちる
+      else{const sp=Math.max(0,f.m*Math.abs(gt)-pin)*sl*.6*f60;if(sp>0){const an=Math.atan2(uy,ux)+Math.sign(gt)*sp/Rw;f.x=233+Math.cos(an)*Rw;f.y=233+Math.sin(an)*Rw;f.tr+=sp;f.m-=sp*.0035;   // 滑ると痩せ、通り道に小さな雫を残す
+          if(f.tr>7&&FD.length<90&&f.m>.45){f.tr=0;f.m-=.08;FD.push({x:233+ux*Rw,y:233+uy*Rw,m:.18+Math.random()*.14,a:f.a*.9,c:f.c,fall:0,vx:0,vy:0,tr:0});}}}}
+    {const cx=Math.min(gc-1,Math.max(0,(f.x/H)|0)),cy=Math.min(gc-1,Math.max(0,(f.y/H)|0)),HH=H*H*.45;for(let b=S.head[cy*gc+cx];b>=0;b=S.next[b]){if(S.lv[b]>.5){const dx=S.px[b]-f.x,dy=S.py[b]-f.y;if(dx*dx+dy*dy<HH){f.a=0;break;}}}}   // 液に触れた雫は、液に吸いこまれる
+    if(f.a<=0||f.m<.14){FD.splice(i,1);continue;}
+    if(!PC||PC[f.c*3]<0)continue;
+    const r466=1.8+2.6*Math.sqrt(f.m),rr=Math.max(1.3,r466/U),rf=Math.hypot(f.x-233,f.y-233)||1,pin2=f.fall?1:Math.min(1,(Rw-r466*.75)/rf),X=(233+(f.x-233)*pin2)/U,Y=(233+(f.y-233)*pin2)/U,ri=Math.ceil(rr),al=Math.min(1,f.a*1.4)*.9,R=PC[f.c*3],G2=PC[f.c*3+1],B=PC[f.c*3+2];   // 小さなレンズ：縁は暗く、左上に光の点
+    for(let y=Math.max(0,Math.floor(Y-ri));y<=Math.min(N-1,Math.ceil(Y+ri));y++)for(let x=Math.max(0,Math.floor(X-ri));x<=Math.min(N-1,Math.ceil(X+ri));x++){const dx=x+.5-X,dy=y+.5-Y,q=(dx*dx+dy*dy)/(rr*rr);if(q>=1)continue;
+      const sh=(.45+.55*Math.sqrt(1-q))*al,sp=(dx+dy<-rr*.5&&q<.45)?150*al:0,j=(y*N+x)*4,r0=Math.min(255,R*sh+sp),g0=Math.min(255,G2*sh+sp),b0=Math.min(255,B*sh+sp);
+      if(r0>d[j])d[j]=r0;if(g0>d[j+1])d[j+1]=g0;if(b0>d[j+2])d[j+2]=b0;}}
+}
+function scatCoalInit(S,m){   // 合体：今の散らばりから、離れた所どうしに雫の種を置く
+  const K=5+((Math.random()*4)|0),sd=[(Math.random()*m)|0],px=S.px,py=S.py;
+  while(sd.length<K){let best=-1,bd=-1;for(let k=0;k<260;k++){const a=(Math.random()*m)|0;let dm=1e9;for(const s0 of sd){const d2=(px[a]-px[s0])**2+(py[a]-py[s0])**2;if(d2<dm)dm=d2;}if(dm>bd){bd=dm;best=a;}}sd.push(best);}
+  const cj=new Uint8Array(m),n=new Int32Array(K),jx=new Float32Array(K),jy=new Float32Array(K);
+  for(let a=0;a<m;a++){let bj=0,bb=1e9;for(let j=0;j<K;j++){const d2=(px[a]-px[sd[j]])**2+(py[a]-py[sd[j]])**2;if(d2<bb){bb=d2;bj=j;}}cj[a]=bj;n[bj]++;jx[bj]+=px[a];jy[bj]+=py[a];}
+  let C0=0,C1=0;for(let a=0;a<m;a++){C0+=S.hx[a];C1+=S.hy[a];}const C=[C0/m,C1/m];
+  for(let j=0;j<K;j++){if(n[j]){jx[j]/=n[j];jy[j]/=n[j];}else{jx[j]=C[0];jy[j]=C[1];}}
+  const ord=[...Array(K).keys()].sort((a,b)=>Math.hypot(jx[a]-C[0],jy[a]-C[1])-Math.hypot(jx[b]-C[0],jy[b]-C[1])),tm=new Float32Array(K);ord.forEach((j,i)=>{tm[j]=.1+.42*i/Math.max(1,K-1)+Math.random()*.04;});   // 近い雫から順に流れこむ
+  const rc=Math.max(60,Math.min(150,Math.sqrt(m/Math.PI)*S.s*1.05)),ox=new Float32Array(m),oy=new Float32Array(m),bx=new Float32Array(m),by=new Float32Array(m);
+  for(let j=0;j<K;j++){const ids=[];for(let a=0;a<m;a++)if(cj[a]===j)ids.push(a);ids.sort((a,b)=>((px[a]-jx[j])**2+(py[a]-jy[j])**2)-((px[b]-jx[j])**2+(py[b]-jy[j])**2));const rd=rc*Math.sqrt(ids.length/m);
+    ids.forEach((a,k)=>{const rr=rd*Math.sqrt((k+.5)/ids.length),th=k*2.39996;ox[a]=Math.cos(th)*rr;oy[a]=Math.sin(th)*rr;});}   // ひまわりの並びで、それぞれの雫を丸く満たす
+  const all=[];for(const j of ord)for(let a=0;a<m;a++)if(cj[a]===j)all.push(a);all.forEach((a,k)=>{const rr=rc*Math.sqrt((k+.5)/m),th=k*2.39996;bx[a]=Math.cos(th)*rr;by[a]=Math.sin(th)*rr;});   // 先に着いた雫ほど玉の内側（玉は外へ育つ）
+  S.co={K,cj,n,jx,jy,C,tm,u:new Float32Array(K),hit:new Uint8Array(K),ox,oy,bx,by};}
+function scatNoise(A){if(SCAT.nz&&SCAT.nz.sampleRate===A.sampleRate)return SCAT.nz;const b=A.createBuffer(1,A.sampleRate*.5|0,A.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return SCAT.nz=b;}
+function scatSndOK(){return typeof sfxCtx==='function'&&!(typeof kicksMuted==='function'&&kicksMuted())&&!(typeof muteOn==='function'&&muteOn());}
+function scatSlosh(v,mt){   // ちゃぷん：絞った雑音を短く（素材が重く粘いほど低く、こもる）
+  if(!scatSndOK())return;const A=sfxCtx();if(!A||A.state!=='running')return;const t=A.currentTime,F={water:1500,metal:950,glycerol:520,lava:360}[mt]||900,D={water:.22,metal:.16,glycerol:.32,lava:.38}[mt]||.25,vol=Math.min(.22,.04+v*.012);
+  const s=A.createBufferSource();s.buffer=scatNoise(A);const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(F*(1.4+Math.random()*.3),t);lp.frequency.exponentialRampToValueAtTime(F*.45,t+D);lp.Q.value=2.2;
+  const gn=A.createGain();gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(vol,t+.012);gn.gain.exponentialRampToValueAtTime(.0005,t+D);s.connect(lp);lp.connect(gn);gn.connect(sfxOut(A));s.start(t,Math.random()*.25);s.stop(t+D+.02);
+  if(mt==='water'&&Math.random()<.5)scatPlop(.05+Math.random()*.1,vol*.6);}
+function scatPlop(sz,vol){   // 雫が液に落ちる音：泡の共鳴で、高さが上へすべる（小さい雫ほど高い）
+  if(!scatSndOK())return;const A=sfxCtx();if(!A||A.state!=='running')return;const t=A.currentTime,mt=SCAT.M?SCAT.M.mat:'plasma',lo={metal:.7,glycerol:.6,lava:.5}[mt]||1,f0=(380+520*(1-Math.min(1,sz*3)))*lo,v=vol||.12;
+  const o=A.createOscillator();o.type='sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f0*2.1,t+.07);const gn=A.createGain();gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(v,t+.006);gn.gain.exponentialRampToValueAtTime(.0005,t+.11);
+  o.connect(gn);gn.connect(sfxOut(A));o.start(t);o.stop(t+.13);}
 function scatLv(){const S=SCAT,ag=S.agit||0;for(let a=0;a<S.n;a++){let v=(ag-S.th[a])/.15;v=v<0?0:v>1?1:v;S.lv[a]=v*v*(3-2*v);}}   // 粒ごとの とけ具合（0 かたまり〜1 液体）
 
 function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの距離）。近い相手の組は 1 度だけ探して使い回す
   const S=SCAT,C=S.cfg,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,WW=S.ww,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
   const MT=S.M||SCAT_MD,fz=MT.frz?Math.min(1,Math.max(0,(te-1.2)/3.5)):0,gx=g[0]*C.G*MT.G,gy=g[1]*C.G*MT.G,K=.007,Z=2*Math.sqrt(K)*S.damp,Kb=.12,Zb=2*Math.sqrt(Kb)*.28,vort=S.rt==='vortex',LV=S.lv;
-  const rt=S.rt,guided=rt==='gather'||rt==='column'||rt==='rewind'||rt==='rainup'||rt==='mitosis',Kt=.035,Zt=2*Math.sqrt(Kt)*.9,gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm||0,uy=gm>.05?g[1]/gm:1;
+  const rt=S.rt,guided=rt==='gather'||rt==='column'||rt==='rewind'||rt==='rainup'||rt==='mitosis'||rt==='coalesce',Kt=.035,Zt=2*Math.sqrt(Kt)*.9,gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm||0,uy=gm>.05?g[1]/gm:1;
   if(guided&&w>0&&!S.cap){S.cap=1;S.sx.set(px);S.sy.set(py);
     if(rt==='mitosis'){let cx=0,cy=0,lx=0,ly=0,ln=0,rx=0,ry=0,rn=0;for(let a=0;a<m;a++){cx+=S.hx[a];cy+=S.hy[a];}cx/=m;cy/=m;let E=1;   // 細胞分裂：ひとつの細胞の中心・左右の娘細胞の行き先（左右の目の重心）
       for(let a=0;a<m;a++){const hx=S.hx[a],hy=S.hy[a];E=Math.max(E,Math.abs(hx-cx),Math.abs(hy-cy));if(hx<cx){lx+=hx;ly+=hy;ln++;}else{rx+=hx;ry+=hy;rn++;}}
@@ -3628,14 +3674,18 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
         fill=(ids,P,X,Y)=>{ids.sort((a,b)=>S.hx[a]-S.hx[b]||S.hy[a]-S.hy[b]);P.sort((a,b)=>a[0]-b[0]);const B=Math.max(1,Math.round(Math.sqrt(ids.length)/2));   // 左右の順を保ったまま、縦の帯ごとに上下の順も合わせる
           for(let i=0;i<ids.length;i+=B*8){const j=Math.min(ids.length,i+B*8),I=ids.slice(i,j).sort((a,b)=>S.hy[a]-S.hy[b]),Q=P.slice(i,j).sort((a,b)=>a[1]-b[1]);for(let k=0;k<I.length;k++){X[I[k]]=Q[k][0];Y[I[k]]=Q[k][1];}}};
       const all=[],L=[],Rr=[];for(let a=0;a<m;a++){all.push(a);(S.hx[a]<cx?L:Rr).push(a);}
-      fill(all,sun(m,rc),S.mtx,S.mty);const rd=rc*Math.SQRT1_2;fill(L,sun(L.length,rd*Math.sqrt(2*L.length/m)),S.dtx,S.dty);fill(Rr,sun(Rr.length,rd*Math.sqrt(2*Rr.length/m)),S.dtx,S.dty);}}   // 戻りはじめの位置を覚える（巻き戻し・雫の出発点）
+      fill(all,sun(m,rc),S.mtx,S.mty);const rd=rc*Math.SQRT1_2;fill(L,sun(L.length,rd*Math.sqrt(2*L.length/m)),S.dtx,S.dty);fill(Rr,sun(Rr.length,rd*Math.sqrt(2*Rr.length/m)),S.dtx,S.dty);}
+    if(rt==='coalesce')scatCoalInit(S,m);}   // 戻りはじめの位置を覚える（巻き戻し・雫の出発点）
   const eo=x=>{x=x<0?0:x>1?1:x;return x*x*(3-2*x);},gs=.14+.86*eo((w-.3)/.6);
+  if(rt==='coalesce'&&S.co&&w>0){const Q=S.co;for(let j=0;j<Q.K;j++){const u=eo((w-Q.tm[j])/.2);if(u>=.98&&!Q.hit[j]){Q.hit[j]=1;scatPlop(Q.n[j]/m);}Q.u[j]=u;}}   // 雫が中心の玉に届くと、ぽちゃんと鳴る
   const CL=S.cl&&MT.cell?S.cl:null;if(CL)scatCellStep(S,te);const CB=CL?Array.from({length:CL.n},(_,j)=>scatBeat(te*MT.cell.bpm/60+CL.ph[j]/6.283,MT.cell.irr)):null;
   const PK=S.pk&&MT.plasma?S.pk.map(k=>[233+120*Math.sin(te*k.f1+k.ph),233+120*Math.cos(te*k.f2+k.ph*1.7),k.sp]):null;   // 磁場の結び目（ゆっくり動く）
   for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/S.wr));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww,lv=LV[a],bd=1-lv;   // とけていない所は、もとの形に強くつながれて ぷるんと揺れ、とけかけは垂れる
     let tx=S.hx[a],ty=S.hy[a],Ka=K,Za=Z;
     if(guided&&ww>0){Ka=Kt;Za=Zt;const hx=S.hx[a],hy=S.hy[a];
-      if(rt==='gather'){tx=233+(hx-233)*gs;ty=233+(hy-233)*gs;}   // 小さな BARKRAS に集まってから、ふくらんで元の大きさへ
+      if(rt==='gather'){tx=233+(hx-233)*gs;ty=233+(hy-233)*gs;}
+      else if(rt==='coalesce'&&S.co){const Q=S.co,j=Q.cj[a],u=Q.u[j],bx=Q.bx[a],by=Q.by[a],ox=Q.ox[a],oy=Q.oy[a],jn=eo((w-Q.tm[j]-.17)/.16),fm=eo(w/.12),e=eo((w-.74)/.24);   // 雫に分かれて丸まり → 順に中心へ流れて吸いこまれ、大きな玉に育つ → 玉がほどけて形になる
+        const cx=Q.jx[j]+(Q.C[0]-Q.jx[j])*u,cy=Q.jy[j]+(Q.C[1]-Q.jy[j])*u;tx=cx+ox*fm*(1-jn)+(Q.C[0]+bx-cx)*jn;ty=cy+oy*fm*(1-jn)+(Q.C[1]+by-cy)*jn;tx+=(hx-tx)*e;ty+=(hy-ty)*e;}   // 小さな BARKRAS に集まってから、ふくらんで元の大きさへ
       else if(rt==='mitosis'){const C0=S.mC,sd=hx<C0[0]?-1:1,D=sd<0?S.mL:S.mR,an=Math.atan2(S.mty[a],S.mtx[a]),wb=1+.05*Math.sin(an*3+te*3.1)+.03*Math.sin(an*5-te*4.3),   // ひとつの丸い細胞に集まり → くびれて二つに分かれ → それぞれが目の形にほどける
           t=eo((w-.36)/.32),e=eo((w-.72)/.28),sep=Math.sin(Math.PI*t);
         const mx=C0[0]+S.mtx[a]*wb,my=C0[1]+S.mty[a]*wb,dcx=C0[0]+(D[0]-C0[0])*t,dcy=C0[1]+(D[1]-C0[1])*t,dx=dcx+S.dtx[a]*wb*(1+.18*sep),dy=dcy+S.dty[a]*wb*(1-.12*sep);
@@ -3669,16 +3719,21 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
   for(let a=0;a<m;a++){if(XW[a]>0){const c=Math.min(.85,MT.xs*(1+fz))/Math.max(1,XW[a]);vx[a]+=XV[a]*c;vy[a]+=YV[a]*c;}}
   for(let a=0;a<m;a++){S.qx[a]=px[a];S.qy[a]=py[a];px[a]+=vx[a];py[a]+=vy[a];}
   if(!S.rho||S.rho.length<m){S.rho=new Float32Array(m);S.rn=new Float32Array(m);}const rho=S.rho,rn=S.rn;rho.fill(0);rn.fill(0);
-  for(let e=0;e<np;e++){const a=pa[e],b=pb[e],dx=px[b]-px[a],dy=py[b]-py[a],r2=dx*dx+dy*dy;if(r2>=H*H)continue;const o=1-Math.sqrt(r2)/H,o2=o*o,o3=o2*o;rho[a]+=o2;rho[b]+=o2;rn[a]+=o3;rn[b]+=o3;}
+  const ST=MT.st||0;if(ST&&(!S.stx||S.stx.length<m)){S.stx=new Float32Array(m);S.sty=new Float32Array(m);}const NX=S.stx,NY=S.sty;if(ST){NX.fill(0);NY.fill(0);}   // 表面張力：液の外向きの向き（面の法線）を数える
+  for(let e=0;e<np;e++){const a=pa[e],b=pb[e],dx=px[b]-px[a],dy=py[b]-py[a],r2=dx*dx+dy*dy;if(r2>=H*H)continue;const r=Math.sqrt(r2),o=1-r/H,o2=o*o,o3=o2*o;rho[a]+=o2;rho[b]+=o2;rn[a]+=o3;rn[b]+=o3;
+    if(ST&&r>1e-4){const q=o/r;NX[a]-=dx*q;NY[a]-=dy*q;NX[b]+=dx*q;NY[b]+=dy*q;}}
   const k=C.k*MT.k,kn=C.kn,r0=C.r0*MT.coh;
   for(let a=0;a<m;a++){const ff=1-WW[a]*WW[a];rho[a]=k*(rho[a]-r0)*ff;rn[a]=kn*rn[a]*ff;}   // 押し合いの強さ（戻る間も しばらく残して、すき間を作らない）
   for(let e=0;e<np;e++){const a=pa[e],b=pb[e];let dx=px[b]-px[a],dy=py[b]-py[a];const r2=dx*dx+dy*dy;if(r2>=H*H)continue;   // 押し合い：詰まると広がり、まばらだと寄り合う
     let r=Math.sqrt(r2);if(r<1e-4){dx=Math.random()-.5;dy=Math.random()-.5;r=Math.hypot(dx,dy);}const o=1-r/H,D=H*.125*((rho[a]+rho[b])*o+(rn[a]+rn[b])*o*o)/r;
-    px[b]+=D*dx;py[b]+=D*dy;px[a]-=D*dx;py[a]-=D*dy;}
-  let hit=0;
+    px[b]+=D*dx;py[b]+=D*dy;px[a]-=D*dx;py[a]-=D*dy;
+    if(ST){const lw=Math.min(LV[a],LV[b])*(1-Math.max(WW[a],WW[b])),k2=ST*.05*o*lw;if(k2>0){const ex=(NX[a]-NX[b])*k2,ey=(NY[a]-NY[b])*k2;px[a]-=ex;py[a]-=ey;px[b]+=ex;py[b]+=ey;}}}   // 面の曲がりを ならす向きへ寄せる（Akinci 2013 の曲率の項）：細い所はくびれて雫に分かれ、雫は丸くなり、触れた雫どうしは吸いこまれて一つになる
+  let hit=0;S.fsp=0;
   for(let a=0;a<m;a++){if(S.rel[a]>te){px[a]=S.hx[a];py[a]=S.hy[a];vx[a]=vy[a]=0;continue;}   // まだ崩れていない所は、もとの位置で待つ
     let x=px[a]-R0,y=py[a]-R0,r=Math.hypot(x,y);let nvx=px[a]-S.qx[a],nvy=py[a]-S.qy[a];const Ra=Math.max(Rw,S.hr[a]+.5);   // 縁の近くが家の粒は、家までは行ける
-    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=MT.bnc*vn*ux;nvy-=MT.bnc*vn*uy;nvx*=MT.fr;nvy*=MT.fr;}}   // 縁：外向きの速さを 3 割ほど跳ね返し、沿う向きは少し滑らせる
+    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=MT.bnc*vn*ux;nvy-=MT.bnc*vn*uy;nvx*=MT.fr;nvy*=MT.fr;}}
+    if(MT.film&&S.ow){const nw=r>Ra-1.5;if(S.ow[a]&&!nw&&r<Ra-4&&LV[a]>.6&&WW[a]<.2&&S.fsp<3&&Math.random()<.04*MT.film){S.fsp++;scatFilmAdd(S,a,x/(r||1),y/(r||1),Ra);}S.ow[a]=nw?1:0;}   // 液が壁から離れた所に、膜と雫が残る
+    if(MT.wd&&r>Ra-H){const ux=x/r,uy=y/r,vn=nvx*ux+nvy*uy,q=1-MT.wd*(1-Math.max(0,Ra-r)/H);nvx=vn*ux+(nvx-vn*ux)*q;nvy=vn*uy+(nvy-vn*uy)*q;}   // 壁ぎわの境界層：壁に沿う流れは粘りの強さに応じて壁に引き止められる（粘い液は行き過ぎずに、じわりと寄る）   // 縁：外向きの速さを 3 割ほど跳ね返し、沿う向きは少し滑らせる
     const sp=Math.hypot(nvx,nvy),vm=MT.vmax;if(sp>vm){nvx*=vm/sp;nvy*=vm/sp;}
     vx[a]=nvx;vy[a]=nvy;}
   return hit;
@@ -3696,7 +3751,10 @@ function scatPass0(d,N){
     if(SCAT.first){SCAT.first=false;scatInit(k);}
     else for(let a=0;a<m;a++){const hx=px[a]-233,hy=py[a]-233,r=Math.hypot(hx,hy)||1,sp=(1.5+3*Math.random())*k*(.4+.6*SCAT.lv[a]);vx[a]+=hx/r*sp+(Math.random()-.5)*1.5*k;vy[a]+=hy/r*sp+(Math.random()-.5)*1.5*k;}}   // 振り足したとき：軽く揺さぶる
   if(J&&J.on&&J.wz&&t-(J.wzT||0)<.2){const ph0=J.wz*dt*.85;SCAT.agit=Math.min(1.2,SCAT.agit+Math.abs(J.wz)*dt*.05);   // 端末を画面の向きのまま回すと、とけた中身は回らずに残る（画面から見ると逆へ回る）。ひねるのも かき混ぜ
-    for(let a=0;a<m;a++){const ph=ph0*SCAT.lv[a];if(!ph)continue;const c=Math.cos(ph),sn=Math.sin(ph),x=px[a]-233,y=py[a]-233;px[a]=233+x*c-y*sn;py[a]=233+x*sn+y*c;const u=vx[a],v=vy[a];vx[a]=u*c-v*sn;vy[a]=u*sn+v*c;}}
+    const MS=SCAT.M||SCAT_MD;SCAT.spU=Math.min(1,(SCAT.spU||0)+dt*(.15+.4*MS.vis));SCAT.spW=dt>0?ph0/dt/60:0;SCAT.spT=t;   // 回し続けると、壁との摩擦で中身も少しずつ一緒に回り始める（粘い液ほど早く追いつく。壁に近い所から先に）
+    for(let a=0;a<m;a++){const x0=px[a]-233,y0=py[a]-233,fr=Math.min(1,(x0*x0+y0*y0)/54289),ca=Math.min(1,SCAT.spU*(.35+.9*fr)),ph=ph0*SCAT.lv[a]*(1-ca);if(!ph)continue;const c=Math.cos(ph),sn=Math.sin(ph),x=px[a]-233,y=py[a]-233;px[a]=233+x*c-y*sn;py[a]=233+x*sn+y*c;const u=vx[a],v=vy[a];vx[a]=u*c-v*sn;vy[a]=u*sn+v*c;}}
+  else if(SCAT.spU>0&&t-(SCAT.spT||0)>.12){const w0=SCAT.spW||0,U0=SCAT.spU;SCAT.spU=0;   // 回すのをやめると、一緒に回っていた分は勢いのまま回り続け、壁と粘りで少しずつ止まる（かき混ぜたコーヒーのように）
+    for(let a=0;a<m;a++){const x0=px[a]-233,y0=py[a]-233,fr=Math.min(1,(x0*x0+y0*y0)/54289),q=-w0*Math.min(1,U0*(.35+.9*fr))*SCAT.lv[a];vx[a]+=-y0*q;vy[a]+=x0*q;}}
   if(J&&(J.jx||J.jy)){const ix=J.jx/60,iy=J.jy/60,im=Math.hypot(ix,iy);J.jx=J.jy=0;for(let a=0;a<m;a++){vx[a]+=ix;vy[a]+=iy;}SCAT.agit=Math.min(1.2,SCAT.agit+im*.004);if(im>2.5)SCAT.kickT=Math.max(SCAT.kickT,t-.6);}   // 端末が動いたぶん、中身は逆へ取り残される（揺するほど とける）
   scatLv();let lvm=0;for(let a=0;a<m;a++)lvm+=SCAT.lv[a];lvm/=Math.max(1,m);
   const ag=Math.min(1,SCAT.agit),hold=SCAT.hold*(.25+.75*ag),RD=SCAT.RD*(.5+.5*ag);   // 少し揺すっただけなら早く、とけきるほどなら ゆっくり戻る
@@ -3704,9 +3762,9 @@ function scatPass0(d,N){
   SCAT.acc+=dt;let st=0,hit=0;const smax=SCAT.ms>7||SCAT.q>=2?1:2;while(SCAT.acc>=1/60&&st<smax){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=smax)SCAT.acc=Math.min(SCAT.acc,1/60);   // 追いつこうとして重ねて計算しない（遅い端末では、少しゆっくり流れる）
   {const MT=SCAT.M;if(MT&&MT.glitch&&w<.6&&t>SCAT.glT){SCAT.glT=t+(.25+Math.random()*.9)/MT.glitch;const y0=Math.random()*440,h=6+Math.random()*34,dx=(Math.random()-.5)*90;   // 帯ごとに位置が飛ぶ（ホロ・信号）
       for(let a=0;a<m;a++)if(SCAT.lv[a]>.4&&py[a]>y0&&py[a]<y0+h){px[a]=Math.max(12,Math.min(454,px[a]+dx));}if(typeof sfx==='function'&&Math.random()<.5)try{sfx('plasmaCrack'+((Math.random()*3)|0),.08,1.9+Math.random()*.4);}catch(e){}}}
-  if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;const pm=SCAT.M?SCAT.M.pit:1;try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.3,.05+hit*.01),(1.25+Math.random()*.3)*pm);}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
+  if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;const pm=SCAT.M?SCAT.M.pit:1,mt=SCAT.M?SCAT.M.mat:'plasma';if(SCAT_WET[mt])scatSlosh(hit,mt);else try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.3,.05+hit*.01),(1.25+Math.random()*.3)*pm);}catch(e){}try{if(navigator.vibrate&&hit>8)navigator.vibrate(Math.min(18,(hit|0)));}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
   let far=0,mean=0;for(let a=0;a<m;a++){const e=Math.abs(px[a]-SCAT.hx[a])+Math.abs(py[a]-SCAT.hy[a]);mean+=e;if(w>=1){const f=e+Math.abs(vx[a])*4+Math.abs(vy[a])*4;if(f>far)far=f;}}mean/=Math.max(1,m);
-  if(w>=1&&(far<.6||since>hold+RD+4)){SCAT.on=false;SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
+  if(w>=1&&(far<.6||since>hold+RD+4)){SCAT.on=false;SCAT.fd=[];SCAT.fresh=true;if(!SCAT.doneSnd&&typeof sfx==='function'){SCAT.doneSnd=true;try{sfx('plasmaIgnite',.35,1.15);}catch(e){}}return;}
   const L=d.length;if(!SCAT.src||SCAT.src.length!==L)SCAT.src=new Uint8ClampedArray(L);const S=SCAT.src;S.set(d);
   const cd=SCAT.cd,gw=SCAT.gw,U=SCAT.U,isP=SCAT.isP,mix=w<=0?0:Math.max(0,Math.min(1,1-(mean-.6)/6)),sharp=mix*mix*(3-2*mix);   // ゲルの絵 → もとの絵（粒がほぼ家に着いてから入れ替える）
   for(let i=0;i<L;i+=4){d[i]=d[i+1]=d[i+2]=0;}
@@ -3717,6 +3775,7 @@ function scatPass0(d,N){
     {const OL=SCAT.ol,OO=SCAT.oo;for(let k=0;k<OL.length;k++){const a=OO[k],cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;blit(OL[k],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw);}}   // 淡い光も、運んでいる粒と一緒に動き、粒が着いた所から戻る
     const nv=SCAT.rt==='nerve'&&w>0?Math.max(0,1-w/.85):0;   // 神経：伸びている間は電気のように明るく光る
     for(let a=0;a<m;a++){const cw=Math.max(sharp,1-SCAT.lv[a],AR[a]);if(cw<=.01)continue;const ng=nv&&SCAT.ner[a]?nv*AR[a]:0;bw=ng*90;const fl=SCAT.at[a]>0?Math.max(0,1-(t-SCAT.at[a])/.35):0;blit(SCAT.cell[a],Math.round((px[a]-SCAT.hx[a])/U),Math.round((py[a]-SCAT.hy[a])/U),cw*(1+ng*.8+fl*fl*1.3));}bw=0;}
+  if(SCAT.fd&&SCAT.fd.length)scatFilmStep(d,N,dt,w,g);
   if(SCAT.M&&SCAT.M.plasma&&w<.7)scatArcs(d,N);   // とけていない所は、もとの絵のまま動く
 }
 /* 液体の絵：粒の色を柔らかく塗り重ねて面にし、厚みから傾きを出して照らす（左上の光・つやの照り返し・薄い縁は明るく透ける）
