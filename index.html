@@ -3573,6 +3573,51 @@ function scatFx(d,N,dt,w,g){   // 素材ごとの小さな出来事：ねばる�
     let r0=255,g0=150,b0=40;if(e.a>=0&&PC&&PC[e.a*3]>=0){r0=PC[e.a*3];g0=PC[e.a*3+1];b0=PC[e.a*3+2];}const fl=e.l*(.7+.3*Math.sin(e.l*40)),wt=.55;
     const R_=Math.min(255,(r0*(1-wt)+255*wt)*fl+40*fl),G_=Math.min(255,(g0*(1-wt)+220*wt)*fl),B_=Math.min(255,(b0*(1-wt)+150*wt)*fl*.8),x=Math.round(e.x/U),y=Math.round(e.y/U),sz=e.l>.5&&N>=300?1:0;
     for(let yy=y;yy<=y+sz;yy++)for(let xx=x;xx<=x+sz;xx++){if(xx<0||yy<0||xx>=N||yy>=N)continue;const j=(yy*N+xx)*4;if(R_>d[j])d[j]=R_;if(G_>d[j+1])d[j+1]=G_;if(B_>d[j+2])d[j+2]=B_;}}}
+const EZ_TORSO=[0,-14,60,22];   // EYEZAC の胴（絵の中心からのドット：中心 x,y・半幅・半高さ）
+function scatObs(dt){   // EYEZAC の体（胴と4本の脚）を、液の中を動く障害物にする
+  const S=SCAT,U=typeof UNIT!=='undefined'?UNIT:null,P=typeof EZS!=='undefined'?EZS.pose:null;
+  if(!U||!U.on||!P||!P.legs||typeof ezSprReady!=='function'||!ezSprReady()||(EZS.mod&&EZS.mod.alpha<.5)||(EZS.X&&EZS.X.alpha<.5)){S.ob=null;return;}   // 透けている間は すり抜ける
+  const u=P.u,c=Math.cos(P.rot),sn=Math.sin(P.rot),Fx=Math.abs(P.Fx)<.3?(P.Fx<0?-.3:.3):P.Fx,oy=(EZS.mod?EZS.mod.oy:0)+(EZS.X?EZS.X.oy:0),L=ezLegs();
+  const W=(lx,ly)=>{const X=Fx*lx*u,Y=ly*u;return [P.x+X*c-Y*sn,P.y+oy+X*sn+Y*c];};
+  const T=EZ_TORSO,e=W(T[0],T[1]),caps=[],r=4.5*u;let x0=e[0]-T[2]*u,x1=e[0]+T[2]*u,y0=e[1]-T[2]*u,y1=e[1]+T[2]*u;
+  for(const l of P.legs){const G=L[l.g],q=l.ik,hp=W(G.hip[0],G.hip[1]),kn=W(q.knee[0],q.knee[1]),ft=W(q.knee[0]+G.L2*Math.cos(q.a2),q.knee[1]+G.L2*Math.sin(q.a2));caps.push([hp[0],hp[1],kn[0],kn[1],r],[kn[0],kn[1],ft[0],ft[1],r]);
+    for(const z of [hp,kn,ft]){x0=Math.min(x0,z[0]-r);x1=Math.max(x1,z[0]+r);y0=Math.min(y0,z[1]-r);y1=Math.max(y1,z[1]+r);}}
+  const O=S.ob||(S.ob={o:new Float32Array(2),fx:0,fy:0,nc:0,cr:0,cg:0,cb:0,cn:0,sy:0});const f=dt>0?1/(dt*60):0;
+  O.vx=O.ex!=null&&f?Math.max(-6,Math.min(6,(e[0]-O.ex)*f)):0;O.vy=O.ey!=null&&f?Math.max(-6,Math.min(6,(e[1]-O.ey)*f)):0;   // 体の速さ（1コマあたり）：動くと液を押しのける
+  O.ex=e[0];O.ey=e[1];O.rx=T[2]*u*Math.max(.35,Math.abs(P.Fx));O.ry=T[3]*u;O.c=c;O.s=sn;O.caps=caps;O.x0=x0-3;O.x1=x1+3;O.y0=y0-3;O.y1=y1+3;
+  if(U.land&&U.land!==S.obLand){S.obLand=U.land;let k=0;for(let a=0;a<S.n;a++){const dx=S.px[a]-P.x,dy=S.py[a]-UNIT_GY;if(dx*dx+dy*dy<85*85&&S.lv[a]>.3){S.vx[a]+=Math.sign(dx||1)*(1+Math.random()*2.2);S.vy[a]-=2+Math.random()*3.5;k++;}}if(k>15&&typeof scatSlosh==='function')scatSlosh(14,S.M?S.M.mat:'water');}}   // 着地：足もとの液が はね上がる
+function scatObHit(O,a,x,y,vx,vy){   // 粒が EYEZAC の体に入っていたら外へ出し、体に対して跳ね返す（体の速さで押される）。押した分は体への力になる
+  let nx=0,ny=0,hit=0;
+  {const dx=x-O.ex,dy=y-O.ey,lx=(dx*O.c+dy*O.s)/O.rx,ly=(-dx*O.s+dy*O.c)/O.ry,d2=lx*lx+ly*ly;if(d2<1){const d=Math.sqrt(d2)||1e-3,tx=lx/d*O.rx,ty=ly/d*O.ry,gx=lx/O.rx,gy=ly/O.ry,gl=Math.hypot(gx,gy)||1;x=O.ex+tx*O.c-ty*O.s;y=O.ey+tx*O.s+ty*O.c;nx=(gx*O.c-gy*O.s)/gl;ny=(gx*O.s+gy*O.c)/gl;hit=1;}}
+  for(const C of O.caps){const ex=C[2]-C[0],ey=C[3]-C[1],l2=ex*ex+ey*ey||1,t=Math.max(0,Math.min(1,((x-C[0])*ex+(y-C[1])*ey)/l2)),qx=C[0]+ex*t,qy=C[1]+ey*t,dx=x-qx,dy=y-qy,d2=dx*dx+dy*dy;
+    if(d2<C[4]*C[4]){const d=Math.sqrt(d2)||1e-3;nx=dx/d;ny=dy/d;x=qx+nx*C[4];y=qy+ny*C[4];hit=1;}}
+  const o=O.o;o[0]=x;o[1]=y;if(!hit)return null;
+  let rx=vx-O.vx,ry=vy-O.vy;const vn=rx*nx+ry*ny;if(vn<0){rx-=1.15*vn*nx;ry-=1.15*vn*ny;}rx*=.9;ry*=.9;const ux=rx+O.vx,uy=ry+O.vy;
+  O.fx-=ux-vx;O.fy-=uy-vy;O.nc++;O.sy+=y;const PC=SCAT.pcol;if(PC&&PC[a*3]>=0){O.cr+=PC[a*3];O.cg+=PC[a*3+1];O.cb+=PC[a*3+2];O.cn++;}
+  return [ux,uy];}
+function scatObFeel(dt){   // 液 → EYEZAC：当たった液に押されてよろけ、浸かった所が濡れる
+  const S=SCAT,O=S.ob,E=typeof EZS!=='undefined'?EZS:null;if(!E)return;const L=E.lq||(E.lq={fx:0,tilt:0,wet:0,sub:0,wy:UNIT_GY,col:[120,200,255],nc0:0,drp:[]});
+  if(O&&S.on){const m=Math.max(1,S.n)/2600,fx=O.fx/m,sub=Math.min(1,O.nc/(70*Math.min(1,m*1.5)));L.fx+=(fx-L.fx)*Math.min(1,dt*6);L.sub+=(sub-L.sub)*Math.min(1,dt*5);
+    if(O.cn>3){const k=Math.min(1,dt*3);L.col[0]+=(O.cr/O.cn-L.col[0])*k;L.col[1]+=(O.cg/O.cn-L.col[1])*k;L.col[2]+=(O.cb/O.cn-L.col[2])*k;}
+    if(O.nc>4){L.wet=Math.max(L.wet,Math.min(1,.35+sub));L.wy=Math.min(L.wy+dt*6,O.sy/O.nc-8);}
+    if(O.nc>28&&L.nc0<6&&Math.hypot(O.vx,O.vy)+Math.abs(fx)*.01>1.2&&typeof scatSlosh==='function')scatSlosh(12,S.M?S.M.mat:'water');   // 勢いよく液に入ると ちゃぷん
+    L.nc0=O.nc;O.fx=O.fy=0;O.nc=0;O.cr=O.cg=O.cb=0;O.cn=0;O.sy=0;
+    const U=UNIT;if(U&&U.on){const MT=S.M||SCAT_MD,push=Math.max(-1.6,Math.min(1.6,L.fx*.012/(.6+.4*(MT.vis||1))));U.x=Math.max(UNIT_MX[0]-30,Math.min(UNIT_MX[1]+30,U.x+push*dt*60));}}   // 液の流れに押されて滑る
+  else{L.fx*=Math.max(0,1-dt*4);L.sub*=Math.max(0,1-dt*4);L.nc0=0;}
+  L.tilt=Math.max(-.14,Math.min(.14,L.fx*.003));
+  if(L.wet>0){L.wet=Math.max(0,L.wet-dt*(L.sub>.1?0:.07));L.wy+=dt*(L.sub>.1?0:9);   // 液から出ると、ゆっくり乾いて しずくが垂れる
+    const P=E.pose;if(P&&L.wet>.15&&L.sub<.2&&Math.random()<dt*7*L.wet&&L.drp.length<40)L.drp.push({x:P.x+(Math.random()-.5)*110,y:Math.max(L.wy,P.y-10)+Math.random()*20,vx:0,vy:0,l:1});}
+  for(let i=L.drp.length-1;i>=0;i--){const d=L.drp[i];d.vy+=.16*dt*60;d.x+=d.vx*dt*60;d.y+=d.vy*dt*60;d.vx*=.98;if(d.y>=UNIT_GY){d.y=UNIT_GY;d.l-=dt*4;}if(d.l<=0||d.x<0||d.x>466)L.drp.splice(i,1);}}
+function ezWetFling(n){   // 濡れたまま身ぶるい・回る：しずくを振り飛ばして乾く
+  const L=typeof EZS!=='undefined'&&EZS.lq,P=EZS.pose;if(!L||!P||L.wet<.2)return;const k=Math.round((n||22)*L.wet);for(let i=0;i<k&&L.drp.length<60;i++){const a=Math.random()*Math.PI*2;L.drp.push({x:P.x+Math.cos(a)*50,y:P.y+Math.sin(a)*22,vx:Math.cos(a)*(2+Math.random()*3),vy:Math.sin(a)*2-2-Math.random()*2.5,l:1});}L.wet*=.35;L.wy=Math.max(L.wy,P.y+10);}
+function ezWetPaint(x,CW){   // 濡れ・浸かり：体の絵の上だけに液の色を重ねる（浸かった所は液ごしに見え、濡れた所は色が残る）
+  const L=typeof EZS!=='undefined'&&EZS.lq,P=EZS.pose;if(!L||!P||(L.wet<.02&&L.sub<.02))return;const K=CW/466,gy=UNIT_GY;x.save();x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-atop';
+  const S=SCAT;if(S.on&&S.fw&&S.sh&&L.sub>.02&&S.gM){const FW=S.fw,SH=S.sh,M=S.gM,cs=S.gF*S.U,i0=Math.max(0,Math.floor((P.x-100)/cs)),i1=Math.min(M-1,Math.ceil((P.x+100)/cs)),j0=Math.max(0,Math.floor((P.y-75)/cs)),j1=Math.min(M-1,Math.floor(gy/cs));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const o=j*M+i,f=FW[o];if(f<.5||!SH[o*4+3])continue;const q=Math.min(.6,(f-.5)*.8+.3);x.fillStyle='rgba('+(SH[o*4]|0)+','+(SH[o*4+1]|0)+','+(SH[o*4+2]|0)+','+q.toFixed(2)+')';x.fillRect(Math.floor(i*cs*K),Math.floor(j*cs*K),Math.ceil(cs*K)+1,Math.ceil(cs*K)+1);}}   // 液の中にある所は、液の色ごしに
+  if(L.wet>.02){const y0=Math.min(gy,L.wy),c=L.col,g=x.createLinearGradient(0,y0*K,0,gy*K),cc='rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+',';g.addColorStop(0,cc+'0)');g.addColorStop(Math.min(1,8/Math.max(8,gy-y0)),cc+(.26*L.wet).toFixed(2)+')');g.addColorStop(1,cc+(.38*L.wet).toFixed(2)+')');x.fillStyle=g;x.fillRect(0,y0*K,CW,(gy-y0)*K);}   // 濡れた所（上の縁はぼかす）
+  x.restore();}
+function ezDripDraw(c,CW){const L=typeof EZS!=='undefined'&&EZS.lq;if(!L||!L.drp.length)return;const K=CW/466,col=L.col,z=Math.max(1,Math.round(466/(typeof NDOT!=='undefined'?NDOT:466)*K));c.save();c.setTransform(1,0,0,1,0,0);
+  for(const d of L.drp){c.fillStyle='rgba('+Math.min(255,col[0]*1.2|0)+','+Math.min(255,col[1]*1.2|0)+','+Math.min(255,col[2]*1.2|0)+','+(.85*d.l).toFixed(2)+')';c.fillRect(Math.round(d.x*K/z)*z,Math.round(d.y*K/z)*z,z,z);}c.restore();}   // しずく（本体と同じドットの大きさ）
 function scatMat(){const id=typeof SKN!=='undefined'&&SKN?SKN.id:'plasma',k=typeof PHY_SKIN!=='undefined'&&PHY_SKIN[id]||'plasma';return Object.assign({id,mat:k},SCAT_MD,SCAT_MAT[k]||{},SCAT_SKIN[id]||{});}
 function scatPick(L,last){const c=L.filter(x=>x!==last);return c[(Math.random()*c.length)|0];}   // 同じ動きを続けない
 function scatKick(k){if(typeof DUI!=='undefined'&&DUI.motion===false)return;if(typeof bzkLock==='function'&&bzkLock())return;const t=performance.now()/1000;if(!(SCAT.on&&t-SCAT.kickT<.5)&&typeof bzkKick==='function')bzkKick(k);
@@ -3708,6 +3753,7 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
   const S=SCAT,C=S.cfg,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,WW=S.ww,H=S.H,gc=S.gc,head=S.head,next=S.next,R0=233,Rw=233-S.s*.5-1.5;
   const MT=S.M||SCAT_MD,fz=MT.frz?Math.min(1,Math.max(0,(te-1.2-(S.fzO||0))/3.5)):0,gx=g[0]*C.G*MT.G,gy=g[1]*C.G*MT.G,K=.007,Z=2*Math.sqrt(K)*S.damp,Kb=.12,Zb=2*Math.sqrt(Kb)*.28,vort=S.rt==='vortex',LV=S.lv;
   S.fzv=fz;S.te=te;
+  const OB=S.ob;
   const rt=S.rt,guided=rt==='gather'||rt==='column'||rt==='rewind'||rt==='rainup'||rt==='mitosis'||rt==='coalesce',Kt=.035,Zt=2*Math.sqrt(Kt)*.9,gm=Math.hypot(g[0],g[1])||1,ux=g[0]/gm||0,uy=gm>.05?g[1]/gm:1;
   if(guided&&w>0&&!S.cap){S.cap=1;S.sx.set(px);S.sy.set(py);
     if(rt==='mitosis'){let cx=0,cy=0,lx=0,ly=0,ln=0,rx=0,ry=0,rn=0;for(let a=0;a<m;a++){cx+=S.hx[a];cy+=S.hy[a];}cx/=m;cy/=m;let E=1;   // 細胞分裂：ひとつの細胞の中心・左右の娘細胞の行き先（左右の目の重心）
@@ -3778,6 +3824,7 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
     if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=MT.bnc*vn*ux;nvy-=MT.bnc*vn*uy;nvx*=MT.fr;nvy*=MT.fr;}}
     if(MT.film&&S.ow){const nw=r>Ra-1.5;if(S.ow[a]&&!nw&&r<Ra-4&&LV[a]>.6&&WW[a]<.2&&S.fsp<3&&Math.random()<.04*MT.film){S.fsp++;scatFilmAdd(S,a,x/(r||1),y/(r||1),Ra);}S.ow[a]=nw?1:0;}   // 液が壁から離れた所に、膜と雫が残る
     if(MT.wd&&r>Ra-H){const ux=x/r,uy=y/r,vn=nvx*ux+nvy*uy,q=1-MT.wd*(1-Math.max(0,Ra-r)/H);nvx=vn*ux+(nvx-vn*ux)*q;nvy=vn*uy+(nvy-vn*uy)*q;}   // 壁ぎわの境界層：壁に沿う流れは粘りの強さに応じて壁に引き止められる（粘い液は行き過ぎずに、じわりと寄る）   // 縁：外向きの速さを 3 割ほど跳ね返し、沿う向きは少し滑らせる
+    if(OB&&px[a]>OB.x0&&px[a]<OB.x1&&py[a]>OB.y0&&py[a]<OB.y1&&LV[a]>.2&&WW[a]<.6){const q=scatObHit(OB,a,px[a],py[a],nvx,nvy);if(q){px[a]=OB.o[0];py[a]=OB.o[1];nvx=q[0];nvy=q[1];}}   // EYEZAC の体をよけて流れる
     const sp=Math.hypot(nvx,nvy),vm=MT.vmax;if(sp>vm){nvx*=vm/sp;nvy*=vm/sp;}
     vx[a]=nvx;vy[a]=nvy;}
   return hit;
@@ -3804,7 +3851,7 @@ function scatPass0(d,N){
   scatLv();let lvm=0;for(let a=0;a<m;a++)lvm+=SCAT.lv[a];lvm/=Math.max(1,m);
   const ag=Math.min(1,SCAT.agit),hold=SCAT.hold*(.25+.75*ag),RD=SCAT.RD*(.5+.5*ag);   // 少し揺すっただけなら早く、とけきるほどなら ゆっくり戻る
   const since=t-SCAT.kickT,w=Math.max(0,Math.min(1,(since-hold)/RD)),g=scatGrav(),te=t-SCAT.t0;   // 振るのをやめてしばらくすると、形へ吸い寄せる
-  SCAT.acc+=dt;let st=0,hit=0;const smax=SCAT.ms>7||SCAT.q>=2?1:2;while(SCAT.acc>=1/60&&st<smax){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=smax)SCAT.acc=Math.min(SCAT.acc,1/60);   // 追いつこうとして重ねて計算しない（遅い端末では、少しゆっくり流れる）
+  scatObs(dt);SCAT.acc+=dt;let st=0,hit=0;const smax=SCAT.ms>7||SCAT.q>=2?1:2;while(SCAT.acc>=1/60&&st<smax){hit=Math.max(hit,scatStep(w,g,te));SCAT.acc-=1/60;st++;}if(st>=smax)SCAT.acc=Math.min(SCAT.acc,1/60);   // 追いつこうとして重ねて計算しない（遅い端末では、少しゆっくり流れる）
   {const MT=SCAT.M;if(MT&&MT.glitch&&w<.6&&t>SCAT.glT){SCAT.glT=t+(.25+Math.random()*.9)/MT.glitch;const y0=Math.random()*440,h=6+Math.random()*34,dx=(Math.random()-.5)*90;   // 帯ごとに位置が飛ぶ（ホロ・信号）
       for(let a=0;a<m;a++)if(SCAT.lv[a]>.4&&py[a]>y0&&py[a]<y0+h){px[a]=Math.max(12,Math.min(454,px[a]+dx));}if(typeof sfx==='function'&&Math.random()<.5)try{sfx('plasmaCrack'+((Math.random()*3)|0),.08,1.9+Math.random()*.4);}catch(e){}}}
   if(hit>6&&t-SCAT.hitT>.12&&typeof sfx==='function'){SCAT.hitT=t;const pm=SCAT.M?SCAT.M.pit:1,mt=SCAT.M?SCAT.M.mat:'plasma';if(SCAT_WET[mt])scatSlosh(hit,mt);else try{sfx('plasmaCrack'+((Math.random()*3)|0),Math.min(.3,.05+hit*.01),(1.25+Math.random()*.3)*pm);}catch(e){}try{if(navigator.vibrate&&hit>8)navigator.vibrate(Math.min(18,(hit|0)));}catch(e){}}   // 縁に強く当たったときだけ小さく鳴る
@@ -9476,7 +9523,7 @@ function ezSprPose(U,tr,t,k,walk,pitch,hop,rearDrop,frontDrop,bodyY){
   else if(tr==='ezSit'){const q=ss3(.08,.3,t)*(1-ss3(.82,.97,t));pitch=.34*q;EZS.sitK=q;}   // おすわり：後ろを下げて前足を伸ばす
   if(Z){if(Z.shoe)EZS.shoe=Z.shoe;if(Z.lamp)EZS.lampF=Math.max(EZS.lampF,Z.lamp);}
   if(M&&M.lamp)EZS.lampF=1;if(X.lamp)EZS.lampF=Math.max(EZS.lampF,X.lamp);
-  const spin=(Z&&Z.spin!=null?Z.spin:tr==='spin'?Math.cos(U.t*14.4):(M?M.spin:1))*X.yaw,Fx=EZS.fs*spin,P={x:U.x+jx,y:UNIT_GY-L.front.foot[1]*u+sink+(M?M.sink:0)+(Z?Z.sink:0)+X.sink+bob-up+br,w,h,u,face,rot:-pitch*.7*face+wob*face,Fx};
+  const spin=(Z&&Z.spin!=null?Z.spin:tr==='spin'?Math.cos(U.t*14.4):(M?M.spin:1))*X.yaw,Fx=EZS.fs*spin,P={x:U.x+jx,y:UNIT_GY-L.front.foot[1]*u+sink+(M?M.sink:0)+(Z?Z.sink:0)+X.sink+bob-up+br,w,h,u,face,rot:-pitch*.7*face+wob*face+(EZS.lq?EZS.lq.tilt:0),Fx};
   const g0=UNIT_GY-L.front.foot[1]*u;   // 足先がちょうど床（UNIT_GY）に着く体の高さ（前は絵の下の端を床にしていて、足先が 9px 浮いていた）
   const c=Math.cos(P.rot),s=Math.sin(P.rot),toLocal=(wx,wy)=>{const X=(wx-P.x)/u,Y=(wy-P.y)/u;return [(X*c+Y*s)/(Fx||1e-3),-X*s+Y*c];};
   const air=Math.max(clamp(hop/.06,0,1),X.air),legs=[];
@@ -9498,13 +9545,14 @@ function ezSprPose(U,tr,t,k,walk,pitch,hop,rearDrop,frontDrop,bodyY){
   EZS.pose=P;return P;}
 function ezSprPost(c,CW){
   const U=UNIT,P=EZS.pose;if(!U.on||!P||!ezSprReady()||(typeof EXPORT!=='undefined'&&EXPORT.active))return;
-  const mf=ezMenuVis();if(mf<.02)return;EZS.mf=mf;   // 操作画面を開くと、画面が暗くなるのに合わせて薄れる（パッと消さない）
+  const mf=ezMenuVis();if(mf<.02)return;EZS.mf=mf;{const t=performance.now()/1000,d=Math.min(.1,Math.max(0,t-(EZS.lqT||t)));EZS.lqT=t;if(typeof scatObFeel==='function')scatObFeel(d);}   // 液に押される・濡れる   // 操作画面を開くと、画面が暗くなるのに合わせて薄れる（パッと消さない）
   const nd=typeof NDOT!=='undefined'?NDOT:466;
   if(nd<466){   // BARKRAS のドット数を下げたら、EYEZAC も同じドットの細かさに（本体と同じ数のドットへ縮めてから、四角いドットのまま広げる）
     const L=EZS.lc&&EZS.lc.width===nd?EZS.lc:(EZS.lc=Object.assign(document.createElement('canvas'),{width:nd,height:nd})),lx=L.getContext('2d');
-    lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,nd,nd);ezSprDraw(lx,nd,true);
-    c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.globalAlpha=(typeof DUI!=='undefined'&&DUI.on?DUI.bright:1)*mf;c.drawImage(L,0,0,CW,CW);c.restore();return;}
-  ezSprDraw(c,CW,false);}
+    lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,nd,nd);ezSprDraw(lx,nd,true);if(typeof ezWetPaint==='function')ezWetPaint(lx,nd);
+    c.save();c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;c.globalAlpha=(typeof DUI!=='undefined'&&DUI.on?DUI.bright:1)*mf;c.drawImage(L,0,0,CW,CW);c.restore();if(typeof ezDripDraw==='function')ezDripDraw(c,CW);return;}
+  const LQ=EZS.lq;if(LQ&&(LQ.wet>.02||LQ.sub>.02)){const L=EZS.wc&&EZS.wc.width===CW?EZS.wc:(EZS.wc=Object.assign(document.createElement('canvas'),{width:CW,height:CW})),lx=L.getContext('2d');lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,CW,CW);ezSprDraw(lx,CW,false);ezWetPaint(lx,CW);c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(L,0,0);c.restore();}   // 濡れている間は別の層に描いて、体の上だけに色を重ねる
+  else ezSprDraw(c,CW,false);if(typeof ezDripDraw==='function')ezDripDraw(c,CW);}
 function ezSprDraw(c,CW,soft){
   const P=EZS.pose,K=CW/466,gy=UNIT_GY;
   if(!EZS.refl){EZS.refl=1;c.save();c.beginPath();c.rect(0,gy*K,CW,CW-gy*K);c.clip();c.translate(0,2*gy*K);c.scale(1,-1);c.globalAlpha*=.16;ezSprDraw(c,CW,soft);c.restore();EZS.refl=0;}   // 床に映る姿（薄く、床より下だけ）
@@ -10732,13 +10780,13 @@ function ezcStep(U,dt){
     case 'flee':if(C.t>.35)go=run(C.tx,1.7,'run');if(!go)U.dir=M[0]>U.x?1:-1;break;   // 逃げてから、こちらを向いてすくむ
     case 'cower':U.dir=M[0]>U.x?1:-1;break;
     case 'freeze':if(C.t>C.reb&&!C.rb){C.rb=1;snd('tfEnd',.4,1.2);snd('mechServo',.45,2);}break;   // 再起動
-    case 'spin':break;
+    case 'spin':if(C.t>C.min+1.3&&!C.fl){C.fl=1;if(typeof ezWetFling==='function')ezWetFling(30);}break;
     case 'sit':U.dir=233>U.x?1:-1;if(C.t>C.nx){C.nx=C.t+R(1.5,3);snd('mechIdle',.25,R(.8,1));}C.lamp=Math.sin(C.t*2)>.6?1:0;break;
     case 'hide':if(!on&&C.hide===1){C.hide=2;C.ht=C.t;U.x=UNIT_MX[0]+Math.random()*(UNIT_MX[1]-UNIT_MX[0]);snd('ezGlitch',.5,1.05);}break;   // 形に戻ったら現れる
     case 'mop':go=run(C.tx,.45,'sneak');if(!go){C.tx=C.tx<233?UNIT_MX[1]-10:UNIT_MX[0]+10;if(on)snd(ezRs('ezServo',4),.25,1.4);}U.lookAt=[U.x+U.dir*30,UNIT_GY];if(C.t>C.nx){C.nx=C.t+R(.5,1);snd(ezRs('ezServo',4),.2,R(1.3,1.6));}break;   // 床を行き来して片づける
-    case 'shakeoff':if(C.t>C.nx){C.nx=C.t+R(1.4,2.6);C.beat=C.t;snd('mechServo',.4,R(1.8,2.3));}break;}
+    case 'shakeoff':if(C.t>C.nx){C.nx=C.t+R(1.4,2.6);C.beat=C.t;if(typeof ezWetFling==='function')ezWetFling(26);snd('mechServo',.4,R(1.8,2.3));}break;}
   if(C.k==='hide'&&C.hide===0&&C.t>.05)C.hide=1;
-  U.moving=go;if(go){U.x+=U.dir*UNIT_SPD*spd*dt;U.gait+=dt*Math.PI*2*2.3;if(now>U.stepAt&&typeof unitStepSnd==='function'){U.stepAt=now+.74/((UNIT_STYLE[U.style]||UNIT_STYLE.trot).f);unitStepSnd(U.style==='sneak'?.25:.5);}}
+  U.moving=go;if(go){const LQ=EZS.lq,MTq=typeof SCAT!=='undefined'&&SCAT.M||null,drag=LQ&&LQ.sub>.05?1-Math.min(.6,LQ.sub*.45*(.6+.4*Math.min(3,MTq?MTq.vis||1:1))):1;U.x+=U.dir*UNIT_SPD*spd*dt*drag;if(LQ&&LQ.sub>.15&&now>(EZS.wadeT||0)){EZS.wadeT=now+.45;if(typeof scatSlosh==='function')scatSlosh(4+LQ.sub*8,MTq?MTq.mat:'water');}U.gait+=dt*Math.PI*2*2.3;if(now>U.stepAt&&typeof unitStepSnd==='function'){U.stepAt=now+.74/((UNIT_STYLE[U.style]||UNIT_STYLE.trot).f);unitStepSnd(U.style==='sneak'?.25:.5);}}
   if(!(C.k==='hide'&&C.hide===1)&&typeof unitLook==='function')unitLook();
   const done=(!on&&C.t>C.min&&!go&&(C.k!=='hide'||C.hide===2&&C.t-C.ht>.8))||C.t>30;
   if(done){U.col=null;U.style=C.st||'trot';if(Math.random()<.7)ezcSay('end');if(typeof showFor==='function'&&typeof swOk==='function')try{showFor(swOk(['happy','relieved','content','smug','grateful'][Math.floor(Math.random()*5)]),1.4);}catch(e){}
