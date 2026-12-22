@@ -3465,9 +3465,9 @@ const SCAT_SC=['burst','melt','blobs','swirl','fountain'],SCAT_RT=['flow','rise'
    hold・RD 戻るまでの間と長さの倍率・sc 好む散り方・rt 好む戻り方・pit 崩れる音の高さ */
 const SCAT_MD={film:.5,st:.6,wd:.012,G:1,vis:1,xs:.3,coh:1,k:1,bnc:1.35,fr:.94,vmax:24,drag:1,frz:0,flick:0,fizz:0,cen:0,orb:0,glitch:0,cell:null,plasma:0,th:0,hold:1,RD:1,sc:null,rt:null,pit:1};
 const SCAT_MAT={plasma:{},
-  water:{film:.75,st:.9,wd:.003,G:1.15,vis:.45,xs:.16,bnc:1.62,fr:.985,vmax:30,th:-.06,hold:.85,RD:.9,sc:['burst','fountain','swirl'],rt:['rainup','flow','vortex','rise','coalesce','coalesce'],pit:1.25},   // 水：さらさら、よく跳ねて縁を滑る
+  water:{spr:.5,film:.75,st:.9,wd:.003,G:1.15,vis:.45,xs:.16,bnc:1.62,fr:.985,vmax:30,th:-.06,hold:.85,RD:.9,sc:['burst','fountain','swirl'],rt:['rainup','flow','vortex','rise','coalesce','coalesce'],pit:1.25},   // 水：さらさら、よく跳ねて縁を滑る
   cold:{film:.3,st:.5,wd:.02,G:1.05,vis:1.5,xs:.42,bnc:1.12,fr:.82,vmax:22,frz:1,th:.06,hold:1.1,sc:['shatter','shatter','blobs'],rt:['gather','zip','rewind','column'],pit:1.45},   // 氷：割れて飛び、散ったまま凍りついていく
-  metal:{film:0,st:1.8,wd:.005,G:1.5,vis:.75,xs:.34,coh:1.4,k:1.15,bnc:1.08,fr:.9,vmax:19,sc:['blobs','blobs','melt','shatter'],rt:['gather','mitosis','zip','center','coalesce','coalesce'],RD:.85,pit:.7},   // 液体金属：重く、玉になって転がる
+  metal:{roll:.985,film:0,st:1.8,wd:0,G:1.6,vis:.75,xs:.34,coh:1.4,k:1.15,bnc:1.03,fr:.55,vmax:19,sc:['blobs','blobs','melt','shatter'],rt:['gather','mitosis','zip','center','coalesce','coalesce'],RD:.85,pit:.7},   // 液体金属：重く、玉になって転がる
   glycerol:{film:1.3,st:.8,wd:.075,G:.8,vis:2.6,xs:.55,bnc:1.02,fr:.8,vmax:11,th:-.04,hold:1.25,RD:1.3,fizz:.4,str:1,sc:['melt','melt','blobs'],rt:['rise','nerve','column','flow'],pit:.85},   // ねばる液：どろりと垂れて、ゆっくり
   lava:{film:.6,st:.5,wd:.1,G:1.25,vis:3.2,xs:.6,coh:1.2,bnc:1,fr:.75,vmax:9,hold:1.3,RD:1.45,fizz:.25,str:.7,crust:1,sc:['melt','fountain'],rt:['rise','column','nerve','center'],pit:.6},   // 溶岩：重く遅く、泡がはじける
   flame:{film:0,st:0,wd:0,G:-.6,vis:.5,xs:.2,bnc:1.3,vmax:22,flick:1,drag:.992,hold:.8,sc:['fountain','swirl','burst'],rt:['rainup','center','vortex','flow'],pit:1.1}};   // 炎：上へ昇ってゆらめく
@@ -3517,14 +3517,74 @@ function scatCellStep(S,te){   // 細胞の中心を数え直し、時が来た�
   cl.gen++;cl.nxt=te+C.div*(.8+.5*R());cl.splitT=performance.now()/1000;
   if(typeof sfx==='function')try{sfx('creamFizz',.22,1.3+R()*.4+cl.gen*.05);}catch(e){}}
 function scatBeat(x,irr){x=x-Math.floor(x);const g=(c,w)=>{const q=(x-c)/w;return Math.exp(-q*q);};return g(.05,.05)+.6*g(.2,.05)-(irr?.15*Math.sin(x*29):0);}   // どくん・どくん（2つの山）
-function scatArcs(d,N){   // プラズマの放電の弧：とけた粒どうしの間にぎざぎざの光の線
-  const S=SCAT,MT=S.M,m=S.n,U=S.U,R=Math.random;if(!MT||!MT.plasma||!m)return;const n=Math.round(2+MT.plasma*5*(.5+R()));
-  const put=(x,y,v)=>{x=x|0;y=y|0;if(x<0||y<0||x>=N||y>=N)return;const j=(y*N+x)*4;d[j]=Math.max(d[j],Math.min(255,215*v+40));d[j+1]=Math.max(d[j+1],Math.min(255,170*v+30));d[j+2]=Math.max(d[j+2],255*v);};
-  for(let k=0;k<n;k++){const a=(R()*m)|0;if(S.lv[a]<.5||S.ww[a]>.5)continue;let b=-1;for(let q=0;q<24;q++){const c=(R()*m)|0,dd=Math.hypot(S.px[c]-S.px[a],S.py[c]-S.py[a]);if(dd>25&&dd<120&&S.lv[c]>.5){b=c;break;}}if(b<0)continue;
-    let x=S.px[a]/U,y=S.py[a]/U;const ex=S.px[b]/U,ey=S.py[b]/U,seg=7,v=.55+.45*R(),jit=6/U;
-    for(let s=1;s<=seg;s++){const nx=s===seg?ex:x+(ex-x)/(seg-s+1)+(R()-.5)*jit*2,ny=s===seg?ey:y+(ey-y)/(seg-s+1)+(R()-.5)*jit*2,L=Math.max(1,Math.ceil(Math.hypot(nx-x,ny-y)));
-      for(let i=0;i<=L;i++){const px=x+(nx-x)*i/L,py=y+(ny-y)*i/L;put(px,py,v);put(px+1,py,v*.45);put(px,py+1,v*.45);}x=nx;y=ny;}}
-  if(R()<.08*MT.plasma&&typeof sfx==='function')try{sfx('plasmaCrack'+((R()*3)|0),.07,1.6+R()*.5);}catch(e){}}
+/* 崩れたプラズマの稲妻：実物の雷の起こり方に沿って（作者の指示「イナズマも実際の発生メカニズムに則った広がり方に」）
+   1) 液が揺れて こすれ合うほど電荷がたまる（SCAT.chg）。しきい値（毎回ばらつく：対数正規）を越えると放電。電荷どうしは反発し、液はふくらむ
+   2) ステップトリーダー：上の電荷のかたまりから、下の液（反対の電荷・地面）へ、段ごとに少しずつ伸びては止まる。伸びる先は
+      誘電破壊モデル（Niemeyer ほか 1984）：放電路（電位 0）と相手（電位 1）の対数ポテンシャルの重ね合わせで電位を出し、電位の η 乗に比例した確率で選ぶ。枝分かれしながら下へ
+   3) 相手に近づくと、相手からも短い上向きの放電（お迎え放電）がのびて つながる
+   4) 帰還雷撃：つながった主の道筋だけが いちばん明るく光り、枝は流れた電流の分だけ暗く光る。同じ道筋に 1〜4回の再雷撃（ダートリーダー：枝分かれしない）。撃のあいだは対数正規（約 60ms）
+   5) 道筋は一瞬で熱くなって ふくらむ（雷鳴の衝撃）。そばの液を外へはじき、電荷が抜けた液は しぼんで落ちる。つながらなかったリーダーは そのまま消える */
+const SBL={G:48,eta:3.2};
+function scatBoltNew(S,MT){
+  const m=S.n,px=S.px,py=S.py,g=scatGrav(),gm=Math.hypot(g[0],g[1])||1,ux=gm>.05?g[0]/gm:0,uy=gm>.05?g[1]/gm:1,R=Math.random;
+  let src=-1,best=-1e9;for(let q=0;q<40;q++){const a=(R()*m)|0;if(S.lv[a]<.5||S.ww[a]>.5)continue;const h=-(px[a]*ux+py[a]*uy)+R()*60;if(h>best){best=h;src=a;}}   // 電荷のかたまりの上の方から
+  if(src<0)return null;
+  const x0=px[src],y0=py[src],T=[];
+  const occ=new Uint8Array(30*30);for(let a=0;a<m;a+=2)if(S.lv[a]>.5){const i=Math.min(29,Math.max(0,(px[a]/466*30)|0)),j=Math.min(29,Math.max(0,(py[a]/466*30)|0));occ[j*30+i]=1;}
+  const near=(x,y)=>{const i=(x/466*30)|0,j=(y/466*30)|0;for(let dj=-2;dj<=2;dj++)for(let di=-2;di<=2;di++){const q=(j+dj)*30+i+di;if(i+di>=0&&j+dj>=0&&i+di<30&&j+dj<30&&occ[q])return true;}return false;};
+  const ok=[];for(let k=0;k<64;k++){const an=k/64*6.2832,wx=233+Math.cos(an)*229,wy=233+Math.sin(an)*229,dd=Math.hypot(wx-x0,wy-y0);if(dd>90&&dd<330&&!near(wx,wy))ok.push(an);}   // 液のない縁（接地した器）＝相手。液から縁へ、暗い空間を渡って放電する
+  if(!ok.length)return null;const A=ok[(R()*ok.length)|0];
+  for(let k=-4;k<=4;k++){const an=A+k*.035;T.push([233+Math.cos(an)*229,233+Math.sin(an)*229]);}
+  if(T.length<3)return null;
+  let cx=0,cy=0;for(const t of T){cx+=t[0];cy+=t[1];}cx/=T.length;cy/=T.length;
+  const G=SBL.G,span=Math.max(80,Math.hypot(cx-x0,cy-y0)+50),h=Math.max(3,Math.min(9,span/(G*.85))),ox=(x0+cx)/2-G*h/2,oy=(y0+cy)/2-G*h/2;
+  const b={G,h,ox,oy,phi:new Float32Array(G*G),pt:new Float32Array(G*G),inC:new Uint8Array(G*G),tg:new Uint8Array(G*G),dist:new Int16Array(G*G).fill(-1),sx:[],sy:[],par:[],nMax:Math.round(G*4.5),t0:performance.now()/1000,state:'lead',nx:0,strokes:[],att:-1,con:[],snd:{},sz:Math.min(1,.35+R()*.65)};
+  const cell=(x,y)=>{const i=Math.floor((x-ox)/h),j=Math.floor((y-oy)/h);return i<0||j<0||i>=G||j>=G?-1:j*G+i;};
+  const Q=[];for(const t of T){const k=cell(t[0],t[1]);if(k>=0&&!b.tg[k]){b.tg[k]=1;b.dist[k]=0;Q.push(k);}}if(!Q.length)return null;
+  for(let qi=0;qi<Q.length;qi++){const k=Q[qi],i=k%G,j=(k/G)|0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const x=i+dx,y=j+dy;if(x<0||y<0||x>=G||y>=G)continue;const z=y*G+x;if(b.dist[z]<0){b.dist[z]=b.dist[k]+1;Q.push(z);}}}   // 相手までの道のり（お迎え放電とつながる判定）
+  const W=2*DBM.G+1,tl=Q.filter(k=>b.dist[k]===0),st=Math.max(1,Math.floor(tl.length/40));   // 相手の電位：相手の升の対数ポテンシャル（DBM_LN をそのまま使う）
+  for(let q=0;q<tl.length;q+=st){const i=tl[q]%G,j=(tl[q]/G)|0;for(let y=0;y<G;y++){const r=(y-j+DBM.G)*W-i+DBM.G;for(let x=0;x<G;x++)b.pt[y*G+x]-=DBM_LN[r+x];}}
+  const i0=Math.max(0,Math.min(G-1,Math.floor((x0-ox)/h))),j0=Math.max(0,Math.min(G-1,Math.floor((y0-oy)/h)));scatBoltAdd(b,i0,j0,-1);return b;}
+function scatBoltAdd(b,i,j,par){const G=b.G,W=2*DBM.G+1;b.inC[j*G+i]=1;b.sx.push(i);b.sy.push(j);b.par.push(par);for(let y=0;y<G;y++){const r=(y-j+DBM.G)*W-i+DBM.G;for(let x=0;x<G;x++)b.phi[y*G+x]+=DBM_LN[r+x];}}   // 放電路の電位（0 に近づける側）
+function scatBoltGrow(b,n){   // リーダーを n 升のばす。相手の近くに着いたら つながる
+  const G=b.G,R=Math.random;
+  for(let s=0;s<n&&b.sx.length<b.nMax;s++){
+    const cand=[],nc=b.sx.length;let lo=1e9,hi=-1e9;const ntl=1;
+    for(let q=Math.max(0,nc-160);q<nc;q++){const i=b.sx[q],j=b.sy[q];for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const x=i+dx,y=j+dy;if(x<0||y<0||x>=G||y>=G)continue;const k=y*G+x;if(b.inC[k])continue;
+      const v=b.phi[k]/nc+b.pt[k]*ntl*.04;cand.push(k,q,v);if(v<lo)lo=v;if(v>hi)hi=v;}}
+    if(!cand.length)return;let sum=0;const sp=hi-lo||1,w=[];
+    for(let c=0;c<cand.length;c+=3){const x=Math.pow((cand[c+2]-lo)/sp,SBL.eta)+1e-7;w.push(x);sum+=x;}
+    let r=R()*sum,c=0;for(;c<w.length-1;c++){r-=w[c];if(r<=0)break;}
+    const k=cand[c*3];scatBoltAdd(b,k%G,(k/G)|0,cand[c*3+1]);
+    if(b.dist[k]>=0&&b.dist[k]<=3){b.att=b.sx.length-1;let z=k;const con=[];for(let g=0;g<8&&b.dist[z]>0;g++){const i=z%G,j=(z/G)|0;let bz=z;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const x=i+dx,y=j+dy;if(x<0||y<0||x>=G||y>=G)continue;const q=y*G+x;if(b.dist[q]>=0&&b.dist[q]<b.dist[bz]&&(bz===z||R()<.6))bz=q;}if(bz===z)break;con.push(bz);z=bz;}b.con=con;return 'att';}}}
+function scatBoltPath(b){const n=b.sx.length,sub=new Float32Array(n).fill(1),main=new Uint8Array(n);for(let q=n-1;q>0;q--)sub[b.par[q]]+=sub[q];if(b.att>=0)for(let q=b.att;q>=0;q=b.par[q])main[q]=1;return {sub,main};}
+function scatBoltShock(S,b){   // 雷鳴の衝撃：熱くふくらむ道筋が、そばの液を外へはじく
+  const pts=[];for(let q=b.att;q>=0;q=b.par[q])pts.push([b.ox+(b.sx[q]+.5)*b.h,b.oy+(b.sy[q]+.5)*b.h]);const m=S.n,k=1.2+2.2*b.sz,R2=22*22;
+  for(let a=0;a<m;a++){if(S.lv[a]<.3)continue;let bd=R2,bx=0,by=0;for(let i=0;i<pts.length;i+=2){const dx=S.px[a]-pts[i][0],dy=S.py[a]-pts[i][1],d2=dx*dx+dy*dy;if(d2<bd){bd=d2;bx=dx;by=dy;}}if(bd<R2){const d=Math.sqrt(bd)||1,q=k*(1-d/22);S.vx[a]+=bx/d*q;S.vy[a]+=by/d*q;S.at[a]=performance.now()/1000;}}}
+function scatArcs(d,N){
+  const S=SCAT,MT=S.M,m=S.n,U=S.U,R=Math.random;if(!MT||!MT.plasma||!m)return;
+  const tn=performance.now()/1000,dt=Math.min(.1,Math.max(0,tn-(S.blT||tn)));S.blT=tn;if(!S.bl)S.bl=[];
+  let v=0,c=0;for(let q=0;q<60;q++){const a=(R()*m)|0;if(S.lv[a]<.5)continue;v+=Math.hypot(S.px[a]-S.qx[a],S.py[a]-S.qy[a]);c++;}v=c?v/c:0;
+  S.chg=Math.min(1.4,(S.chg||0)+dt*MT.plasma*(.12+.16*Math.min(4,v)));if(S.chgC==null)S.chgC=typeof sparkLogN==='function'?sparkLogN(.55,.3):.55;   // こすれ合うほど電荷がたまる
+  if(S.chg>S.chgC&&S.bl.length<2){const b=scatBoltNew(S,MT);if(b){S.bl.push(b);S.chgC=typeof sparkLogN==='function'?sparkLogN(.55,.3):.55;S.chg*=.8;}}
+  const put=(x,y,v,cr)=>{x=x|0;y=y|0;if(x<0||y<0||x>=N||y>=N)return;const j=(y*N+x)*4;d[j]=Math.max(d[j],Math.min(255,cr[0]*v));d[j+1]=Math.max(d[j+1],Math.min(255,cr[1]*v));d[j+2]=Math.max(d[j+2],Math.min(255,cr[2]*v));};
+  const CORE=[250,245,255],HALO=[170,130,255];
+  for(let i=S.bl.length-1;i>=0;i--){const b=S.bl[i],T=tn-b.t0;
+    if(b.state==='lead'){if(tn>=b.nx){b.nx=tn+.028+R()*.03;const r=scatBoltGrow(b,3+((R()*4)|0));   // 段ごとに伸びて、少し止まる（ステップトリーダー）
+        if(r==='att'){b.state='str';b.ts=tn;let t=tn;const n=1+Math.min(3,Math.floor(R()*(1+3*b.sz)));for(let k=0;k<n;k++){b.strokes.push(t);t+=Math.min(.2,typeof sparkLogN==='function'?sparkLogN(.06,.5):.06);}b.end=t+.25;b.P=scatBoltPath(b);}
+        else if(b.sx.length>=b.nMax||T>1.6){b.state='die';b.ts=tn;}}}
+    const X=q=>(b.ox+(b.sx[q]+.5)*b.h)/U,Y=q=>(b.oy+(b.sy[q]+.5)*b.h)/U,n=b.sx.length;
+    const seg=(q,v,wd,cr)=>{const p=b.par[q];if(p<0)return;const x0=X(p),y0=Y(p),x1=X(q),y1=Y(q),L=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)));for(let k=0;k<=L;k++){const x=x0+(x1-x0)*k/L,y=y0+(y1-y0)*k/L;put(x,y,v,cr);if(wd){put(x+1,y,v*.55,HALO);put(x-1,y,v*.55,HALO);put(x,y+1,v*.55,HALO);put(x,y-1,v*.55,HALO);if(wd>1){put(x+2,y,v*.22,HALO);put(x-2,y,v*.22,HALO);put(x,y+2,v*.22,HALO);put(x,y-2,v*.22,HALO);}}}};
+    if(b.state==='lead'||b.state==='die'){const fd=b.state==='die'?Math.max(0,1-(tn-b.ts)/.15):1;if(fd<=0){S.bl.splice(i,1);continue;}
+      for(let q=1;q<n;q++){const tip=q>n-8;seg(q,(tip?.55+.35*R():.2+.06*R())*fd,0,tip?CORE:HALO);}continue;}   // リーダー：暗く、先だけ ちらつく
+    let I=0,last=-1;b.strokes.forEach((ts,k)=>{if(tn>=ts){last=k;I=Math.max(I,Math.exp(-(tn-ts)/.05)*(k?.8:1));
+      if(!b.snd[k]){b.snd[k]=1;if(!k)scatBoltShock(S,b);if(typeof sfx==='function'&&!(typeof kicksMuted==='function'&&kicksMuted()))try{if(!k&&b.sz>.7)sfx('plasmaIgnite',.22+.2*b.sz,1.05+R()*.15);else sfx('plasmaCrack'+((R()*3)|0),(.12+.18*b.sz)*(k?.7:1),.95+R()*.25);}catch(e){}
+        S.chg=Math.max(0,(S.chg||0)-.18*b.sz);}}});   // 撃のたびに電荷が抜ける（液がしぼむ）
+    if(tn>b.end){S.bl.splice(i,1);continue;}
+    const P=b.P,glow=.18*Math.exp(-(tn-b.ts)/.18),a0=Math.max(I,glow);
+    for(let q=1;q<n;q++){if(P.main[q]){seg(q,Math.min(1,.25+a0),I>.35?2:1,CORE);}else if(last===0){const br=Math.min(1,Math.sqrt(P.sub[q])/4);const vb=I*(.25+.4*br);if(vb>.04)seg(q,vb,0,HALO);}}   // 主の道筋は太く明るく、枝は電流の分だけ（再雷撃では光らない）
+    if(b.con.length&&a0>.05){let px0=X(b.att),py0=Y(b.att);for(const z of b.con){const x1=(b.ox+(z%b.G+.5)*b.h)/U,y1=(b.oy+(((z/b.G)|0)+.5)*b.h)/U,L=Math.max(1,Math.ceil(Math.hypot(x1-px0,y1-py0)));for(let k=0;k<=L;k++)put(px0+(x1-px0)*k/L,py0+(y1-py0)*k/L,Math.min(1,.25+a0),CORE);px0=x1;py0=y1;}}   // お迎え放電（相手からのびて つながった所）
+    if(I>.3){const f=1+.35*I;for(let j=0;j<d.length;j+=4){if(d[j]+d[j+1]+d[j+2]>60){d[j]=Math.min(255,d[j]*f);d[j+1]=Math.min(255,d[j+1]*f);d[j+2]=Math.min(255,d[j+2]*f);}}}}}   // 撃の一瞬、液全体がぱっと照らされる
 function scatHash(a,b,c){const v=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return v-Math.floor(v);}
 function scatCrust(P){   // 溶岩：じっとしていると表面が冷えて黒い殻になり、ひびだけが赤く光る。かき混ぜると また熱くなる
   const MT=P.M;if(!MT||!MT.crust||!P.ht)return null;const m=P.n,ht=P.ht,ck=P.ck,t=performance.now()/1000;if(!P.crm||P.crm.length!==m)P.crm=new Float32Array(m);const C=P.crm;
@@ -3685,7 +3745,7 @@ function scatBuild(d,N){
     else if(S.rt==='rainup')v=r*.55;   // 雫がひとつずつ、下から上へ降る
     else v=r*.45;
     S.dl[a]=Math.min(S.rt==='nerve'?.76:.55,v);}
-  S.wr=S.rt==='nerve'?.24:S.rt==='mitosis'?.12:.45;if(S.rt==='nerve')S.RD*=1.35;if(S.rt==='mitosis')S.RD*=1.7;if(S.rt==='coalesce')S.RD*=1.6;S.fd=[];S.ow=new Uint8Array(m);S.fzO=0;S.fzv=0;S.bub=[];S.emb=[];S.ht=new Float32Array(m).fill(1);S.ck=new Uint8Array(m);for(let a=0;a<m;a++)S.ck[a]=Math.random()<.2?1:0;   // 神経は一本ずつ すっと着く
+  S.wr=S.rt==='nerve'?.24:S.rt==='mitosis'?.12:.45;if(S.rt==='nerve')S.RD*=1.35;if(S.rt==='mitosis')S.RD*=1.7;if(S.rt==='coalesce')S.RD*=1.6;S.fd=[];S.ow=new Uint8Array(m);S.fzO=0;S.fzv=0;S.bl=[];S.chg=0;S.chgC=null;S.bub=[];S.emb=[];S.ht=new Float32Array(m).fill(1);S.ck=new Uint8Array(m);for(let a=0;a<m;a++)S.ck[a]=Math.random()<.2?1:0;   // 神経は一本ずつ すっと着く
 }
 function scatInit(k){   // 振った最初の瞬間：今回の散り方で動き出す（とけていない所は、少し揺れるだけ）
   const S=SCAT,m=S.n,px=S.px,py=S.py,vx=S.vx,vy=S.vy,R=Math.random;k=Math.max(.7,Math.min(1.6,k));scatLv();
@@ -3768,6 +3828,7 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
   if(rt==='coalesce'&&S.co&&w>0){const Q=S.co;for(let j=0;j<Q.K;j++){const u=eo((w-Q.tm[j])/.2);if(u>=.98&&!Q.hit[j]){Q.hit[j]=1;scatPlop(Q.n[j]/m);}Q.u[j]=u;}}   // 雫が中心の玉に届くと、ぽちゃんと鳴る
   const CL=S.cl&&MT.cell?S.cl:null;if(CL)scatCellStep(S,te);const CB=CL?Array.from({length:CL.n},(_,j)=>scatBeat(te*MT.cell.bpm/60+CL.ph[j]/6.283,MT.cell.irr)):null;
   const PK=S.pk&&MT.plasma?S.pk.map(k=>[233+120*Math.sin(te*k.f1+k.ph),233+120*Math.cos(te*k.f2+k.ph*1.7),k.sp]):null;   // 磁場の結び目（ゆっくり動く）
+  let gfq=0;
   for(let a=0;a<m;a++){let ww=Math.max(0,Math.min(1,(w-S.dl[a])/S.wr));ww=ww*ww*(3-2*ww);WW[a]=ww;const f=1-ww,lv=LV[a],bd=1-lv;   // とけていない所は、もとの形に強くつながれて ぷるんと揺れ、とけかけは垂れる
     let tx=S.hx[a],ty=S.hy[a],Ka=K,Za=Z;
     if(guided&&ww>0){Ka=Kt;Za=Zt;const hx=S.hx[a],hy=S.hy[a];
@@ -3781,7 +3842,8 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
       else if(rt==='column'){const cx=hx-233,cy=hy-233,b=cx*ux+cy*uy,dd=Math.sqrt(Math.max(0,b*b-(cx*cx+cy*cy-216*216)))-b,e=eo((w-.2-.35*(1-((hx*ux+hy*uy)/466)))/.5);tx=hx+ux*dd*(1-e);ty=hy+uy*dd*(1-e);}   // 床に並んでから、せり上がる
       else{const e=eo((w-S.dl[a])/.5),arc=rt==='rainup'?Math.sin(Math.PI*e)*70:Math.sin(Math.PI*e)*12*S.spin;tx=S.sx[a]+(hx-S.sx[a])*e-ux*arc;ty=S.sy[a]+(hy-S.sy[a])*e-uy*arc;}}   // 巻き戻し・逆さの雨：出発点から元の場所へ弧を描いて
     const Ks=Ka*ww,Zs=Za*ww+Zb*bd*f,Kh=Kb*bd*bd*f,gf=f*(.1+.9*lv);
-    vx[a]+=gx*gf+(tx-px[a])*Ks+(S.hx[a]-px[a])*Kh-vx[a]*Zs;vy[a]+=gy*gf+(ty-py[a])*Ks+(S.hy[a]-py[a])*Kh-vy[a]*Zs;
+    if(MT.plasma&&S.chg)gfq=gf*(1-.4*Math.min(1,S.chg)*MT.plasma);else gfq=gf;
+    vx[a]+=gx*gfq+(tx-px[a])*Ks+(S.hx[a]-px[a])*Kh-vx[a]*Zs;vy[a]+=gy*gfq+(ty-py[a])*Ks+(S.hy[a]-py[a])*Kh-vy[a]*Zs;
     if((MT.cen||MT.orb||MT.flick||MT.fizz||MT.drag<1||fz||CL||PK)&&f>0){const dx=px[a]-233,dy=py[a]-233,r=Math.hypot(dx,dy)||1;   // 素材の個性（崩れている間だけ）
       if(MT.cen){const q=MT.cen*.16*gf*Math.min(1,r/60);vx[a]-=dx/r*q;vy[a]-=dy/r*q;}   // 中心へ吸われる
       if(MT.orb){const q=MT.orb*.09*gf*Math.min(1,r/90);vx[a]-=dy/r*q*S.spin;vy[a]+=dx/r*q*S.spin;}   // 中心のまわりを流れる
@@ -3799,9 +3861,10 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
   for(let a=0;a<m&&np<cap;a++){const cx=Math.min(gc-1,Math.max(0,(px[a]/H)|0)),cy=Math.min(gc-1,Math.max(0,(py[a]/H)|0));
     for(let yy=cy-1;yy<=cy+1;yy++){if(yy<0||yy>=gc)continue;for(let xx=cx-1;xx<=cx+1;xx++){if(xx<0||xx>=gc)continue;for(let b=head[yy*gc+xx];b>=0;b=next[b]){if(b<=a)continue;
       const dx=px[b]-px[a],dy=py[b]-py[a];if(dx*dx+dy*dy<HL2&&np<cap){pa[np]=a;pb[np++]=b;}}}}}S.np=np;}
-  const vs=MT.vis*(1+5*fz),sig=C.sig*vs,bet=C.bet*vs;
+  const vs=MT.vis*(1+5*fz),sig=C.sig*vs,bet=C.bet*vs,CQ=MT.plasma?Math.min(1.2,S.chg||0)*MT.plasma*.05:0;
   for(let e=0;e<np;e++){const a=pa[e],b=pb[e],dx=px[b]-px[a],dy=py[b]-py[a],r=Math.sqrt(dx*dx+dy*dy);if(r>=H||r<1e-4)continue;   // 粘り：近づいてくる相手とは速さを少しならす（液体の流れ）
-    const q=r/H,ux=dx/r,uy=dy/r,u=(vx[a]-vx[b])*ux+(vy[a]-vy[b])*uy;if(u>0){const I=Math.min(.5*u,.5*(1-q)*(sig*u+bet*u*u));vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}}
+    const q=r/H,ux=dx/r,uy=dy/r,u=(vx[a]-vx[b])*ux+(vy[a]-vy[b])*uy;if(u>0){const I=Math.min(.5*u,.5*(1-q)*(sig*u+bet*u*u));vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}
+    if(CQ){const I=CQ*(1-q)*Math.min(LV[a],LV[b]);vx[a]-=I*ux;vy[a]-=I*uy;vx[b]+=I*ux;vy[b]+=I*uy;}}   // プラズマ：同じ電荷どうしが反発して、ガスのように ふくらむ（放電で電荷が抜けると しぼむ）
   if(!S.xv||S.xv.length<m){S.xv=new Float32Array(m);S.xw=new Float32Array(m);S.yv=new Float32Array(m);}const XV=S.xv,YV=S.yv,XW=S.xw;XV.fill(0);YV.fill(0);XW.fill(0);   // 流れをならす（XSPH）：まわりと同じ向きに流れ、ひとつの液としてうねる
   for(let e=0;e<np;e++){const a=pa[e],b=pb[e],dx=px[b]-px[a],dy=py[b]-py[a],r2=dx*dx+dy*dy;if(r2>=H*H)continue;const o=1-Math.sqrt(r2)/H,wq=o*o;XV[a]+=(vx[b]-vx[a])*wq;YV[a]+=(vy[b]-vy[a])*wq;XV[b]+=(vx[a]-vx[b])*wq;YV[b]+=(vy[a]-vy[b])*wq;XW[a]+=wq;XW[b]+=wq;}
   for(let a=0;a<m;a++){if(XW[a]>0){const c=Math.min(.85,MT.xs*(1+fz))/Math.max(1,XW[a]);vx[a]+=XV[a]*c;vy[a]+=YV[a]*c;}}
@@ -3819,7 +3882,9 @@ function scatStep(w,g,te){   // 1/60 秒ぶん（速さは 1 コマあたりの�
   let hit=0;S.fsp=0;
   for(let a=0;a<m;a++){if(S.rel[a]>te){px[a]=S.hx[a];py[a]=S.hy[a];vx[a]=vy[a]=0;continue;}   // まだ崩れていない所は、もとの位置で待つ
     let x=px[a]-R0,y=py[a]-R0,r=Math.hypot(x,y);let nvx=px[a]-S.qx[a],nvy=py[a]-S.qy[a];const Ra=Math.max(Rw,S.hr[a]+.5);   // 縁の近くが家の粒は、家までは行ける
-    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=MT.bnc*vn*ux;nvy-=MT.bnc*vn*uy;nvx*=MT.fr;nvy*=MT.fr;}}
+    if(r>Ra){const ux=x/r,uy=y/r;px[a]=R0+ux*Ra;py[a]=R0+uy*Ra;const vn=nvx*ux+nvy*uy;if(vn>0){if(vn>3)hit=Math.max(hit,vn);nvx-=MT.bnc*vn*ux;nvy-=MT.bnc*vn*uy;
+      if(MT.spr&&vn>3.2&&LV[a]>.6&&Math.random()<MT.spr){const s=Math.random()<.5?-1:1,q=vn*(.5+Math.random()*.7);nvx+=-uy*s*q-ux*q*.6;nvy+=ux*s*q-uy*q*.6;}   // 水：強く当たると しぶきになって飛び散る（ウェーバー数が大きいと砕ける）
+      if(MT.roll){const vt=-nvx*uy+nvy*ux;nvx=(nvx+uy*vt)*MT.fr-uy*vt*MT.roll;nvy=(nvy-ux*vt)*MT.fr+ux*vt*MT.roll;}else{nvx*=MT.fr;nvy*=MT.fr;}}}   // 液体金属：濡らさずに、縁を玉のまま転がる（沿う向きはほとんど減らない）
     if(MT.film&&S.ow){const nw=r>Ra-1.5;if(S.ow[a]&&!nw&&r<Ra-4&&LV[a]>.6&&WW[a]<.2&&S.fsp<3&&Math.random()<.04*MT.film){S.fsp++;scatFilmAdd(S,a,x/(r||1),y/(r||1),Ra);}S.ow[a]=nw?1:0;}   // 液が壁から離れた所に、膜と雫が残る
     if(MT.wd&&r>Ra-H){const ux=x/r,uy=y/r,vn=nvx*ux+nvy*uy,q=1-MT.wd*(1-Math.max(0,Ra-r)/H);nvx=vn*ux+(nvx-vn*ux)*q;nvy=vn*uy+(nvy-vn*uy)*q;}   // 壁ぎわの境界層：壁に沿う流れは粘りの強さに応じて壁に引き止められる（粘い液は行き過ぎずに、じわりと寄る）   // 縁：外向きの速さを 3 割ほど跳ね返し、沿う向きは少し滑らせる
     if(OB&&px[a]>OB.x0&&px[a]<OB.x1&&py[a]>OB.y0&&py[a]<OB.y1&&LV[a]>.2&&WW[a]<.6){const q=scatObHit(OB,a,px[a],py[a],nvx,nvy);if(q){px[a]=OB.o[0];py[a]=OB.o[1];nvx=q[0];nvy=q[1];}}   // EYEZAC の体をよけて流れる
