@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import glb from '../watch.glb';   // esbuild の binary ローダーで埋め込む
+import glb from '/tmp/watch_view.glb';      // prepare.mjs の出力。esbuild の binary ローダーで埋め込む
+import dialURL from './dial.jpg';           // data: URI (img 経由で読むので、fetch を禁じる表示環境でも動く)
 
+async function main() {
 const $ = (id) => document.getElementById(id), stage = $('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NoToneMapping;
@@ -43,13 +45,14 @@ $('now').onclick = () => setMode('now'); $('fast').onclick = () => setMode(mode 
 $('time').oninput = (e) => { setMode('hold'); t = e.target.value / 60; };
 document.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => view(b.dataset.view); });
 
+const dialTex = await new Promise((ok, ng) => new THREE.TextureLoader().load(dialURL, ok, undefined, ng)); dialTex.colorSpace = THREE.SRGBColorSpace; dialTex.flipY = false;
 const gltf = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
 const model = gltf.scene; model.rotation.x = Math.PI / 2; model.position.z = .012; scene.add(model);
 hour = model.getObjectByName('Hand_Hour'); minute = model.getObjectByName('Hand_Minute');
 model.traverse((o) => { if (!o.isMesh) return; const m = o.material, n = m.name;
   if (n === 'Crystal') { o.material = new THREE.MeshPhysicalMaterial({ color: 0, roughness: 0, metalness: 0, envMap: glassEnv, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); return; }
   o.castShadow = /^(Hand_|Mode_)/.test(o.name); o.receiveShadow = n === 'Dial';
-  if (n === 'Dial') { m.map.anisotropy = renderer.capabilities.getMaxAnisotropy(); m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = .1; m.envMap = scene.environment; m.envMapIntensity = .75; m.roughness = 1; }
+  if (n === 'Dial') { m.map = dialTex; m.color.set('#ffffff'); m.map.anisotropy = renderer.capabilities.getMaxAnisotropy(); m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = .1; m.envMap = scene.environment; m.envMapIntensity = .75; m.roughness = 1; }
   if (n === 'Hand_Orange') { m.emissive = m.color.clone(); m.emissiveIntensity = .12; } });
 camera.position.set(...VIEWS.front); view('front'); camera.position.copy(goal); goal = null; $('load').remove(); document.body.dataset.ready = '1';
 
@@ -63,3 +66,5 @@ renderer.setAnimationLoop((ms) => { const dt = Math.min(.1, (ms - last) / 1000);
   if (goal) { const r = camera.position.length(), g = goal.length(); camera.position.lerp(goal, 1 - Math.exp(-dt * 5)).setLength(r + (g - r) * (1 - Math.exp(-dt * 5))); if (camera.position.distanceTo(goal) < .001) goal = null; }
   controls.update(); renderer.render(scene, camera); });
 window.__watch = { get t() { return t; }, set t(v) { setMode('hold'); t = v; }, hour, minute, view };
+}
+main().catch((e) => { const m = document.getElementById('msg'); if (m) m.textContent = '3D表示を開始できませんでした。別のブラウザ (Safari / Chrome) で開いてみてください。(' + (e?.message || e) + ')'; console.error(e); });
