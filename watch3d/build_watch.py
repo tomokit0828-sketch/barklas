@@ -26,19 +26,19 @@ def mat(name, color, metal=0., rough=.5, bump=0., **kw):
     b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
     for k, v in kw.items(): b.inputs[k.replace('_', ' ')].default_value = v
     if bump:   # ブラスト仕上げの微細な粒状感 (Cycles/Eevee 用)
-        n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 9; n.inputs['Detail'].default_value = 3
+        n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 26; n.inputs['Detail'].default_value = 3
         g = nt.nodes.new('ShaderNodeTexCoord'); u = nt.nodes.new('ShaderNodeBump')
-        u.inputs['Strength'].default_value = bump; u.inputs['Distance'].default_value = .02
+        u.inputs['Strength'].default_value = bump; u.inputs['Distance'].default_value = .008
         nt.links.new(g.outputs['Object'], n.inputs['Vector']); nt.links.new(n.outputs['Fac'], u.inputs['Height'])
         nt.links.new(u.outputs['Normal'], b.inputs['Normal'])
     return m
-STEEL = mat('Steel_Satin', (168, 180, 191), 1, .33, .25)
-POLI = mat('Steel_Polished', (190, 202, 212), 1, .14)
-DARK = mat('Steel_Dark', (88, 95, 103), 1, .32)
+STEEL = mat('Steel_Satin', (156, 167, 177), 1, .28, .3)
+POLI = mat('Steel_Polished', (168, 179, 188), 1, .13)
+DARK = mat('Steel_Dark', (74, 80, 87), 1, .27)
 BLACK = mat('Black_Resin', (19, 25, 33), 0, .32)
 GASK = mat('Gasket', (7, 8, 8), 0, .35)
 HOLE = mat('Hole', (6, 6, 7), 0, .8)
-LOGO = mat('Logo_Engraved', (40, 47, 56), .6, .5)
+LOGO = mat('Logo_Engraved', (98, 106, 116), 1, .40, .3)   # 彫り込みの底
 ETCH = mat('Etching', (190, 192, 196), .7, .5)
 HAND = mat('Hand_Orange', (232, 58, 14), 0, .35)
 FROST = mat('Frosted_Silver', (205, 214, 205), .75, .45, .9)
@@ -120,7 +120,7 @@ for i in range(N):
     sol = fsolve(lambda p: case(p[0], p[1])[:2]-RW[i, :2], guess); rp[i] = sol; guess = sol
 assert np.abs(case(rp[:, 0], rp[:, 1])[:, :2]-RW[:, :2]).max() < 1e-3
 dlt = RW-case(rp[:, 0], rp[:, 1])
-rows = [rim(ths, .75, -2.2), rim(ths, .32, -.9), rim(ths, .3, -.3), rim(ths, .24, -.1), rim(ths, .12, -.02)]
+rows = [rim(ths, .75, -3.4), rim(ths, .75, -2.2), rim(ths, .32, -.9), rim(ths, .3, -.3), rim(ths, .24, -.1), rim(ths, .12, -.02)]
 for k in np.linspace(0, 1, NK):
     e = k**1.15; p = case(rp[:, 0]*(1-e)+bphi*e, rp[:, 1]*(1-e)+bs*e)
     rows.append(p + dlt*((1-k)**2*(1+2*k))[..., None])
@@ -142,6 +142,7 @@ for S, sgn in ((S_TOP, 1), (S_BOT, -1)):
         r2 = case(wrap, S+seam(x)+sgn*d); R.append(cen+(r2-cen)*a+0*r2)
     V = np.concatenate([V, *R, cen[None]]); F += grid(len(R), n, True, off)
     F += [(off+(len(R)-1)*n+j, off+(len(R)-1)*n+(j+1) % n, off+len(R)*n) for j in range(n)]
+V = np.concatenate([V, rim(ths, .75, -3.4).mean(0)[None]]); F += [(j, (j+1) % N, len(V)-1) for j in range(N)]   # 文字盤の下を塞いで閉じた立体にする
 body = add('Case', V, F, STEEL, angle=50)
 
 # ───────── 開口部: パッキン / フランジ+文字盤 / 風防
@@ -229,10 +230,49 @@ def swoosh_grid(size, ang, m=7):
     c, s = math.cos(ang), math.sin(ang); return P@np.array([[c, s], [-s, c]])
 from mathutils.bvhtree import BVHTree
 bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-P = swoosh_grid(7.6, math.radians(9)); m_, n_ = P.shape[:2]; V = []
-for x, y in P.reshape(-1, 2):
-    hit, nn, *_ = bvh.ray_cast(Vector((x-8.3, y+17.0, 30)), Vector((0, 0, -1))); V.append(hit+nn*.035)
-add('Logo_Case', V, grid(m_, n_), LOGO)
+def proj(P, h):
+    V = []
+    for x, y in P.reshape(-1, 2):
+        hit, nn, *_ = bvh.ray_cast(Vector((x-8.3, y+17.0, 30)), Vector((0, 0, -1))); V.append(hit+nn*h)
+    return np.array(V).reshape(*P.shape[:2], 3)
+def widen(P, d_):   # 幅方向に ±d_ 広げる。底は狭く上は広くして、壁を斜めにする (縁に光が乗る)
+    a, b = P[0], P[-1]; mid = (a+b)/2; v = a-b; l = np.linalg.norm(v, axis=1, keepdims=True); tg = np.gradient(mid, axis=0)
+    nn = np.c_[-tg[:, 1], tg[:, 0]]; nn /= np.linalg.norm(nn, axis=1, keepdims=True); u = np.where(l > .05, v/np.maximum(l, 1e-9), nn*np.sign((nn*v).sum(1, keepdims=True)+1e-12))
+    hw = np.maximum(l/2+d_, .02+d_*.4); w = np.linspace(1, -1, P.shape[0])[:, None, None]; return mid+u*hw*w
+P = swoosh_grid(7.6, math.radians(9))
+DEPTH = .15
+import bmesh
+def engrave(o, floor, wall_top):
+    """floor/wall_top (m×n×3 の格子) で挟んだ形を o から彫り込む。元の曲面の法線を引き継いで陰影の乱れを防ぐ"""
+    m, n = floor.shape[:2]; k = m*n; G = grid(m, n)
+    F = G+[tuple(k+i for i in f[::-1]) for f in G]
+    B_ = [i for i in range(n)]+[i*n+n-1 for i in range(1, m)]+[(m-1)*n+j for j in range(n-2, -1, -1)]+[i*n for i in range(m-2, 0, -1)]
+    F += [(B_[i], B_[i-1], k+B_[i-1], k+B_[i]) for i in range(len(B_))]
+    src = o.data.copy(); smooth_n = [Vector(c.vector) for c in src.corner_normals]
+    tree = BVHTree.FromPolygons([v.co for v in src.vertices], [tuple(p.vertices) for p in src.polygons])
+    cut = add('cutter', np.r_[floor.reshape(-1, 3), wall_top.reshape(-1, 3)], F, LOGO, smooth=False)
+    o.data.materials.append(LOGO)
+    md = o.modifiers.new('Engrave', 'BOOLEAN'); md.operation = 'DIFFERENCE'; md.solver = 'EXACT'; md.object = cut; md.material_mode = 'TRANSFER'
+    bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.modifier_apply(modifier='Engrave'); o.select_set(False)
+    ba, bb = bmesh.new(), bmesh.new(); ba.from_mesh(src); bb.from_mesh(cut.data)
+    print('ENGRAVE', o.name, 'faces', len(src.polygons), '->', len(o.data.polygons), 'open edges', sum(not e.is_manifold for e in ba.edges), sum(not e.is_manifold for e in bb.edges),
+          'volume', round(ba.calc_volume(signed=True), 2), round(bb.calc_volume(signed=True), 3), [m.name for m in o.data.materials]); ba.free(); bb.free()
+    bpy.data.objects.remove(cut); me = o.data; nrm = [None]*len(me.loops)
+    from mathutils.geometry import barycentric_transform, tessellate_polygon
+    li = [i for i, x in enumerate(me.materials) if x and x.name == LOGO.name]; cnt = 0
+    for p in me.polygons:
+        q, qn, fi, _ = tree.find_nearest(p.center)
+        wall = p.material_index in li and abs(p.normal.dot(qn)) < .8; cnt += p.material_index in li
+        for l in p.loop_indices:
+            if wall: nrm[l] = p.normal.copy(); continue
+            c = me.vertices[me.loops[l].vertex_index].co; c = c+(p.center-c)*.002; q, qn, fi, _ = tree.find_nearest(c); sp = src.polygons[fi]
+            ps = [src.vertices[v].co for v in sp.vertices]; ws = [1/max((a-q).length, 1e-5)**2 for a in ps]
+            if len(ps) == 4:   # 四角形は双線形重み
+                from mathutils.interpolate import poly_3d_calc
+                ws = poly_3d_calc(ps, q)
+            nrm[l] = sum((smooth_n[a]*b for a, b in zip(sp.loop_indices, ws)), Vector()).normalized()
+    me.shade_smooth(); me.normals_split_custom_set(nrm); assert cnt > 0, 'engraving failed'
+engrave(body, proj(widen(P, -.03), -DEPTH), proj(widen(P, .03), DEPTH))
 
 # ───────── ボタンとリューズ
 def frame(phi, s):
@@ -255,9 +295,10 @@ def knurl(V, a):
     k = 1-.028*(.5+.5*np.sign(np.sin(a*40)));
     for i in (2, 3): V[i][:, :2] *= k[:, None]
     return V
-lathe('Crown', [(2.4, 0), (2.4, 1.5), (2.75, 1.55), (2.75, 2.5), (2.5, 2.72), (2.42, 2.74)], M, DARK, n=240, wob=knurl)
-P = swoosh_grid(3.7, math.radians(90+15)); Mn = np.array(M); V = np.c_[P.reshape(-1, 2), np.full(m_*n_, 2.775)]
-add('Logo_Crown', V@Mn[:3, :3].T+Mn[:3, 3], grid(m_, n_), ETCH)
+crown = lathe('Crown', [(2.4, 0), (2.4, 1.5), (2.75, 1.55), (2.75, 2.5), (2.5, 2.72), (2.42, 2.74)], M, DARK, n=240, wob=knurl)
+P = swoosh_grid(3.7, math.radians(90+15)); Mn = np.array(M)
+lay = lambda Q, z: np.c_[Q.reshape(-1, 2), np.full(Q.shape[0]*Q.shape[1], z)].dot(Mn[:3, :3].T).__add__(Mn[:3, 3]).reshape(*Q.shape[:2], 3)
+engrave(crown, lay(widen(P, -.02), 2.64), lay(widen(P, .02), 2.84))
 
 # ───────── ブレスレット: 角丸ボックス (u,s,h) を曲線に沿って曲げる
 def rbox(dim, r, n=(20, 10, 4)):

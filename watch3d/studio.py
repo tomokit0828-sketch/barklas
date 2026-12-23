@@ -6,13 +6,13 @@ b2.inputs[0].default_value = (1, 1, 1, 1)
 tc = N_('ShaderNodeTexCoord'); sp = N_('ShaderNodeSeparateXYZ'); cr_ = N_('ShaderNodeValToRGB'); mp = N_('ShaderNodeMapRange')
 mp.inputs[1].default_value = -1; K(tc.outputs['Generated'], sp.inputs[0]); K(sp.outputs['Z'], mp.inputs[0]); K(mp.outputs[0], cr_.inputs[0]); K(cr_.outputs[0], b1.inputs[0])
 e = cr_.color_ramp.elements; e[0].color = (.55, .57, .62, 1); e[1].color = (.62, .65, .72, 1)
-for p, v in ((.40, .22), (.52, .02), (.70, .11), (.86, .42)): x = e.new(p); x.color = (v, v, v*1.05, 1)
+for p, v in ((.38, .20), (.50, .012), (.64, .05), (.76, .20), (.88, .42)): x = e.new(p); x.color = (v, v, v*1.05, 1)
 K(lp.outputs['Is Camera Ray'], mix.inputs[0]); K(b1.outputs[0], mix.inputs[1]); K(b2.outputs[0], mix.inputs[2]); K(mix.outputs[0], out.inputs[0])
 def area(name, loc, size, power, tgt=(0, 0, -5)):
     l = bpy.data.lights.new(name, 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.energy = power
     o = bpy.data.objects.new(name, l); scene.collection.objects.link(o); o.location = loc
     o.rotation_euler = (Vector(tgt)-Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False; return o
-area('Key', (-110, 70, 110), (90, 130), 330000); area('Fill', (60, -170, 70), (160, 70), 240000); area('Rim', (150, 60, 60), (30, 110), 60000); area('Top', (-10, 40, 200), (70, 70), 70000)
+area('Key', (-110, 70, 110), (60, 130), 330000); area('Upper', (-85, 140, 135), (55, 75), 150000); area('Fill', (60, -170, 70), (160, 70), 240000); area('Rim', (150, 60, 60), (30, 110), 60000); area('Top', (-10, 40, 200), (70, 70), 70000)
 # 風防への四角い映り込みを避ける (照明リンク) + ガラスの影を落とさない
 ex = bpy.data.collections.new('NoLightReflection'); ex.objects.link(crystal); ex.collection_objects[0].light_linking.link_state = 'EXCLUDE'
 for o in scene.collection.objects:
@@ -21,7 +21,7 @@ exd = bpy.data.collections.new('NoKeyOnDial'); exd.objects.link(crystal)      # 
 for o in col.objects:
     if o.name == 'Dial' or o.name.startswith(('Hand_', 'Mode_')): exd.objects.link(o)
 for c in exd.collection_objects: c.light_linking.link_state = 'EXCLUDE'
-bpy.data.objects['Key'].light_linking.receiver_collection = exd
+for n in ('Key', 'Upper'): bpy.data.objects[n].light_linking.receiver_collection = exd
 crystal.visible_shadow = False
 cams = os.path.join(HERE, 'cameras.json')
 if os.path.exists(cams):
