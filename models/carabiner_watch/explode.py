@@ -3,11 +3,7 @@ python explode.py setup INTERNALS.blend OUT.blend          keyframes the loop an
 python explode.py render OUT.blend DIR SIZE SAMPLES THREADS frame [frame ...]"""
 import bpy, sys, math, os, time
 from mathutils import Matrix, Vector
-N, FPS, TURNS = 216, 24, 2
-def ss(x): x = min(max(x, 0), 1); return x*x*x*(x*(6*x-15)+10)
-def amount(f, k):
-    """k = 0..1, how far out the part travels: far parts leave first and return last"""
-    t = f/N; d = .07*(1-k); return ss((t-.08-d)/.26)*(1-ss((t-.62-(.07-d))/.26))
+from explode_timing import N, FPS, TURNS, amount, offset, gate_angle
 if sys.argv[1] == 'setup':
     bpy.ops.wm.open_mainfile(filepath=sys.argv[2]); sc = bpy.context.scene; r = sc.render; root = bpy.data.objects['CarabinerWatch']
     t = sc.world.node_tree
@@ -28,13 +24,14 @@ if sys.argv[1] == 'setup':
     g = next(n for n in bpy.data.materials['Crystal'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); g.inputs['Alpha'].default_value = .09; g.inputs['Base Color'].default_value = (.45, .47, .6, 1); g.inputs['Specular IOR Level'].default_value = .8
     c = bpy.data.cameras.new('Spin'); c.lens = 105; c.clip_end = 5000; cam = bpy.data.objects.new('Spin', c); sc.collection.objects.link(cam); sc.camera = cam
     cam.rotation_euler = (-math.atan2(60, 330), 0, 0); sc.frame_start = 1; sc.frame_end = N; r.fps = FPS
-    parts = [(o, o.location.copy(), Vector(o['explode'])) for o in sc.objects if 'explode' in o]; far = max(abs(v.z) for _, _, v in parts)
+    parts = [(o, o.location.copy(), Vector(o['explode']), o['hinge']) for o in sc.objects if 'explode' in o]; far = max(abs(v.z) for _, _, v, _ in parts)
     for f in range(0, N+1):            # frame N+1 equals frame 1, so the loop has no seam
         a = 2*math.pi*f/N; e = amount(f, .5)
         root.rotation_mode = 'XYZ'; root.rotation_euler = (math.radians(8)*math.sin(a), 2*math.pi*TURNS*f/N, 0); root.keyframe_insert('rotation_euler', frame=f+1)
         d = 335*(1+.36*e); cam.location = Vector((0, 60, 330)).normalized()*d; cam.keyframe_insert('location', frame=f+1)
+        gate = bpy.data.objects['Gate']; gate.rotation_euler = (0, 0, math.radians(gate_angle(f))); gate.keyframe_insert('rotation_euler', frame=f+1)
         if f % 2 == 0:
-            for o, b, v in parts: o.location = b+v*amount(f, min(1, v.length/far)); o.keyframe_insert('location', frame=f+1)
+            for o, b, v, h in parts: o.location = b+Vector(offset(f, v, far, h, o.name == 'Gate')); o.keyframe_insert('location', frame=f+1)
     r.resolution_x = r.resolution_y = 960; r.resolution_percentage = 100; r.use_persistent_data = True
     sc.cycles.use_adaptive_sampling = True; sc.cycles.max_bounces = 5; sc.cycles.caustics_reflective = False; sc.cycles.samples = 10
     bpy.context.preferences.filepaths.save_version = 0; sc.frame_set(1); bpy.ops.wm.save_as_mainfile(filepath=sys.argv[3], compress=True)

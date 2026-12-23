@@ -130,6 +130,10 @@ core = SIL.difference(HOLE)
 BODY = core.difference(unary_union([FIN, WEDGE, GATE, SLOT]).buffer(.75))
 BODY = max(polys(BODY), key=lambda p: p.area)
 
+if INT:      # relieve the hinge end so the gate clears the case all the way to 30 degrees open
+    a0 = GATE.area; GATE = GATE.difference(unary_union([affinity.rotate(BODY, -k, origin=(178, 107.5)) for k in np.arange(1, 31, 1.)]).buffer(.15)); GATE = max(polys(GATE), key=lambda p: p.area)
+    print('gate relief: %.1f%% of outline area' % (100*(1-GATE.area/a0)))
+
 # ---------- height field ----------
 def pts(x, y): return shapely.points(np.asarray(x, float), np.asarray(y, float))
 def dist(line, x, y): return shapely.distance(line, pts(x, y))
@@ -278,7 +282,7 @@ def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=1.9, **k):
         M.patch(V, F, sg*z, sg < 0)
         for l in L:
             c = V[l].mean(0); isrec = rec and dist(rec[0].exterior, V[l][:, 0], V[l][:, 1]).max() < .2
-            if isrec and rec[1] is not None:
+            if isrec:
                 fl = np.full(len(V), float(rec[1])); M.wall(V, l, sg*z, sg*fl)
                 fp = Polygon(V[l]); T = [Vector(q) for q in V[l]]; n = len(T)
                 v, _, ff, _, _, _ = geometry.delaunay_2d_cdt(T, [(i, (i+1) % n) for i in range(n)], [], 1, 1e-5, True)
@@ -289,9 +293,11 @@ def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=1.9, **k):
         seam = (poly.difference(rec[0]) if rec else poly).boundary.difference(edge)
         ds = (lambda x, y, seam=seam: dist(seam, x, y)) if not seam.is_empty else (lambda x, y: np.full(np.shape(x), 99.))
         jobs.append((sg, lambda x, y, f=f, ds=ds: f(x, y)-bev(ds(x, y), r), lambda x, y, ds=ds: np.minimum(ds(x, y), np.minimum(dist(SIL.exterior, x, y), dist(HOLE.exterior, x, y)))))
+    EXACT[name] = (jobs, lambda x, y: dist(poly.boundary.difference(edge), x, y))
     exact_normals(ob, jobs, rim=lambda x, y: dist(poly.boundary.difference(edge), x, y) if not poly.boundary.difference(edge).is_empty else np.full(np.shape(x), 99.))
     return ob
-def exact_normals(ob, jobs, rim=None, e=.02):
+EXACT = {}
+def exact_normals(ob, jobs, rim=None, e=.02, tol=-2):
     """replace interpolated mesh normals with the true gradient of the height functions; jobs = (side, height, clearance)"""
     me = ob.data; o = np.array(ob.location); n = len(me.vertices)
     co = np.zeros(n*3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)+o; x, y, z = co[:, 0]/S+OX, OY-co[:, 1]/S, co[:, 2]/S
@@ -310,7 +316,7 @@ def exact_normals(ob, jobs, rim=None, e=.02):
             N[p] = np.stack([m[:, 0], -m[:, 1], 0*m[:, 0]], 1); done[p] = True
     N[done] /= np.linalg.norm(N[done], axis=1)[:, None]
     lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv); ln = np.array([tuple(c.vector) for c in me.corner_normals])
-    use = done[lv]; ln[use] = N[lv][use]; me.normals_split_custom_set(ln.tolist()); print(f'{ob.name:16s} exact normals {done.mean():.0%}')
+    use = done[lv] & (np.einsum('ij,ij->i', ln, N[lv]) > tol); ln[use] = N[lv][use]; me.normals_split_custom_set(ln.tolist()); print(f'{ob.name:16s} exact normals {done.mean():.0%}')
 
 # ---------- materials ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -345,7 +351,7 @@ def marble(co):
 def scoop(x, y):       # thumb relief moulded into the case around the four side buttons
     d = dist(unary_union([BTN[k] for k in ('SetReset', 'Mode', 'Light', 'StartStop')]), x, y); return 4.2*(1-sstep((d-2.5)/4.5))
 STZ = 24
-shell('Case', BODY, PEARL, lambda x, y: H(x, y)-scoop(x, y), lambda x, y: H(x, y, -1), front=(RECESS, None if INT else 14), back=(STEEL.buffer(.7), None if INT else 12), color=marble)
+shell('Case', BODY, PEARL, lambda x, y: H(x, y)-scoop(x, y), lambda x, y: H(x, y, -1), front=(RECESS, 13.8 if INT else 14), back=(STEEL.buffer(.7), 18 if INT else 12), color=marble)
 shell('Gate', GATE, PEARL, lambda x, y: H(x, y), lambda x, y: H(x, y, -1), color=marble, origin=(178, 107.5))
 ins = lambda s: (lambda x, y: np.maximum(H(x, y, s)-1.0*sstep(H(x, y, s)/6), 0))
 shell('Rubber_Fin', FIN, RUB, ins(1), ins(-1)); shell('Rubber_Wedge', WEDGE, RUB, ins(1), ins(-1))
@@ -375,7 +381,7 @@ solid('Faceplate', PLATE.buffer(-.4).difference(BTNS.buffer(1.3)).difference(LEN
 for n, p in BTN.items():
     side = n not in ('Wave', 'Help'); z0 = 28.6 if side else 28.0
     dome = lambda x, y, p=p, z0=z0: z0+2.6*np.sqrt(np.clip(dist(p.exterior, x, y)/9, 0, 1))
-    solid('Button_'+n, p, dome, lambda x, y: 0*x+14, BTNM, 1.1, (.12, .45, 1, 1.8, 2.8, 4), 1.8, r=1.2)
+    solid('Button_'+n, p, dome, lambda x, y: 0*x+(12.1 if INT else 14), BTNM, 1.1, (.12, .45, 1, 1.8, 2.8, 4), 1.8, r=1.2)
 bz = lambda n: dict(zip(BTN, BTN.values()))[n]
 def ontop(name, g, n, m=INK):
     p = BTN[n]; z0 = 28.6 if n not in ('Wave', 'Help') else 28.0
@@ -396,7 +402,7 @@ low = FM.arc('H2O RESIST • 50M', 131, 252, 72, 59.8, 4.3, False, mid=-.01, bol
 solid('Print_H2O', low, prn(.12), prn(-.4), WHT, .8, quads=False)
 
 cst = lambda z: (lambda x, y: 0*x+z)
-solid('Bezel_Rim', LENS.buffer(1.4).difference(LENS.buffer(-.4)), cst(29.9), cst(14), NAVY, 1.2, (.12, .4), None, r=.7)
+solid('Bezel_Rim', LENS.buffer(1.4).difference(LENS.buffer(-.4)), cst(29.9), cst(23.5 if INT else 14), NAVY, 1.2, (.12, .4), None, r=.7)
 IN = ell(130, 247.5, 57, 33).intersection(LENS.buffer(-1.5))
 solid('Bezel_Outer', LENS.buffer(-.5).difference(IN), cst(27.8), cst(24), TEAL, 1.5)
 solid('Bezel_Inner', IN.buffer(-.02).difference(LCD.buffer(.2)), cst(27.6), cst(24), NAVY, 1.5)
@@ -425,7 +431,7 @@ dg += digit('3', cell((149.5, 249.3), (156, 249.3), (150.5, 261), (157, 261)), 1
 dg += [box(120.6, 243, 122.4, 245.4), box(120.7, 250.6, 122.5, 253), FA.flat('AM', 122.3, 230.8, 4.8, bold=.15)]
 solid('LCD_Digits', unary_union(dg), cst(27.3), cst(27), INK, 1, quads=False)
 cz = lambda x, y: 29.6+1.2*sstep(dist(LENS.exterior, x, y)/26)
-solid('Crystal', LENS.buffer(-.45), cz, cst(28.8), GLASS, 1.5, (.12, .5, 1.1, 2, 3.2), 3, r=.8)
+solid('Crystal', LENS.buffer(-.45), cz, cst(28.05 if INT else 28.8), GLASS, 1.5, (.12, .5, 1.1, 2, 3.2), 3, r=.8)
 
 # gate logo, follows the moulded surface
 def tm(p, x0=0):
@@ -443,18 +449,18 @@ def disc(name, x, y, r, z0, z1, m, dome=0, cross=False):
     if sg > 0: solid(name, g, f, cst(lo), m, .9, (.12, .4, .9, 1.6), 1.5, r=.6)
     else: solid(name, g, cst(hi), f, m, .9, (.12, .4, .9, 1.6), 1.5)
 rz = [float(H(np.array([178.]), np.array([107.5]), s)[0]) for s in (1, -1)]
-disc('Rivet_Front', 178, 107.5, 5, 0, rz[0]+.3, SCR, .9); disc('Rivet_Back', 178, 107.5, 5, 0, -rz[1]-.3, SCR, 1.2)
+if not INT: disc('Rivet_Front', 178, 107.5, 5, 0, rz[0]+.3, SCR, .9); disc('Rivet_Back', 178, 107.5, 5, 0, -rz[1]-.3, SCR, 1.2)
 
 # stainless back
 def bk(x, y):
     e = np.hypot((x-128)/77, (y-252)/57.5); return STZ+5.5*sstep((1-e)/.13)-1.0*sstep((.86-e)/.05)
 def under(name, g, e0, e1, m, **k): solid(name, g, lambda x, y: -bk(x, y)+e0, lambda x, y: -bk(x, y)-e1, m, **k)
 edge = STEEL.boundary
-solid('Back_Plate', STEEL, (lambda x, y: -bk(x, y)+2.6) if INT else cst(-12), lambda x, y: -bk(x, y)+bev(dist(edge, x, y), 1), STL, 1.2, (.05, .2, .5, 1, 1.7), 1.8,
+solid('Back_Plate', STEEL.difference(unary_union([Point(p).buffer(2.9) for p in SCREWS])) if INT else STEEL, (lambda x, y: -bk(x, y)+2.6) if INT else cst(-12), lambda x, y: -bk(x, y)+bev(dist(edge, x, y), 1), STL, 1.2, (.05, .2, .5, 1, 1.7), 1.8,
       bands=(lambda x, y: np.abs(np.hypot((x-128)/77, (y-252)/57.5)-.895) < .125,
              np.array([(128+77*e*math.cos(t+i*.5*2*math.pi/300), 252+57.5*e*math.sin(t+i*.5*2*math.pi/300)) for i, e in enumerate(np.linspace(.775, 1.015, 25)) for t in np.linspace(0, 2*math.pi, 300, endpoint=False)])))
 exact_normals(bpy.data.objects['Back_Plate'], [(-1, lambda x, y: bk(x, y)-bev(dist(edge, x, y), 1), lambda x, y: dist(edge, x, y))])
-for i, (x, y) in enumerate(SCREWS): disc(f'Screw_{i+1}', x, y, 6, -14, -STZ-.9, SCR, 1.0, True)
+for i, (x, y) in enumerate(SCREWS): disc(f'Screw_{i+1}', x, y, 6, -23.95 if INT else -14, -STZ-.9, SCR, 1.0, True)
 mir = lambda g: affinity.scale(g, -1, 1, origin=(128, 252))
 tx = [FM.flat('TIMEX', 128, 231, 8, bold=.1, sx=1.02), FA.flat('CR 2025 CELL', 128, 241.5, 5), FA.flat('www.timex.com', 128, 252.5, 6.2, sx=1.1), FA.flat('J2', 128, 261.3, 4),
       FA.flat('STAINLESS STEEL BACK', 128, 270.5, 4.4), FA.flat('CHINA', 128, 278, 3.4),
@@ -466,7 +472,7 @@ if INT: exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'inte
 
 # ---------- scene ----------
 gate = bpy.data.objects['Gate']       # rotate Gate about Z (negative = open); its parts follow
-for n in ('Gate_Logo', 'Gate_Slot', 'Rivet_Front', 'Rivet_Back'):
+for n in ('Gate_Logo', 'Gate_Slot') if INT else ('Gate_Logo', 'Gate_Slot', 'Rivet_Front', 'Rivet_Back'):
     o = bpy.data.objects[n]; o.parent = gate; o.location = -gate.location
 sc.unit_settings.system = 'METRIC'; sc.unit_settings.length_unit = 'MILLIMETERS'; sc.unit_settings.scale_length = .001
 for o in sc.objects: o.select_set(True)
