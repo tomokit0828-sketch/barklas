@@ -39,7 +39,7 @@ BLACK = mat('Black_Resin', (19, 25, 33), 0, .32)
 GASK = mat('Gasket', (7, 8, 8), 0, .35)
 HOLE = mat('Hole', (6, 6, 7), 0, .8)
 LOGO = mat('Logo_Engraved', (98, 106, 116), 1, .40, .3)   # 彫り込みの底
-ETCH = mat('Etching', (190, 192, 196), .7, .5)
+ETCH = mat('Etching', (214, 221, 229), .15, .55)
 HAND = mat('Hand_Orange', (232, 58, 14), 0, .35)
 FROST = mat('Frosted_Silver', (205, 214, 205), .75, .45, .9)
 GLASS = mat('Crystal', (255, 255, 255), 0, .0, IOR=1.45, Transmission_Weight=1.0, Specular_IOR_Level=.12)
@@ -77,6 +77,7 @@ _ty = np.gradient(np.r_[_gy[-1], _gy, _gy[0]])[1:-1]; _tz = np.gradient(np.r_[_g
 _l = np.hypot(_ty, _tz); _ny, _nz = -_tz/_l, _ty/_l
 _per = lambda a: (lambda s: np.interp(np.mod(s, PER), np.r_[_grid, PER], np.r_[a, a[0]]))
 Cy, Cz, Ny, Nz = map(_per, (_gy, _gz, _ny, _nz))
+sm = lambda x: np.clip(x, 0, 1)**2*(3-2*np.clip(x, 0, 1))
 def bend(u, s, h):
     u, s, h = np.broadcast_arrays(np.asarray(u, float), s, h)
     return np.stack([u, Cy(s)+h*Ny(s), Cz(s)+h*Nz(s)], -1)
@@ -86,10 +87,13 @@ _o = np.array([(205,480,668),(250,447,656),(290,432,651),(330,413,662),(380,391,
   (630,331,838),(680,333,838),(730,347,834),(780,378,825),(830,420,812),(870,466,792),(910,498,768),(940,508,746),(970,503,718),(1000,492,694),(1030,490,690)], float)
 _oy = (632-_o[:, 0])/13; _or = np.argsort(_oy)
 XL = PchipInterpolator(_oy[_or], ((_o[:, 1]-579.4)/13)[_or]); XR = PchipInterpolator(_oy[_or], ((_o[:, 2]-579.4)/13)[_or])
-S_TOP, S_BOT = 28.5, -30.0
+S_TOP, S_BOT = 27.5, -27.5
 def thick(s): return 4.7 + 6.6*np.exp(-np.abs(s/18.5)**2.8)
-def seam(uh):  # 継ぎ目の S 字カーブ   uh = -1..1
-    return 1.5*np.sin(uh*2.3+.35)
+_w = PchipInterpolator([-1, -.72, -.36, -.02, .25, .5, .8, 1], [-1.35, -.15, 1.1, .2, .4, .55, -.1, -1.2])
+_wx = np.linspace(-1, 1, 401); _wy = gaussian_filter1d(_w(_wx), 9, mode='nearest')
+def seam(uh, sg):
+    """継ぎ目の波形: 片側に山、中央に谷。12時側と6時側は点対称 (sg=+1/-1)"""
+    return sg*np.interp(sg*np.asarray(uh, float), _wx, _wy)
 def case(phi, s):
     """phi: 断面角 (0=頂点, ±90°=側面, 180°=裏), s: 弧長"""
     phi, s = np.broadcast_arrays(np.asarray(phi, float), np.asarray(s, float))
@@ -98,8 +102,7 @@ def case(phi, s):
     y = np.clip(Cy(s)+.6*T*Ny(s), -30.4, 32.7); l, r = XL(y), XR(y)
     u = (l+r)/2 + (r-l)/2*sn
     g = lambda p0, s0, sp, ss: np.exp(-((phi-p0)/sp)**2-((s-s0)/ss)**2)
-    u = u - .9*g(-1.5, 14.6, .55, 4.0) - .8*g(-1.6, -8.5, .6, 5.5) + 3.3*np.exp(-(((phi-1.6)/.80)**2+((s+2.4)/5.8)**2)**2)
-    h = h + .5*g(1.1, -2.2, .5, 4.5)
+    u = u - .9*g(-1.5, 14.6, .55, 4.0) - .8*g(-1.6, -8.5, .6, 5.5)
     return bend(u, s, h)
 
 RC = np.array([.6, -.15]); RX, RY = 16.75, 14.6; ZR = -.55
@@ -111,7 +114,7 @@ NS, NE, NK = 88, 32, 30; th0 = math.radians(72)
 def lin(a, b, n): return np.linspace(a, b, n, endpoint=False)
 ths = np.r_[lin(-th0, th0, NS), lin(th0, pi-th0, NE), lin(pi-th0, pi+th0, NS), lin(pi+th0, 2*pi-th0, NE)]; N = len(ths)
 q = np.r_[lin(0, 1, NS), lin(0, 1, NE), lin(0, 1, NS), lin(0, 1, NE)]; side = np.repeat([0, 1, 2, 3], [NS, NE, NS, NE])
-es = lambda uh, S: S+seam(uh)
+es = lambda uh, S: S+seam(uh, np.sign(S))
 bphi = np.select([side == 0, side == 1, side == 2], [pi/2, pi/2-pi*q, -pi/2], -pi/2+pi*q)
 lo = lambda x: es(x, S_BOT); hi = lambda x: es(x, S_TOP)
 bs = np.select([side == 0, side == 1, side == 2], [lo(1)+(hi(1)-lo(1))*q, hi(np.sin(bphi)), hi(-1)+(lo(-1)-hi(-1))*q], lo(np.sin(bphi)))
@@ -136,10 +139,10 @@ off = len(V); V = np.concatenate([V, *under]); F += grid(25, NS+1, off=off)
 # 端面 (少し絞って丸みを付ける)
 for S, sgn in ((S_TOP, 1), (S_BOT, -1)):
     ph = np.linspace(-pi/2, pi/2, NE+1); ph = np.r_[ph, np.linspace(pi/2, 3*pi/2, 25)[1:-1]]
-    wrap = np.where(ph > pi, ph-2*pi, ph); x = np.sin(ph); ring = case(wrap, S+seam(x)); cen = ring.mean(0)
+    wrap = np.where(ph > pi, ph-2*pi, ph); x = np.sin(ph); ring = case(wrap, S+seam(x, sgn)); cen = ring.mean(0)
     n = len(ph); off = len(V); R = [ring]
-    for d, a in ((.10, .985), (.16, .95), (.16, .5)):
-        r2 = case(wrap, S+seam(x)+sgn*d); R.append(cen+(r2-cen)*a+0*r2)
+    for d, a in ((.0, .988), (.03, .93), (.05, .5)):
+        r2 = case(wrap, S+seam(x, sgn)+sgn*d); R.append(cen+(r2-cen)*a+0*r2)
     V = np.concatenate([V, *R, cen[None]]); F += grid(len(R), n, True, off)
     F += [(off+(len(R)-1)*n+j, off+(len(R)-1)*n+(j+1) % n, off+len(R)*n) for j in range(n)]
 V = np.concatenate([V, rim(ths, .75, -3.4).mean(0)[None]]); F += [(j, (j+1) % N, len(V)-1) for j in range(N)]   # 文字盤の下を塞いで閉じた立体にする
@@ -242,7 +245,7 @@ def widen(P, d_):   # 幅方向に ±d_ 広げる。底は狭く上は広くし�
 P = swoosh_grid(7.6, math.radians(9))
 DEPTH = .15
 import bmesh
-def engrave(o, floor, wall_top):
+def engrave(o, floor, wall_top, LOGO=LOGO):
     """floor/wall_top (m×n×3 の格子) で挟んだ形を o から彫り込む。元の曲面の法線を引き継いで陰影の乱れを防ぐ"""
     m, n = floor.shape[:2]; k = m*n; G = grid(m, n)
     F = G+[tuple(k+i for i in f[::-1]) for f in G]
@@ -289,16 +292,30 @@ def button(name, phi, s, ra, rb, hgt, tilt=0.):
         add(name+nm, (q_+n*h[..., None]).reshape(-1, 3), grid(16, 64, True), mm)
 button('Button_StartStop', -1.5, 14.6, 1.4, 2.9, .75)
 button('Button_LapReset', -1.6, -8.7, 1.5, 4.2, .75, .12)
-p, *_ = frame(1.6, -2.4)
-M = T3(p[0]-2.4, p[1], p[2]) @ Matrix.Rotation(math.radians(90-10), 4, 'Y')
+# リューズガード: ケース側面に折れ目を作って交わる、独立した円錐台 (断面はケース側が楕円、先端は円)
+p, *_ = frame(1.5, -2.6); ax_ = np.array([math.cos(.1), 0, -math.sin(.1)]); ey = np.array([0., 1, 0]); ez = np.cross(ax_, ey)
+base = np.array([19.45, -2.6, p[2]-.3]); TIP = 3.55
+prof = [(8.2, -.8), (7.7, -.45), (7.1, -.02), (6.45, .5), (5.65, 1.25), (4.9, 2.0), (4.25, 2.65), (3.7, 3.12), (3.3, 3.4), (3.0, 3.52), (2.74, TIP), (2.68, TIP-.05), (2.66, 1.8)]
+fr = PchipInterpolator(range(len(prof)), prof); sm_ = fr(np.linspace(0, len(prof)-1, 60)); a = np.linspace(0, 2*pi, 128, endpoint=False); V = []
+for r_, x_ in sm_:
+    k = np.clip((r_-2.9)/4.6, 0, 1.2); up = np.where(np.sin(a) > 0, 1-.33*k, 1-.42*k)
+    cy = -.35*k; V.append(base+ax_*x_+(r_*np.cos(a)+cy)[:, None]*ey+(r_*np.sin(a)*up)[:, None]*ez)
+for i, (r_, _) in enumerate(sm_):      # 裾をケース表面に吸い付かせ、縁は面の下に沈める
+    k = float(sm((r_-5.3)/2.3)) if i < 40 else 0.
+    if k > 0:
+        for j in range(128):
+            q, nn, *_ = bvh.find_nearest(Vector(V[i][j])); d_ = (V[i][j]-np.array(q))@np.array(nn)
+            V[i][j] = V[i][j]*(1-k)+(np.array(q)+np.array(nn)*(max(d_, 0)*(1-k)+.10-.22*max(0, k-.75)*4))*k
+n_ = len(V); add('Crown_Guard', np.concatenate(V), grid(n_, 128, True)+[tuple(range((n_-1)*128, n_*128))], STEEL, angle=40)
+Mn = np.eye(4); Mn[:3, 0] = ey; Mn[:3, 1] = ez; Mn[:3, 2] = ax_; Mn[:3, 3] = base+ax_*(TIP-1.75)
 def knurl(V, a):
-    k = 1-.028*(.5+.5*np.sign(np.sin(a*40)));
-    for i in (2, 3): V[i][:, :2] *= k[:, None]
+    k = 1-.045*(.5+.5*np.sign(np.sin(a*36)))
+    for i in (0, 1): V[i][:, :2] *= k[:, None]
     return V
-crown = lathe('Crown', [(2.4, 0), (2.4, 1.5), (2.75, 1.55), (2.75, 2.5), (2.5, 2.72), (2.42, 2.74)], M, DARK, n=240, wob=knurl)
-P = swoosh_grid(3.7, math.radians(90+15)); Mn = np.array(M)
-lay = lambda Q, z: np.c_[Q.reshape(-1, 2), np.full(Q.shape[0]*Q.shape[1], z)].dot(Mn[:3, :3].T).__add__(Mn[:3, 3]).reshape(*Q.shape[:2], 3)
-engrave(crown, lay(widen(P, -.02), 2.64), lay(widen(P, .02), 2.84))
+FACE = 2.2
+crown = lathe('Crown', [(2.58, 0), (2.58, FACE-.32), (2.55, FACE-.22), (2.42, FACE-.03), (2.34, FACE)], Mn, POLI, n=288, wob=knurl)
+P = swoosh_grid(4.1, math.radians(6)); lay = lambda Q, z: (np.c_[Q.reshape(-1, 2), np.full(Q.shape[0]*Q.shape[1], z)]@Mn[:3, :3].T+Mn[:3, 3]).reshape(*Q.shape[:2], 3)
+engrave(crown, lay(widen(P, -.02), FACE-.1), lay(widen(P, .02), FACE+.1), ETCH)
 
 # ───────── ブレスレット: 角丸ボックス (u,s,h) を曲線に沿って曲げる
 def rbox(dim, r, n=(20, 10, 4)):
@@ -311,8 +328,7 @@ def rbox(dim, r, n=(20, 10, 4)):
             a, b = np.meshgrid(ax[j], ax[k], indexing='ij'); q_ = np.zeros((*a.shape, 3)); q_[..., i] = sg*d2[i]; q_[..., j] = a; q_[..., k] = b
             F += grid(a.shape[0], a.shape[1], off=sum(map(len, V))); V.append(q_.reshape(-1, 3))
     V = np.concatenate(V); c = np.clip(V, -d2+r, d2-r); e = V-c; return c+r*e/np.maximum(np.linalg.norm(e, axis=1, keepdims=True), 1e-9), F
-E_T, E_B = S_TOP, S_BOT; ELEN = 7.6; GAP = .3
-sm = lambda x: np.clip(x, 0, 1)**2*(3-2*np.clip(x, 0, 1))
+E_T, E_B = S_TOP, S_BOT; ELEN = 8.8; GAP = .16
 yT, yB = [float(Cy(s)+.6*thick(s)*Ny(s)) for s in (S_TOP, S_BOT)]
 eT = (float(XL(yT)+XR(yT))/2, float(XR(yT)-XL(yT))); eB = (float(XL(yB)+XR(yB))/2, float(XR(yB)-XL(yB)))
 def band(s):
@@ -320,26 +336,28 @@ def band(s):
     up = s > 0; c, w0 = eT if up else eB; d_ = (np.abs(s)-abs(E_T if up else E_B))
     k = sm(d_/ELEN); t0 = thick(E_T if up else E_B)
     return c*(1-k), w0*(1-k)+15.2*k, t0*(1-k)+3.7*k
-def link(name, s0, s1, m=STEEL, scale=True):
-    """s0→s1 の1コマ。前後の縁は seam() と同じ S 字"""
-    L_ = abs(s1-s0)-GAP; P, F = rbox((2, L_, 1), .001, (26, 16, 8)); mid = (s0+s1)/2; sg = np.sign(mid)
+def link(name, s0, s1, m=STEEL, end=False):
+    """s0→s1 の1コマ。表面の山と谷は継ぎ目の波形と揃い、先端の縁が次のコマに少しかぶさる"""
+    L_ = abs(s1-s0)-GAP; P, F = rbox((15.2, L_, 3.7), .32, (56, 18, 8)); mid = (s0+s1)/2; sg = np.sign(mid)
     c, w, t = np.array([band(mid+v) for v in P[:, 1]]).T
-    P2, _ = rbox((15.2, L_, 3.7), .5, (26, 16, 8)); uh = P2[:, 0]/7.6; v = P2[:, 1]; hh = P2[:, 2]/3.7+.5
-    along = (v*sg/L_+.5)                         # 0 = ケース側, 1 = 先端側
-    u = c+uh*w/2; crown = 1-.30*np.abs(uh)**2.6
-    lip = 1+(.10-.20*along)*scale                # うろこ状の段差
+    uh = P[:, 0]/7.6; v = P[:, 1]; hh = P[:, 2]/3.7+.5; along = v*sg/L_+.5; a = uh*sg    # along: 0 = ケース側, 1 = 先端側
+    g = lambda c0, d_: np.exp(-((a-c0)/d_)**2)
+    relief = .11*g(-.36, .17)-.12*g(0, .21)+.05*g(.5, .24)
+    crown = 1-.34*np.abs(uh)**2.6+relief; lip = .80+.27*along**1.2-.16*np.exp(-(along/.11)**2)
+    if end:
+        k = sm(along*1.25); cs = .42+.58*np.sqrt(np.clip(1-uh**2, 0, 1))*(1+.5*uh**2); crown = cs*(1-k)+crown*k; lip = 1+.07*k
     h = np.where(hh > .5, .5+(hh-.5)*2*(crown*lip-.5), hh)*t
-    V = bend(u, mid+v+seam(uh), h)
-    o = add(name, V, F, m, angle=40); return o
+    ext = .24*sm((hh-.55)/.4)*sm((along-.55)/.45)*(not name.endswith(LAST))
+    return add(name, bend(c+uh*w/2, mid+v+sg*ext+seam(uh, sg), h), F, m, angle=40)
 def pin(name, s, w, c, h=.45, r=(.62, .42), t=3.7):  # 側面のピン穴
     for sg in (-1, 1):
-        a = np.linspace(0, 2*pi, 24, endpoint=False); V = bend(c+sg*(w/2+.012), s+seam(sg)+r[0]*np.cos(a), h*t+r[1]*np.sin(a))
+        a = np.linspace(0, 2*pi, 24, endpoint=False); V = bend(c+sg*(w/2+.012), s+seam(sg, np.sign(s))+r[0]*np.cos(a), h*t+r[1]*np.sin(a))
         add(name+('_R' if sg > 0 else '_L'), V, [tuple(range(24))], HOLE, smooth=False)
 def slots(name, s):  # 裏面の小さな溝
     for u0 in (-1.5, 1.5):
-        a = np.linspace(0, 2*pi, 20, endpoint=False); add(f'{name}_{u0:+.0f}', bend(u0+.22*np.cos(a), s+seam(u0/7.6)+.55*np.sin(a), -.012), [tuple(range(20))], HOLE, smooth=False)
-link('EndLink_12', E_T, E_T+ELEN, scale=False); link('EndLink_6', E_B, E_B-ELEN, scale=False)
-CL = 35.; a_, b_ = E_T+ELEN, PER+E_B-ELEN; free = b_-a_-CL; nT, nB = 5, 7; pit = free/(nT+nB)
+        a = np.linspace(0, 2*pi, 20, endpoint=False); add(f'{name}_{u0:+.0f}', bend(u0+.22*np.cos(a), s+seam(u0/7.6, np.sign(s))+.55*np.sin(a), -.012), [tuple(range(20))], HOLE, smooth=False)
+CL = 35.; a_, b_ = E_T+ELEN, PER+E_B-ELEN; free = b_-a_-CL; nT, nB = 5, 7; LAST = (f'T{nT}', f'B{nB}'); pit = free/(nT+nB)
+link('EndLink_12', E_T, E_T+ELEN, end=True); link('EndLink_6', E_B, E_B-ELEN, end=True)
 for i in range(nT):
     s = a_+i*pit; link(f'Link_T{i+1}', s, s+pit); pin(f'Pin_T{i+1}', s+pit*.62, 15.2, 0); slots(f'Slot_T{i+1}', s+pit*.5)
 for i in range(nB):
