@@ -4,14 +4,21 @@
 
 | ファイル | 内容 |
 |---|---|
-| `cdwatch.blend` | 本体。部品ごとに別オブジェクト、マテリアル・照明・カメラ・輪郭線 (Freestyle) 込み (1 unit = 1 mm) |
+| `cdwatch.blend` | 本体。部品ごとに別オブジェクト、マテリアル・質感の画像・照明・カメラ込み (1 unit = 1 mm) |
 | `cdwatch.glb` | Web / AR 用 (実寸 m)。分解と組み立てのアニメーション `Explode` (10 秒) 入り |
 | `viewer.html` | スライダーで分解・組み立てができる 3D ビューア (1ファイル完結、オフライン可) |
 | `viewer_src/` | ビューアのソース |
 | `renders/` | レンダリング画像 (`Illust_96` はイラストと同じ視点。番号はフレーム) |
-| `build_cdwatch.py`, `studio.py`, `render.py`, `layout.json` | モデルの再生成とレンダリング (`layout.json` はイラストから逆算したカメラと部品の姿勢) |
+| `build_cdwatch.py`, `textures.py`, `studio.py`, `render.py`, `layout.json` | モデルの再生成とレンダリング (`layout.json` はイラストから逆算したカメラと部品の姿勢) |
 
 再生成: `pip install bpy scipy pillow` → `python build_cdwatch.py && python render.py renders 48`
+
+## 質感
+
+- 擦り傷・ヘアライン・旋盤目・シボ・基板の配線・映り込みの照明は `textures.py` が作る画像 (`textures/`)。`*_n` が凹凸、`*_r` が粗さ。
+- 強さは `build_cdwatch.py` の `SURF` (種類, 1枚で覆う mm, 凹凸の強さ) で変える。
+- CD の虹は見る向きで回る (Blender とビューアのみ。`cdwatch.glb` では固定)。
+- アニメ調の黒い輪郭線: Blender はレンダープロパティの Freestyle、ビューアは「アニメ線」。
 
 ## 動かす
 
@@ -22,5 +29,6 @@
 
 - 大きさ: 開口部を 44 x 54 mm と仮定。
 - 裏側、バンドの全体、レーザー部品がしまわれる位置 (左側面のふた)。
+- 基板の配線とチップの型番 (CDW-801 など) は架空。
 - キーの文字: 絵では大半が読めないので、読み取れる字に近いものを置いた。
 - 絵の寸法どおりだと、CD の中心は回転軸の真上まで入らず、中の部品とも高さが重なる。閉じたときは軸から約 9 mm 奥にずれ、軸や基板と一部重なった状態で収まっている (外からは見えない)。

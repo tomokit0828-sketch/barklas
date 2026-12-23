@@ -28,6 +28,8 @@ def cd_texture(n=1024):
     im[r > .985] = (205, 214, 214); im[r < .345] = (150, 152, 176); im[(r < .345) & (r > .33)] = (60, 60, 80); im[(r < .215) & (r > .205)] = (60, 60, 80); im[(r < .29) & (r > .284)] = (100, 100, 126)
     Image.fromarray(im.astype('uint8')).resize((768, 768), 3).save(P_('textures/cd.png'))
 cd_texture()
+_pk = json.load(open(P_('layout.json')))['pose']['Pickup']; _n = np.array(Matrix.Rotation(np.linalg.norm(_pk['rv']), 3, Vector(_pk['rv'])))@np.array([-1, 0, 0.]); _v = CC-np.array(_pk['pos']); _v /= np.linalg.norm(_v); PLATE = tuple(2*(_n@_v)*_n-_v)
+exec(open(P_('textures.py')).read()); surface_textures(); pcb_texture(); lcd_texture(); ENV = studio_env()
 
 # ───────── マテリアル
 lin = lambda c: [((v/255+.055)/1.055)**2.4 if v/255 > .04 else v/255/12.92 for v in c]
@@ -36,13 +38,13 @@ def mat(name, color, metal=0., rough=.5, **kw):
     b.inputs['Base Color'].default_value = (*c, 1); m.diffuse_color = (*c, 1); b.inputs['Metallic'].default_value = metal; b.inputs['Roughness'].default_value = rough
     for k, v in kw.items(): b.inputs[k.replace('_', ' ')].default_value = v
     return m
-CHROME = mat('Chrome', (238, 240, 246), 1, .06); PANEL = mat('Panel_BlueGrey', (166, 168, 202), .25, .42); DARK = mat('Dark_Plastic', (52, 52, 66), 0, .45); BLACK = mat('Black', (16, 16, 22), 0, .5)
-WALL = mat('Inner_Wall', (92, 92, 124), .2, .5); DECK = mat('Deck_Grey', (164, 166, 180), .3, .42); PLATE = mat('Platter_Grey', (182, 186, 200), .4, .36); BRKT = mat('Bracket', (196, 192, 192), .3, .4)
-GOLD = mat('Gear_Brass', (236, 186, 84), .75, .32); SILVER = mat('Gear_Steel', (190, 204, 226), .9, .28); BATT = mat('Battery', (150, 160, 180), .75, .3); PCB = mat('PCB_Green', (38, 112, 66), 0, .45); PAD = mat('Solder', (206, 226, 198), .4, .4)
+CHROME = mat('Chrome', (226, 229, 235), 1, .06); PANEL = mat('Panel_BlueGrey', (138, 142, 164), .85, .34); DARK = mat('Dark_Plastic', (34, 34, 40), 0, .5); BLACK = mat('Black', (16, 16, 22), 0, .5)
+WALL = mat('Inner_Wall', (92, 92, 124), .2, .5); DECK = mat('Deck_Grey', (150, 153, 164), .9, .4); PLATE = mat('Platter_Grey', (186, 190, 200), 1, .3); BRKT = mat('Bracket', (196, 194, 190), 1, .34)
+GOLD = mat('Gear_Brass', (222, 172, 84), 1, .3); SILVER = mat('Gear_Steel', (196, 204, 216), 1, .28); BATT = mat('Battery', (186, 190, 200), 1, .28); PCB = mat('PCB_Green', (38, 112, 66), 0, .4, Coat_Weight=.7, Coat_Roughness=.16); PAD = mat('Solder', (214, 216, 214), 1, .24)
 RED = mat('Red', (176, 30, 34), 0, .4); WIRE_R = mat('Wire_Red', (170, 34, 34), 0, .45); WIRE_W = mat('Wire_White', (226, 218, 208), 0, .5); ORANGE = mat('Orange', (232, 126, 44), 0, .5); YEL = mat('Component_Cream', (222, 206, 130), 0, .5); BROWN = mat('Component_Brown', (128, 62, 46), 0, .5)
-KEYB = mat('Keypad_Base', (72, 74, 106), 0, .5); KEY = mat('Key', (178, 184, 196), 0, .45); INK = mat('Ink', (30, 30, 42), 0, .6); FRAME = mat('LCD_Frame', (150, 154, 160), .3, .4); PINS = mat('Pins', (170, 128, 96), .7, .35)
-LCDG = mat('LCD_Green', (132, 172, 142), 0, .4); COIL = mat('Coil_Wire', (120, 92, 82), .6, .4); GLASS = mat('Protector_Glass', (255, 255, 255), 0, .02, Transmission_Weight=1., IOR=1.45)
-CDM = mat('CD_Rainbow', (200, 210, 210), .25, .22, Coat_Weight=1., Coat_Roughness=.04); nt = CDM.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(P_('textures/cd.png')); t.image.pack(); nt.links.new(t.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
+KEYB = mat('Keypad_Base', (58, 60, 82), 0, .5); KEY = mat('Key', (184, 187, 194), 0, .45); INK = mat('Ink', (30, 30, 42), 0, .6); FRAME = mat('LCD_Frame', (142, 146, 152), .8, .36); PINS = mat('Pins', (170, 128, 96), .7, .35)
+LCDG = mat('LCD_Green', (132, 172, 142), 0, .35, Coat_Weight=1., Coat_Roughness=.05); COIL = mat('Coil_Wire', (120, 92, 82), .6, .4); GLASS = mat('Protector_Glass', (255, 255, 255), 0, .02, Transmission_Weight=1., IOR=1.45)
+CDM = mat('CD_Rainbow', (200, 210, 210), .85, .2, Coat_Weight=1., Coat_Roughness=.03); nt = CDM.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(P_('textures/cd.png')); t.image.pack(); nt.links.new(t.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
 
 # ───────── 形の道具
 def add(name, V, F, m, angle=35, uv=None, loc=(0, 0, 0)):
@@ -135,7 +137,7 @@ def gear(name, p, r, nt, z, h, m, tooth=.75, hole=.0):
     for i in range(nt):
         a = 2*pi*i/nt; w = 2*pi/nt; P += [((r-tooth)*math.cos(a+w*f), (r-tooth)*math.sin(a+w*f)) if q == 0 else (r*math.cos(a+w*f), r*math.sin(a+w*f)) for f, q in ((-.27, 0), (-.15, 1), (.15, 1), (.27, 0))]
     o = [prism('g', P, z, z+h, m, .06, seg=1), cyl('g', (0, 0), r*.24, z+h-.02, z+h+.35, m, 24, .1), cyl('g', (0, 0), r*.80, z+h-.02, z+h+.07, m, 48, .05)]
-    s = box('g', (0, 0, z+h+.36), (r*.36, .22, .06), INK, 0, .6); o.append(s); g = join(name, o); g.location = (p[0], p[1], 0); return g
+    s = box('g', (0, 0, z+h+.36), (r*.40, r*.075, .06), INK, 0, .6); o.append(s); g = join(name, o); g.location = (p[0], p[1], 0); return g
 zg = Zf+.75; G = {}
 G['Gear_Gold_L'] = gear('Gear_Gold_L', at(853, 437, zg+1.9), 6.4, 32, zg+1.1, .8, GOLD); G['Gear_Steel'] = gear('Gear_Steel', at(700, 513, zg+.9), 4.3, 22, zg+.2, .7, SILVER); G['Gear_Gold_M'] = gear('Gear_Gold_M', at(1010, 540, zg+.9), 4.9, 24, zg+.2, .75, GOLD); G['Gear_Gold_S'] = gear('Gear_Gold_S', at(862, 570, zg+.9), 2.5, 9, zg+.2, .8, GOLD, .7)
 sp = at(742, 652, zg+.5); a = np.linspace(0, 5*2*pi, 260); ra = .7+4.2*(a/a[-1])**1.15; tube('Hairspring', np.column_stack([ra*np.cos(a), ra*np.sin(a), np.full(260, zg+.45)]), .15, INK, 6, (*sp, 0)); cyl('Hairspring_Post', sp, .55, zg, zg+.9, SILVER, 20)
@@ -204,6 +206,47 @@ c0 = np.array([12.8, 19.]); a = np.linspace(0, 3.6*2*pi, 150); ra = 3.7-2.1*a/a[
 for i, q in enumerate((le, sw, lo)): tube(f'Pickup_Coil_{i}', q, .24, COIL, 8).data.transform(Mq)
 cur = root
 
+# チップの刻印 (架空の型番)
+cur = CASE
+for nme, s, sz in (('Chip_Main', 'CDW-801', 1.15), ('Chip_2', '27C', .9), ('Chip_3', 'R2', .8)):
+    q = bpy.data.objects[nme]; v = np.array([w_.co for w_ in q.data.vertices]); c = (v.min(0)+v.max(0))/2; text(nme+'_Mark', s, sz, mat('Chip_Print', (150, 152, 156), 0, .6) if nme == 'Chip_Main' else bpy.data.materials['Chip_Print'], T3(c[0], c[1], v[:, 2].max()+.005)@Matrix.Rotation(r1, 4, 'Z'))
+cur = root
+
+# ───────── 質感: UV (箱投影 / 円筒 / 基板は真上から) と画像
+SURF = {'Chrome': ('polish', 34, .3), 'Panel_BlueGrey': ('brushed', 15, .5), 'Deck_Grey': ('brushed', 22, .5), 'Bracket': ('brushed', 9, .5), 'LCD_Frame': ('brushed', 18, .45), 'Platter_Grey': ('turned', 7, .6), 'Gear_Brass': ('turned', 4, .7), 'Gear_Steel': ('turned', 4, .7), 'Battery': ('turned', 5, .5), 'Dark_Plastic': ('grain', 6, .55), 'Black': ('grain', 6, .5), 'Keypad_Base': ('grain', 6, .7), 'Key': ('grain', 6, .4), 'Inner_Wall': ('grain', 7, .6)}
+PCB_BOX = (-22, -27, 44, 54); POLAR = {'turned'}
+for o in [o for o in col.objects if o.type == 'MESH']:
+    me = o.data; mn = me.materials[0].name
+    if mn in ('CD_Rainbow',): continue
+    kind, tile, _ = SURF.get(mn, (None, 10, 0)); co = np.array([v.co for v in me.vertices]); vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi); uv = np.zeros((len(vi), 2)); ctr = (co.min(0)+co.max(0))/2; Rm_ = np.hypot(*(co-ctr)[:, :2].T).max()*1.02
+    for f in me.polygons:
+        i = np.arange(f.loop_start, f.loop_start+f.loop_total); q = co[vi[i]]; n = f.normal; ax = int(np.argmax([abs(n.x), abs(n.y), abs(n.z)]))
+        if mn == 'PCB_Green' and o.name.startswith('PCB'): uv[i] = (q[:, :2]-PCB_BOX[:2])/PCB_BOX[2:]
+        elif mn == 'PCB_Green': uv[i] = (q[:, :2]*.9-PCB_BOX[:2])/PCB_BOX[2:]
+        elif mn == 'LCD_Green': uv[i] = q[:, :2]/[37.4, 21.4]+.5
+        elif kind in POLAR and ax == 2:
+            uv[i] = (q[:, :2]-ctr[:2])/(2*Rm_)+.5
+        elif kind in POLAR: uv[i] = np.column_stack([.72+q[:, 2]/(2*Rm_), np.full(len(i), .5)])
+        else: uv[i] = (q[:, [1, 2]] if ax == 0 else q[:, [0, 2]] if ax == 1 else q[:, [0, 1]])/tile
+    l = me.uv_layers.get('UV') or me.uv_layers.new(name='UV'); l.data.foreach_set('uv', uv.ravel())
+def image(nt, f, data=True):
+    t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(P_('textures', f), check_existing=True); t.image.pack()
+    if data: t.image.colorspace_settings.name = 'Non-Color'
+    return t
+for mn, (kind, _, k_) in SURF.items():
+    nt = bpy.data.materials[mn].node_tree; b = nt.nodes['Principled BSDF']; t = image(nt, kind+'_r.png'); s_ = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t.outputs[0], s_.inputs[0]); nt.links.new(s_.outputs[1], b.inputs['Roughness']); t = image(nt, kind+'_n.png'); nm = nt.nodes.new('ShaderNodeNormalMap'); nm.inputs['Strength'].default_value = k_; nt.links.new(t.outputs[0], nm.inputs['Color']); nt.links.new(nm.outputs[0], b.inputs['Normal'])
+for mn, f in (('PCB_Green', 'pcb.png'), ('LCD_Green', 'lcd.png')): nt = bpy.data.materials[mn].node_tree; nt.links.new(image(nt, f, False).outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
+
+# 内部の高さの地図 (ビューアで、低い所ほど影を濃くするために使う)
+from mathutils.bvhtree import BVHTree
+dg = bpy.context.evaluated_depsgraph_get(); V_, F_ = [], []; HX, HY = 110, 135
+for o in CASE.children:
+    if o.type == 'MESH' and not o.name.startswith(('Band', 'Lug')): M = o.matrix_basis; n = len(V_); V_ += [M@v.co for v in o.data.vertices]; F_ += [[n+i for i in f.vertices] for f in o.data.polygons]
+bv = BVHTree.FromPolygons(V_, F_); H = np.full((HY, HX), -10.)
+for j in range(HY):
+    for i in range(HX): h = bv.ray_cast(Vector((-22+(i+.5)*.4, 27-(j+.5)*.4, 5)), Vector((0, 0, -1)))[0]; H[j, i] = h.z if h else -10
+Image.fromarray(np.dstack([np.clip((gf(H, s, mode='nearest')+12)/12*255, 0, 255) for s in (1.6, 4.5, 9)]).astype('uint8')).save(P_('textures/height.png'))
+
 # ───────── 組み立て姿勢と分解姿勢 (分解はイラストから逆算)
 Q = lambda rv: (lambda q: Quaternion((q[3], q[0], q[1], q[2])))(Ro.from_rotvec(rv).as_quat()); E = LAY['pose']; I_ = Quaternion((1, 0, 0, 0))
 cdx = un(1585, 1315, -10.5); plateR = Quaternion(Matrix(((0, 0, -1), (-1, 0, 0), (0, 1, 0))).to_quaternion())
@@ -230,6 +273,11 @@ merge_anims(P_('cdwatch.glb'))
 # Blender では歯車と CD も回る (glb には入れない)
 for o, k in [(G['Gear_Gold_L'], 1.), (G['Gear_Steel'], -32/22), (G['Gear_Gold_S'], -32/9), (G['Gear_Gold_M'], 32/24), (disc, 6.545)]: d = o.driver_add('rotation_euler', 2).driver; d.type = 'SCRIPTED'; d.expression = f'frame*{.03*k:.5f}'; assert d.is_simple_expression
 nt = GLASS.node_tree; nt.nodes.clear(); g = nt.nodes.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = 0; tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader'); fr = nt.nodes.new('ShaderNodeValue'); fr.outputs[0].default_value = .07; o_ = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(fr.outputs[0], mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(g.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o_.inputs[0])
+for mn, a_ in (('Gear_Brass', .75), ('Gear_Steel', .75), ('Platter_Grey', .8), ('Battery', .6), ('CD_Rainbow', .85)):
+    nt = bpy.data.materials[mn].node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Anisotropic'].default_value = a_; tg = nt.nodes.new('ShaderNodeTangent'); tg.direction_type = 'RADIAL'; tg.axis = 'Z'; nt.links.new(tg.outputs[0], b.inputs['Tangent'])
+b = CDM.node_tree.nodes['Principled BSDF']; b.inputs['Metallic'].default_value = .62; b.inputs['Coat Weight'].default_value = .5; b.inputs['Roughness'].default_value = .24
+nt = CDM.node_tree; tx = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); N = nt.nodes.new; u_ = N('ShaderNodeUVMap'); ge = N('ShaderNodeNewGeometry'); sx = N('ShaderNodeSeparateXYZ'); ma = N('ShaderNodeMath'); ma.operation = 'MULTIPLY_ADD'; ma.inputs[1].default_value = 2.6; ma.inputs[2].default_value = 2.6*.414; vr = N('ShaderNodeVectorRotate'); vr.rotation_type = 'Z_AXIS'; vr.inputs['Center'].default_value = (.5, .5, 0)
+for a_, b_ in ((ge.outputs['Incoming'], sx.inputs[0]), (sx.outputs[0], ma.inputs[0]), (ma.outputs[0], vr.inputs['Angle']), (u_.outputs[0], vr.inputs['Vector']), (vr.outputs[0], tx.inputs[0])): nt.links.new(a_, b_)      # 見る向きで虹が回る
 exec(open(P_('studio.py')).read())
 bpy.context.preferences.filepaths.save_version = 0; bpy.ops.wm.save_as_mainfile(filepath=P_('cdwatch.blend'), compress=True)
 nan = sum(int(np.isnan(np.array([v.co for v in o.data.vertices])).any()) for o in col.objects if o.type == 'MESH')

@@ -3,34 +3,50 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import glb from '/tmp/cdw_view.glb';      // prepare.mjs の出力。esbuild の binary ローダーで埋め込む
-import cdURL from '../textures/cd.png'; import layout from '../layout.json';
+import cdURL from '../textures/cd.png'; import envURL from '../textures/env.png'; import hURL from '../textures/height.png'; import pcbURL from '/tmp/cdw_tex/pcb.webp'; import lcdURL from '/tmp/cdw_tex/lcd.webp';
+import poN from '/tmp/cdw_tex/polish_n.webp'; import poR from '/tmp/cdw_tex/polish_r.webp'; import brN from '/tmp/cdw_tex/brushed_n.webp'; import brR from '/tmp/cdw_tex/brushed_r.webp'; import tuN from '/tmp/cdw_tex/turned_n.webp'; import tuR from '/tmp/cdw_tex/turned_r.webp'; import grN from '/tmp/cdw_tex/grain_n.webp'; import grR from '/tmp/cdw_tex/grain_r.webp'; import layout from '../layout.json';
 
 async function main() {
 const $ = (id) => document.getElementById(id), stage = $('stage'), renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NoToneMapping; stage.prepend(renderer.domElement);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-const scene = new THREE.Scene(); scene.background = new THREE.Color('#ffffff'); const camera = new THREE.PerspectiveCamera(20, 1, .02, 4);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#d8dbe1'); const camera = new THREE.PerspectiveCamera(20, 1, .02, 4);
 const B = (x, y, z) => new THREE.Vector3(x, z, -y).multiplyScalar(.001);       // Blender (mm, Z が上) → three (m, Y が上)
 
-// 映り込み: アニメの金属のような帯 (studio.py の BAND と同じ)
-const BAND = [[0, 40, 38, 60], [.07, 120, 124, 184], [.12, 232, 242, 250], [.17, 214, 228, 242], [.20, 124, 128, 190], [.29, 84, 84, 124], [.36, 170, 174, 214], [.44, 226, 232, 246], [.485, 16, 15, 26], [.535, 14, 13, 24], [.56, 134, 140, 196], [.60, 206, 226, 240], [.63, 252, 254, 255], [.71, 250, 253, 255], [.745, 172, 178, 222], [.80, 196, 222, 236], [.84, 250, 253, 255], [.93, 252, 254, 255], [1, 196, 200, 232]];
-const pm = new THREE.PMREMGenerator(renderer), env = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 4; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 1024, 0); BAND.forEach(([p, ...k]) => l.addColorStop(p, `rgb(${k})`)); g.fillStyle = l; g.fillRect(0, 0, 1024, 4);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Scene();
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(5, 64, 48), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { t: { value: t }, a: { value: B(-350, -350, 870) } }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; uniform vec3 a; uniform sampler2D t; void main(){ gl_FragColor = vec4(texture2D(t, vec2(dot(normalize(p), a) * .5 + .5, .5)).rgb, 1.); }' })));
-  return pm.fromScene(s, 0, .1, 20).texture; })();
+const img = (u) => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ng(new Error('image')); i.src = u; });
+const tex = async (u, color, repeat) => { const x = new THREE.Texture(await img(u)); if (color) x.colorSpace = THREE.SRGBColorSpace; x.flipY = false; if (repeat) x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; x.needsUpdate = true; return x; };
+
+// 映り込み: textures.py の studio_env (明るさ = 画素の2乗 x 4)。Blender と同じ照明
+const pm = new THREE.PMREMGenerator(renderer), envT = await tex(envURL); envT.wrapS = THREE.RepeatWrapping; envT.generateMipmaps = false; envT.minFilter = THREE.LinearFilter;
+const env = (() => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.SphereGeometry(5, 64, 48), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { t: { value: envT } }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; uniform sampler2D t; void main(){ vec3 d = normalize(p); vec3 c = texture2D(t, vec2(atan(-d.z, d.x) / 6.2831853 + .5, acos(clamp(d.y, -1., 1.)) / 3.14159265)).rgb; gl_FragColor = vec4(c * c * 4., 1.); }' })));
+  return pm.fromScene(s, 0, .1, 20, { size: 512 }).texture; })();
 const soft = (() => { const s = new THREE.Scene(); s.background = new THREE.Color(.74, .75, .79); return pm.fromScene(s).texture; })(); scene.environment = soft;
 const key = new THREE.DirectionalLight('#ffffff', 1.5); key.position.copy(B(-135, 150, 300)); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -.1, right: .1, top: .1, bottom: -.1, near: .1, far: .6 }); key.shadow.bias = -.0004; key.shadow.normalBias = .0002; scene.add(key);
 
-const img = (u) => new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = u; });
-const cdT = new THREE.Texture(await img(cdURL)); cdT.colorSpace = THREE.SRGBColorSpace; cdT.flipY = false; cdT.anisotropy = 8; cdT.needsUpdate = true;
+const [cdT, hT, pcbT, lcdT, ...sf] = await Promise.all([tex(cdURL, 1), tex(hURL), tex(pcbURL, 1), tex(lcdURL, 1), ...[poN, poR, brN, brR, tuN, tuR, grN, grR].map((u) => tex(u, 0, 1))]);
+const SURF = { polish: [sf[0], sf[1]], brushed: [sf[2], sf[3]], turned: [sf[4], sf[5]], grain: [sf[6], sf[7]] }, KIND = { Chrome: ['polish', .3], Panel_BlueGrey: ['brushed', .4], Deck_Grey: ['brushed', .5], Bracket: ['brushed', .4], LCD_Frame: ['brushed', .4], Platter_Grey: ['turned', .5], Gear_Brass: ['turned', .55], Gear_Steel: ['turned', .55], Battery: ['turned', .4], Dark_Plastic: ['grain', .5], Black: ['grain', .45], Keypad_Base: ['grain', .6], Key: ['grain', .35], Inner_Wall: ['grain', .5] };
+// 円板の光の筋: 接線方向を画像にする
+const ring = (() => { const n = 128, d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = x - n / 2 + .5, b = y - n / 2 + .5, l = Math.hypot(a, b), i = (y * n + x) * 4; d[i] = 127.5 - 127.5 * b / l; d[i + 1] = 127.5 + 127.5 * a / l; d[i + 2] = d[i + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+// 内部の奥まった所の影 (高さの地図から) と、見る向きで回る CD の虹
+const U = { hT: { value: hT }, sp: { value: 0 } };
+const shade = (m, cd) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz * 1000.;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform sampler2D hT; uniform float sp;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      { vec2 q = vec2((vW.x + 22.) / 44., (vW.z + 27.) / 54.); vec2 e = smoothstep(vec2(-.01), vec2(.01), q) * smoothstep(vec2(-.01), vec2(.01), 1. - q); float in_ = e.x * e.y * step(vW.y, -.6) * smoothstep(-13.4, -12.8, vW.y);
+        vec3 h = max(texture2D(hT, q).rgb * 12. - 12. - vW.y, 0.); float ao = 1. / (1. + .30 * h.r + .16 * h.g + .10 * h.b); ao = mix(1., ao, in_); reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= ao; }`);
+    if (cd) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `{ vec3 V = normalize(cameraPosition * 1000. - vW); float a = sp + (V.x + .414) * 2.6; vec2 q = vMapUv - .5; float r = length(q) * 2.; if (r > .34) q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q; diffuseColor *= texture2D(map, q + .5); }`); }; m.customProgramCacheKey = () => (cd ? 'cd' : 'in'); };
 const gltf = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), ''), model = gltf.scene; scene.add(model);
-const line = new THREE.LineBasicMaterial({ color: '#14131f' }), meshes = []; model.traverse((o) => { if (o.isMesh) meshes.push(o); });
-for (const o of meshes) { const m = o.material, n = m.name; o.castShadow = n !== 'Protector_Glass'; o.receiveShadow = true;
-  if (/^(Chrome|Gear_|Battery)/.test(n)) { m.envMap = env; if (n !== 'Chrome') m.envMapIntensity = .95; }
-  if (n === 'CD_Rainbow') { m.map = cdT; m.color.set('#ffffff'); m.metalness = .1; }
-  if (n === 'Protector_Glass') { o.material = new THREE.MeshPhysicalMaterial({ color: '#cfd8f0', transparent: true, opacity: .16, roughness: .02, envMap: env, depthWrite: false }); continue; }
-  if (/Solder|Label|Mark/.test(o.name)) continue;
-  o.add(new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 40), line)); }      // 黒い輪郭線
+const line = new THREE.LineBasicMaterial({ color: '#14131f' }), meshes = [], lines = [], done = new Map(); model.traverse((o) => { if (o.isMesh) meshes.push(o); });
+for (const o of meshes) { const n = o.material.name; o.castShadow = n !== 'Protector_Glass'; o.receiveShadow = true;
+  if (!done.has(n)) { const m = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(m, o.material); m.defines = { STANDARD: '', PHYSICAL: '' }; if (o.material.isMeshPhysicalMaterial) { m.clearcoat = o.material.clearcoat; m.clearcoatRoughness = o.material.clearcoatRoughness; } done.set(n, m);
+    const [k, s] = KIND[n] || []; if (k) { [m.normalMap, m.roughnessMap] = SURF[k]; m.normalScale = new THREE.Vector2(s, -s); m.roughness = 1; }
+    if (m.metalness > .3 || m.clearcoat) m.envMap = env;
+    if (k === 'turned') { m.anisotropy = .75; m.anisotropyMap = ring; }
+    if (n === 'PCB_Green') { m.map = pcbT; m.color.set('#fff'); } if (n === 'LCD_Green') { m.map = lcdT; m.color.set('#fff'); }
+    if (n === 'CD_Rainbow') { m.map = cdT; m.color.set('#fff'); m.metalness = .62; m.roughness = .24; m.clearcoat = .5; m.clearcoatRoughness = .03; m.anisotropy = .85; m.anisotropyMap = ring; }
+    if (n === 'Protector_Glass') done.set(n, new THREE.MeshPhysicalMaterial({ color: '#cfd8f0', transparent: true, opacity: .10, roughness: .02, envMap: env, envMapIntensity: 1.6, depthWrite: false })); else shade(m, n === 'CD_Rainbow'); }
+  o.material = done.get(n); if (n === 'Protector_Glass' || /Solder|Label|Mark/.test(o.name)) continue;
+  const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 40), line); l.visible = false; o.add(l); lines.push(l); }      // 黒い輪郭線 (切り替え)
+let ink = false; $('ink').onclick = () => { ink = !ink; lines.forEach((l) => { l.visible = ink; }); $('ink').setAttribute('aria-pressed', ink); };
 
 // 液晶: 分解中は絵と同じ無地、組み立てると曲の番号と経過時間
 const lc = document.createElement('canvas'); lc.width = 728; lc.height = 408; const lg = lc.getContext('2d'), lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; let shown = '';
@@ -63,7 +79,7 @@ const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; rendere
 new ResizeObserver(fit).observe(stage); fit(); $('load').remove(); document.body.dataset.ready = '1'; let last = performance.now();
 renderer.setAnimationLoop((ms) => { const dt = Math.min(.1, (ms - last) / 1000); last = ms;
   if (e !== goalE) { const d = dt / 3.2; e = goalE > e ? Math.min(goalE, e + d) : Math.max(goalE, e - d); setE(); $('t').value = e * 1000; }
-  if (spin) { clock += dt; for (const [o, k] of G) o.rotation.y = clock * .7 * k; if (e < .12) disc.rotation.y = -clock * 5; } drawLCD(clock);
+  if (spin) { clock += dt; for (const [o, k] of G) o.rotation.y = clock * .7 * k; if (e < .12) { disc.rotation.y -= dt * 5; U.sp.value = disc.rotation.y; } } drawLCD(clock);
   if (goal) { const k = 1 - Math.exp(-dt * 5), a = camera.position.clone().sub(controls.target), b = goal.p.clone().sub(goal.c), l = a.length() + (b.length() - a.length()) * k; controls.target.lerp(goal.c, k); a.normalize().lerp(b.normalize(), k); if (a.length() < .05) a.x += .1; camera.position.copy(controls.target).add(a.setLength(l)); if (camera.position.distanceTo(goal.p) < .0005) goal = null; }
   controls.update(); renderer.render(scene, camera); tags(); });
 window.__cd = { model, camera, controls, get e() { return e; }, get settled() { return !goal && e === goalE; }, gear: () => G[0][0].rotation.y, pos: (n) => model.getObjectByName(n).position.toArray() };
