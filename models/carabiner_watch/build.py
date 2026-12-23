@@ -287,18 +287,27 @@ def mat(name, hexc, rough=.4, metal=0, coat=0, emit=0, alpha=1, vcol=False, spec
     if vcol:
         a = m.node_tree.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; m.node_tree.links.new(a.outputs['Color'], b.inputs['Base Color'])
     return m
-PEARL = mat('Pearl_Lavender', '9C90C6', .36, .35, .35, vcol=True)
+PEARL = mat('Metal_Lavender', '9C90C6', .27, 1, .15, vcol=True)
 RUB = mat('Rubber_DarkPurple', '22134A', .55, spec=.25); PLT = mat('Faceplate_Purple', '24124F', .45, spec=.3); BLK = mat('Gap_Black', '08060E', .7)
-BTNM = mat('Button_PearlWhite', 'D3CADF', .32, .1, .3); INK = mat('Ink_Black', '050506', .6, spec=.15); WHT = mat('Print_White', 'E4DDF5', .5)
-TEAL = mat('Bezel_Teal', '2C4A5A', .5, spec=.25); NAVY = mat('Bezel_Navy', '17224A', .5, spec=.25); LIME = mat('LCD_Lime', '98D010', .5, emit=.15, spec=.2); LIMD = mat('LCD_LimeShade', '6FA00E', .5)
-RINGM = mat('Bezel_Silver', 'C3D2E2', .35, .3); GLASS = mat('Crystal', '000000', .04, alpha=.04, spec=.3)
-STL = mat('Stainless', 'B9B6AF', .34, 1); STLD = mat('Stainless_Etch', '6E6A64', .55, .8); SCR = mat('Screw_Steel', 'D0CEC8', .25, 1); TMXM = mat('Logo_Recess', '1E1638', .6, spec=.2)
+BTNM = mat('Button_PearlWhite', 'D6CEE4', .3, .75, .2); INK = mat('Ink_Black', '050506', .6, spec=.15); WHT = mat('Print_White', 'E4DDF5', .5)
+TEAL = mat('Bezel_Teal', '2C4A5A', .5, spec=.25); NAVY = mat('Bezel_Navy', '17224A', .4, .5, spec=.25); LIME = mat('LCD_Lime', '98D010', .5, emit=.15, spec=.2); LIMD = mat('LCD_LimeShade', '6FA00E', .5)
+RINGM = mat('Bezel_Silver', 'C3D2E2', .25, .9); GLASS = mat('Crystal', '000000', .04, alpha=.04, spec=.3)
+STL = mat('Stainless', 'C4C1BA', .26, 1); STLD = mat('Stainless_Etch', '6E6A64', .55, .8); SCR = mat('Screw_Steel', 'D0CEC8', .25, 1); TMXM = mat('Logo_Recess', '1E1638', .6, spec=.2)
+def brushed(m, stretch, bump, r0, r1, rot):
+    """hairline grain: stretched noise drives bump and roughness (Blender only, glTF keeps the plain metal)"""
+    t = m.node_tree; N = t.nodes.new; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
+    co = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.vector_type = 'TEXTURE'; mp.inputs['Rotation'].default_value = (0, 0, rot); mp.inputs['Scale'].default_value = stretch
+    n1 = N('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 1; n1.inputs['Detail'].default_value = 3
+    mr = N('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = .3; mr.inputs['From Max'].default_value = .7; mr.inputs['To Min'].default_value = r0; mr.inputs['To Max'].default_value = r1
+    bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .05
+    for a, c in ((co.outputs['Object'], mp.inputs['Vector']), (mp.outputs['Vector'], n1.inputs['Vector']), (n1.outputs[0], mr.inputs['Value']), (n1.outputs[0], bp.inputs['Height']),
+                 (mr.outputs[0], b.inputs['Roughness']), (bp.outputs[0], b.inputs['Normal'])): t.links.new(a, c)
 from mathutils import noise
 def marble(co):
-    A, B, C = lin('655C90'), lin('9188B8'), lin('BDB5D8'); o = []
+    A, B, C = lin('7A6FAC'), lin('A399CF'), lin('CBC3EA'); o = []
     for p in co:
         q = Vector((p[0]*.3, p[1]*.3, p[2]*.3)); w = noise.noise_vector(q*.8)*1.3
-        t = .52+.42*noise.fractal(q+w, 1, 2, 4); t = min(max(t, 0), 1); o.append(A+(B-A)*t*2 if t < .5 else B+(C-B)*(t-.5)*2)
+        t = .52+.36*noise.fractal(q+w, 1, 2, 4); t = min(max(t, 0), 1); o.append(A+(B-A)*t*2 if t < .5 else B+(C-B)*(t-.5)*2)
     return np.array(o)
 
 # ---------- parts ----------
@@ -429,7 +438,18 @@ ROOT.scale = (.001,)*3
 bpy.ops.export_scene.gltf(filepath=OUT+'/carabiner_watch.glb', export_format='GLB', use_selection=True, export_yup=True)
 ROOT.scale = (1, 1, 1)
 w = bpy.data.worlds.new('Studio'); sc.world = w; w.use_nodes = True
-bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.9, .92, 1, 1); bg.inputs[1].default_value = .8
+brushed(PEARL, (5, .16, .16), .22, .2, .36, math.radians(26)); brushed(STL, (6, .12, .12), .15, .2, .34, 0)
+# studio of soft light bands for the metal to reflect; the camera itself sees a plain backdrop
+t = w.node_tree; bg = next(n for n in t.nodes if n.type == 'BACKGROUND'); N = t.nodes.new
+co, vr, sp, mr, rp, lp, b2, ms = [N('ShaderNode'+k) for k in ('TexCoord', 'VectorRotate', 'SeparateXYZ', 'MapRange', 'ValToRGB', 'LightPath', 'Background', 'MixShader')]
+vr.rotation_type = 'Z_AXIS'; vr.inputs['Angle'].default_value = math.radians(55); mr.inputs['From Min'].default_value = -1
+el = rp.color_ramp.elements
+while len(el) > 1: el.remove(el[-1])
+for i, (p, v) in enumerate(((0, .25), (.12, 1), (.2, 1), (.27, .08), (.38, .15), (.45, .5), (.55, .55), (.62, .1), (.72, .07), (.79, 1), (.88, 1), (.95, .13))):
+    e = el[0] if i == 0 else el.new(p); e.position = p; e.color = (v*.96, v*.97, v, 1)
+bg.inputs[1].default_value = 1.6; b2.inputs[0].default_value = (.72, .74, .8, 1); out = next(n for n in t.nodes if n.type == 'OUTPUT_WORLD')
+for a, c in ((co.outputs['Generated'], vr.inputs['Vector']), (vr.outputs[0], sp.inputs[0]), (sp.outputs['X'], mr.inputs['Value']), (mr.outputs[0], rp.inputs[0]), (rp.outputs[0], bg.inputs[0]),
+             (lp.outputs['Is Camera Ray'], ms.inputs[0]), (bg.outputs[0], ms.inputs[1]), (b2.outputs[0], ms.inputs[2]), (ms.outputs[0], out.inputs[0])): t.links.new(a, c)
 def look(ob, tgt=(0, 0, 0), up='Y'): ob.rotation_euler = (Vector(tgt)-ob.location).to_track_quat('-Z', up).to_euler()
 def area(n, loc, size, e):
     l = bpy.data.lights.new(n, 'AREA'); l.size = size; l.energy = e; o = bpy.data.objects.new(n, l); o.location = loc; look(o); sc.collection.objects.link(o)
