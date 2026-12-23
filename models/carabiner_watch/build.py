@@ -95,6 +95,12 @@ SIL = Polygon(sil).buffer(0)
 HOLE = blob([(437, 150), (433, 164), (421, 174), (383, 184), (339, 189.5), (283, 190.5), (240, 185.5), (205, 177), (186, 167), (178.5, 155),
              (181.5, 144), (191, 134), (210, 121), (240, 105), (263, 92), (290, 78.5), (313, 67.5), (330, 61), (344, 59), (360, 65),
              (378, 77.5), (400, 97), (417, 115), (430, 133)])
+def fair(poly, sig):
+    """even out the curvature of a closed outline (needed for clean mirror reflections)"""
+    L = poly.exterior.length; n = int(L/.8); c = np.array([poly.exterior.interpolate(i/n, True).coords[0] for i in range(n)])
+    k = np.fft.fftfreq(n, L/n); g = np.exp(-2*(np.pi*k*sig)**2)
+    return Polygon(np.stack([np.fft.ifft(np.fft.fft(c[:, i])*g).real for i in (0, 1)], 1)).buffer(0)
+HOLE = fair(HOLE, 7); SIL = fair(SIL, 4)
 FIN = Polygon(spline([(462, 199), (430, 208), (400, 215), (350, 227), (300, 236), (262, 238.5), (248, 239.5), (241, 245), (238, 262), (227, 296),
                       (206, 324), (176, 345)])+[(184, 356), (300, 340), (480, 215)]).buffer(0).intersection(SIL)
 WEDGE = Polygon(spline([(131.5, 112), (131.5, 128), (129, 142), (120, 153), (104, 160), (80, 170), (60, 182), (44, 197)])+[(30, 180), (110, 100)]).buffer(0).intersection(SIL)
@@ -138,7 +144,7 @@ def H(x, y, side=1):
     Ri = 15+7*G(x, y, 345, 45, 75)+13*G(x, y, 165, 155, 38)
     s = np.clip(do/Ro, 0, 1); fo = A*np.sqrt(np.clip(1-(1-s)**2, 0, 1))
     t = di/Ri; fi = A*(.5*np.sqrt(np.clip(t, 0, 4))+.52*t)
-    h = smin(fo, fi, 2.2)
+    h = smin(fo, fi, 6)
     return np.where(np.minimum(do, di) < 1e-3, 0, np.maximum(h, 0))
 def bev(d, r): e = np.clip(r-d, 0, r); return r-np.sqrt(np.maximum(r*r-e*e, 0))
 
@@ -252,8 +258,8 @@ def solid(name, geom, top, bot, mat, sp=1.6, offs=(), grid=None, r=0, **k):
         for l in L: N.wall(V, l, zt, zb)
         n = len(M.v); M.v += N.v; M.f += [[i+n for i in f] for f in N.f]
     return finish(name, M, mat, **k)
-OFFS = (.12, .5, 1.1, 2, 3.2, 4.8, 7, 9.5)
-def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=2.7, **k):
+OFFS = (.12, .5, 1.1, 2, 3.2, 4.8, 6.6, 8.5)
+def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=1.9, **k):
     """two-sided part following the height field; front/back = (recess polygon, floor height)"""
     M = Mesh(); edge = unary_union([SIL.exterior, HOLE.exterior]).buffer(.12)
     for sg, f, rec in ((1, zf, front), (-1, zb, back)):
@@ -270,7 +276,20 @@ def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=2.7, **k):
                 v, _, ff, _, _, _ = geometry.delaunay_2d_cdt(T, [(i, (i+1) % n) for i in range(n)], [], 1, 1e-5, True)
                 v = np.array([tuple(q) for q in v]); M.patch(v, [t for t in ff], np.full(len(v), sg*float(rec[1])), sg < 0)
             else: M.wall(V, l, sg*z, 0*z)
-    return finish(name, M, mat, **k)
+    ob = finish(name, M, mat, **k); me = ob.data; o = np.array(ob.location)
+    co = np.zeros(len(me.vertices)*3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)+o
+    x, y, z = co[:, 0]/S+OX, OY-co[:, 1]/S, co[:, 2]/S; nr = np.zeros(len(me.vertices)*3); me.vertices.foreach_get('normal', nr); nr = nr.reshape(-1, 3).copy(); e = .05
+    for sg, f in ((1, zf), (-1, zb)):
+        near = unary_union([SIL.exterior, HOLE.exterior]); dd = dist(near, x, y)
+        seam = poly.boundary.difference(edge); ds = dist(seam, x, y) if not seam.is_empty else np.full(len(x), 99.)
+        if sg > 0 and front: ds = np.minimum(ds, dist(front[0].exterior, x, y))
+        if sg < 0 and back: ds = np.minimum(ds, dist(back[0].exterior, x, y))
+        q = (z*sg > .5) & (dd > .3) & (ds > r+.3)
+        gx = (f(x[q]+e, y[q])-f(x[q]-e, y[q]))/(2*e); gy = (f(x[q], y[q]+e)-f(x[q], y[q]-e))/(2*e)
+        nn = np.stack([-gx, gy, np.full(len(gx), 1.)*sg], 1); nr[q] = nn/np.linalg.norm(nn, axis=1)[:, None]
+    lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv); ln = np.array([tuple(c.vector) for c in me.corner_normals])
+    use = np.einsum('ij,ij->i', ln, nr[lv]) > .8; ln[use] = nr[lv][use]; me.normals_split_custom_set(ln.tolist())
+    return ob
 
 # ---------- materials ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -287,27 +306,18 @@ def mat(name, hexc, rough=.4, metal=0, coat=0, emit=0, alpha=1, vcol=False, spec
     if vcol:
         a = m.node_tree.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; m.node_tree.links.new(a.outputs['Color'], b.inputs['Base Color'])
     return m
-PEARL = mat('Metal_Lavender', '9C90C6', .27, 1, .15, vcol=True)
+PEARL = mat('Metal_Lavender', '9C90C6', .045, 1, 0, vcol=True)
 RUB = mat('Rubber_DarkPurple', '22134A', .55, spec=.25); PLT = mat('Faceplate_Purple', '24124F', .45, spec=.3); BLK = mat('Gap_Black', '08060E', .7)
-BTNM = mat('Button_PearlWhite', 'D6CEE4', .3, .75, .2); INK = mat('Ink_Black', '050506', .6, spec=.15); WHT = mat('Print_White', 'E4DDF5', .5)
+BTNM = mat('Button_PearlWhite', 'D6CEE4', .1, .9); INK = mat('Ink_Black', '050506', .6, spec=.15); WHT = mat('Print_White', 'E4DDF5', .5)
 TEAL = mat('Bezel_Teal', '2C4A5A', .5, spec=.25); NAVY = mat('Bezel_Navy', '17224A', .4, .5, spec=.25); LIME = mat('LCD_Lime', '98D010', .5, emit=.15, spec=.2); LIMD = mat('LCD_LimeShade', '6FA00E', .5)
-RINGM = mat('Bezel_Silver', 'C3D2E2', .25, .9); GLASS = mat('Crystal', '000000', .04, alpha=.04, spec=.3)
-STL = mat('Stainless', 'C4C1BA', .26, 1); STLD = mat('Stainless_Etch', '6E6A64', .55, .8); SCR = mat('Screw_Steel', 'D0CEC8', .25, 1); TMXM = mat('Logo_Recess', '1E1638', .6, spec=.2)
-def brushed(m, stretch, bump, r0, r1, rot):
-    """hairline grain: stretched noise drives bump and roughness (Blender only, glTF keeps the plain metal)"""
-    t = m.node_tree; N = t.nodes.new; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED')
-    co = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.vector_type = 'TEXTURE'; mp.inputs['Rotation'].default_value = (0, 0, rot); mp.inputs['Scale'].default_value = stretch
-    n1 = N('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 1; n1.inputs['Detail'].default_value = 3
-    mr = N('ShaderNodeMapRange'); mr.inputs['From Min'].default_value = .3; mr.inputs['From Max'].default_value = .7; mr.inputs['To Min'].default_value = r0; mr.inputs['To Max'].default_value = r1
-    bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = .05
-    for a, c in ((co.outputs['Object'], mp.inputs['Vector']), (mp.outputs['Vector'], n1.inputs['Vector']), (n1.outputs[0], mr.inputs['Value']), (n1.outputs[0], bp.inputs['Height']),
-                 (mr.outputs[0], b.inputs['Roughness']), (bp.outputs[0], b.inputs['Normal'])): t.links.new(a, c)
+RINGM = mat('Bezel_Silver', 'C3D2E2', .12, .9); GLASS = mat('Crystal', '000000', .04, alpha=.04, spec=.3)
+STL = mat('Stainless', 'C9C7C2', .08, 1); STLD = mat('Stainless_Etch', '6E6A64', .55, .8); SCR = mat('Screw_Steel', 'D0CEC8', .08, 1); TMXM = mat('Logo_Recess', '1E1638', .6, spec=.2)
 from mathutils import noise
 def marble(co):
     A, B, C = lin('7A6FAC'), lin('A399CF'), lin('CBC3EA'); o = []
     for p in co:
         q = Vector((p[0]*.3, p[1]*.3, p[2]*.3)); w = noise.noise_vector(q*.8)*1.3
-        t = .52+.36*noise.fractal(q+w, 1, 2, 4); t = min(max(t, 0), 1); o.append(A+(B-A)*t*2 if t < .5 else B+(C-B)*(t-.5)*2)
+        t = .55+.13*noise.fractal(q+w, 1, 2, 4); t = min(max(t, 0), 1); o.append(A+(B-A)*t*2 if t < .5 else B+(C-B)*(t-.5)*2)
     return np.array(o)
 
 # ---------- parts ----------
@@ -438,7 +448,6 @@ ROOT.scale = (.001,)*3
 bpy.ops.export_scene.gltf(filepath=OUT+'/carabiner_watch.glb', export_format='GLB', use_selection=True, export_yup=True)
 ROOT.scale = (1, 1, 1)
 w = bpy.data.worlds.new('Studio'); sc.world = w; w.use_nodes = True
-brushed(PEARL, (5, .16, .16), .22, .2, .36, math.radians(26)); brushed(STL, (6, .12, .12), .15, .2, .34, 0)
 # studio of soft light bands for the metal to reflect; the camera itself sees a plain backdrop
 t = w.node_tree; bg = next(n for n in t.nodes if n.type == 'BACKGROUND'); N = t.nodes.new
 co, vr, sp, mr, rp, lp, b2, ms = [N('ShaderNode'+k) for k in ('TexCoord', 'VectorRotate', 'SeparateXYZ', 'MapRange', 'ValToRGB', 'LightPath', 'Background', 'MixShader')]
