@@ -42,8 +42,8 @@ LOGO = mat('Logo_Engraved', (98, 106, 116), 1, .40, .3)   # 彫り込みの底
 ETCH = mat('Etching', (214, 221, 229), .15, .55)
 HAND = mat('Hand_Orange', (232, 58, 14), 0, .35)
 FROST = mat('Frosted_Silver', (205, 214, 205), .75, .45, .9)
-GLASS = mat('Crystal', (255, 255, 255), 0, .0, IOR=1.45, Transmission_Weight=1.0, Specular_IOR_Level=.12)
-DIAL = mat('Dial', (174, 234, 16), 0, .5)
+GLASS = mat('Crystal', (255, 255, 255), 0, .0, IOR=1.45, Transmission_Weight=1.0)
+DIAL = mat('Dial', (174, 234, 16), 0, .6, Specular_IOR_Level=.15)
 _nt = DIAL.node_tree; _t = _nt.nodes.new('ShaderNodeTexImage')
 _t.image = bpy.data.images.load(os.path.join(HERE, 'textures/dial.png')); _t.image.pack()
 _nt.links.new(_t.outputs['Color'], _nt.nodes['Principled BSDF'].inputs['Base Color'])
@@ -190,13 +190,12 @@ def curve(name, polys, z, thick_, m, bevel=0.):
     V = np.array([v.co for v in me.vertices]); V[:, 2] += z; F = [tuple(p.vertices) for p in me.polygons]
     return add(name, V, F, m, angle=35)
 circ = lambda r, n=64, c=(0, 0): [(c[0]+r*math.cos(a), c[1]+r*math.sin(a)) for a in np.linspace(0, 2*pi, n, endpoint=False)]
-def hand(name, ang, L, r, z):  # ang: 12時方向(+Y)から時計回り
+def hand(name, L, r, z):  # 12時方向(+Y)を向けて作り、向きはオブジェクトの回転で決める
     t = np.linspace(0, 1, 40); x0 = r*.62; X = x0+(L-x0)*t; W = .07+(r*.78-.07)*(np.exp(-t*L/1.35)*.62+.38*(1-t)**1.2)
     P = [(x, w) for x, w in zip(X, W)]+[(x, -w) for x, w in zip(X[::-1], W[::-1])]
     a0 = math.asin(min(.99, W[0]/r)); P += [(r*math.cos(a), r*math.sin(a)) for a in np.linspace(-a0, a0-2*pi, 48)][1:-1]
-    a = math.radians(90-ang); c, s = math.cos(a), math.sin(a)
-    return curve(name, [[(c*x-s*y, s*x+c*y) for x, y in P]], z, .14, HAND, .05)
-hand('Hand_Hour', -32.4, 7.3, 1.0, ZD+.85); hand('Hand_Minute', 95.3, 11.5, 1.12, ZD+1.2)
+    return curve(name, [[(-y, x) for x, y in P]], z, .14, HAND, .05)
+H_HAND = hand('Hand_Hour', 7.3, 1.0, ZD+.85); M_HAND = hand('Hand_Minute', 11.5, 1.12, ZD+1.2)
 def lathe(name, prof, M, m, n=64, angle=30, wob=None):
     a = np.linspace(0, 2*pi, n, endpoint=False); V = []
     for r, z in prof: V.append(np.c_[r*np.cos(a), r*np.sin(a), np.full(n, z)])
@@ -217,6 +216,9 @@ def bar(a, r0, r1, w):
     c, s = math.cos(a), math.sin(a); return [(sx+x*c-y*s, sy+x*s+y*c) for x, y in ((r0, -w), (r1, -w*.5), (r1, w*.5), (r0, w))]
 curve('Mode_Tip_A', [bar(g0-.02, 1.1, 2.85, .24)], ZD+.46, .12, FROST, .03); curve('Mode_Tip_B', [bar(g1+.02, 1.1, 2.85, .24)], ZD+.46, .12, FROST, .03)
 lathe('Mode_Pin', [(.4, 0), (.4, .5), (.33, .56)], T3(sx, sy, ZD), POLI)
+mode_pivot = bpy.data.objects.new('Mode_Pivot', None); col.objects.link(mode_pivot); mode_pivot.parent = root; mode_pivot.location = (sx, sy, 0); mode_pivot.empty_display_size = 2
+for o in [o for o in col.objects if o.name in ('Mode_Hand', 'Mode_Hub', 'Mode_Tip_A', 'Mode_Tip_B')]:
+    o.data.transform(Matrix.Translation((-sx, -sy, 0))); o.parent = mode_pivot
 
 # ───────── ロゴ (ケース曲面に沿わせる)
 def swoosh(n=46):
@@ -385,14 +387,56 @@ o = bpy.data.objects.new('t', cu); col.objects.link(o); bpy.context.view_layer.u
 me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
 V = np.array([v.co for v in me.vertices]); add('Clasp_Text', bend(V[:, 1], c0+14+V[:, 0], -.57), [tuple(p.vertices) for p in me.polygons], DARK, smooth=False)
 
-# ───────── ライティング / カメラ / 出力
+# ───────── ライティング / カメラ
 exec(open(os.path.join(HERE, 'studio.py')).read())
 bpy.data.orphans_purge(do_recursive=True)
+
+# ───────── 針の動き
+DIAL_ROT = math.radians(9.5)          # 文字盤の12時は +Y から時計回りに 9.5°
+T0 = 10+14/60                         # 初期時刻 10:14 (参考写真の分針に合わせる)
+F0, F1 = 0, 720; scene.frame_start, scene.frame_end = F0, F1-1; scene.render.fps = 24     # 30秒で12時間
+def linear(o):      # 等速で動かす
+    for l in o.animation_data.action.layers:
+        for st in l.strips:
+            for cb in st.channelbags:
+                for fc in cb.fcurves:
+                    for k in fc.keyframe_points: k.interpolation = 'LINEAR'
+turn = lambda h, per: -(DIAL_ROT+2*pi*h/per)
+# glb: 針そのものにキーを打って書き出す
+for o, per in ((H_HAND, 12), (M_HAND, 1)):
+    for f_, h in ((F0, T0), (F1, T0+12)): o.rotation_euler.z = turn(h, per); o.keyframe_insert('rotation_euler', index=2, frame=f_)
+    linear(o)
+scene.frame_set(F0)
 bpy.ops.object.select_all(action='DESELECT')
 for o in col.objects: o.select_set(True)
-root.scale = (.001,)*3
-bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, 'watch.glb'), use_selection=True, export_apply=True)
-root.scale = (1,)*3
-bpy.ops.object.select_all(action='DESELECT')
+root.scale = (.001,)*3; scene.frame_end = F1
+bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, 'watch.glb'), use_selection=True, export_apply=True, export_animations=True, export_animation_mode='SCENE', export_force_sampling=True, export_frame_range=True)
+root.scale = (1,)*3; scene.frame_end = F1-1
+def merge_anims(path):      # 時針と分針のアニメーションを1本にまとめる (ビューアで同時に再生されるように)
+    import json, struct
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20+n]); rest = b[20+n:]
+    A_ = {'name': 'Hands_12h', 'channels': [], 'samplers': []}
+    for a in j['animations']:
+        k = len(A_['samplers']); A_['samplers'] += a['samplers']; A_['channels'] += [{**c, 'sampler': c['sampler']+k} for c in a['channels']]
+    j['animations'] = [A_]; js = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode(); js += b' '*(-len(js) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 20+len(js)+len(rest))+struct.pack('<I4s', len(js), b'JSON')+js+rest)
+merge_anims(os.path.join(HERE, 'watch.glb'))
+# blend: Watch のカスタムプロパティ time (時刻, 10.5 = 10:30) で両針が連動。再生すると anim_hours が進む
+for o in (H_HAND, M_HAND): o.animation_data_clear()
+root['time'] = T0; root['anim_hours'] = 0.; root['mode_angle'] = 0.
+root.id_properties_ui('time').update(min=0., max=24., soft_max=12., description='時刻 (10.5 = 10:30)')
+root.id_properties_ui('anim_hours').update(description='再生アニメーションで time に足される時間')
+root.id_properties_ui('mode_angle').update(min=-360., max=360., description='サブダイヤルの針の回転 (度, 時計回り)')
+def drive(o, expr, props):
+    d_ = o.driver_add('rotation_euler', 2).driver; d_.type = 'SCRIPTED'
+    for v_, p_ in props:
+        v = d_.variables.new(); v.name = v_; v.type = 'SINGLE_PROP'; v.targets[0].id = root; v.targets[0].data_path = f'["{p_}"]'
+    d_.expression = expr
+for o, per in ((H_HAND, 12), (M_HAND, 1)): drive(o, f'-({DIAL_ROT:.6f} + (t + a) * {2*pi/per:.6f})', (('t', 'time'), ('a', 'anim_hours')))
+drive(mode_pivot, '-m * 0.0174533', (('m', 'mode_angle'),))
+for f_, h in ((F0, 0.), (F1, 12.)): root['anim_hours'] = h; root.keyframe_insert('["anim_hours"]', frame=f_)
+linear(root)
+scene.frame_set(F0)
+bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active = root; root.select_set(True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'watch.blend'), compress=True)
 print('objects', len(col.objects), 'tris', sum(len(p.vertices)-2 for o in col.objects if o.type == 'MESH' for p in o.data.polygons), 'pitch', pit, 'per', PER)
