@@ -8,8 +8,9 @@
 | `cdwatch.glb` | Web / AR 用 (実寸 m)。分解と組み立てのアニメーション `Explode` (10 秒) 入り |
 | `viewer.html` | スライダーで分解・組み立てができる 3D ビューア (1ファイル完結、オフライン可) |
 | `viewer_src/` | ビューアのソース |
+| `cdwatch_assembly.mp4` | 分解状態から自動で組み上がる動画 (11 秒, 1280x720)。`movie.py` で書き出す |
 | `renders/` | レンダリング画像 (`Illust_96` はイラストと同じ視点。番号はフレーム) |
-| `build_cdwatch.py`, `textures.py`, `studio.py`, `render.py`, `layout.json` | モデルの再生成とレンダリング (`layout.json` はイラストから逆算したカメラと部品の姿勢) |
+| `build_cdwatch.py`, `textures.py`, `dense.py`, `studio.py`, `render.py`, `layout.json` | モデルの再生成とレンダリング (`layout.json` はイラストから逆算したカメラと部品の姿勢) |
 
 再生成: `pip install bpy scipy pillow` → `python build_cdwatch.py && python render.py renders 48`
 
@@ -17,7 +18,9 @@
 
 - 擦り傷・ヘアライン・旋盤目・シボ・基板の配線・映り込みの照明は `textures.py` が作る画像 (`textures/`)。`*_n` が凹凸、`*_r` が粗さ。
 - 強さは `build_cdwatch.py` の `SURF` (種類, 1枚で覆う mm, 凹凸の強さ) で変える。
-- CD の虹は見る向きで回る (Blender とビューアのみ。`cdwatch.glb` では固定)。
+- CD の虹は見る向きで回る (Blender とビューアのみ。`cdwatch.glb` では固定)。面は鏡で、照明や本体が映る。
+- 背景は暗闇。光のにじみと十字の光条は Blender のコンポジター (`studio.py` の末尾) とビューアの「ギラつき」で付けている。
+- 内部の隙間を埋める小部品は `dense.py`。空いている場所を調べて重ならないように置く (絵にある部品は動かさない)。
 - アニメ調の黒い輪郭線: Blender はレンダープロパティの Freestyle、ビューアは「アニメ線」。
 
 ## 動かす
@@ -29,6 +32,7 @@
 
 - 大きさ: 開口部を 44 x 54 mm と仮定。
 - 裏側、バンドの全体、レーザー部品がしまわれる位置 (左側面のふた)。
+- 内部を埋める小部品・配線・ねじ (`dense.py`) は絵にないもので、実機らしく見えるように足した架空の部品。
 - 基板の配線とチップの型番 (CDW-801 など) は架空。
 - キーの文字: 絵では大半が読めないので、読み取れる字に近いものを置いた。
 - 絵の寸法どおりだと、CD の中心は回転軸の真上まで入らず、中の部品とも高さが重なる。閉じたときは軸から約 9 mm 奥にずれ、軸や基板と一部重なった状態で収まっている (外からは見えない)。
