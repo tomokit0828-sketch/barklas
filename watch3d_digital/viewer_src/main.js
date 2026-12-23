@@ -38,20 +38,23 @@ controls.addEventListener('start', () => { goal = null; });
 
 // ── 液晶: 7セグメント配置のドット (build_digital.py と同じ寸法, mm)
 const LX0 = -15.5, LY1 = 9.6, LW = 31, LH = 17.2, PX = 44, cv = document.createElement('canvas'); cv.width = LW * PX; cv.height = LH * PX; const g2 = cv.getContext('2d');
-const SEGS = ['abcdef', 'I', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgecd', 'abc', 'abcdefg', 'abcdfg'], CB = [.485, .75], CS = [.42, .58];
-const SLOT = [[-7.9, 3.25, 1], [-3.5, 3.25, 1], [2.1, 3.25, 1], [6.55, 3.25, 1], [-1.17, 7.4, 0], [1.85, 7.4, 0]];
+const SEGS = ['abcdef', 'I', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgecd', 'abc', 'abcdefg', 'abcdfg'];
+// 数字は扇形に並ぶ: 中心 (FX, FY)、桁の中心の角度 a0、マスの角度 FP、行の境目の半径 fr
+const FX = 1.086, FY = 43.869, FP = [.0107, .01086], fr = (j, big) => big ? 40.815 + .7917 * j - .00498 * j * j : 36.5 + .58 * j;
+const SLOT = [[-.2010, 1], [-.1036, 1], [.0218, 1], [.1256, 1], [-.0577, 0], [.0190, 0]], COLON = -.0408;
+const cell = (a0, n, i, j, big) => { const a = [.07, .93].map((e) => a0 + (i + e - n / 2) * FP[big]), r = [.05, .95].map((e) => fr(j + e, big)); return [[a[0], r[0]], [a[0], r[1]], [a[1], r[1]], [a[1], r[0]]]; };
 const cells = (d, big) => { const [W, H, w, mid] = big ? [7, 10, 2, 4] : [5, 5, 1, 2], has = (s) => SEGS[d].includes(s), r = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if ((has('a') && y < w) || (has('d') && y >= H - w) || (has('g') && y === mid) || (has('f') && x < w && y <= mid) || (has('e') && x < w && y >= mid)
     || (has('b') && x >= W - w && y <= mid) || (has('c') && x >= W - w && y >= mid) || (has('I') && (big ? x === 3 || x === 4 : x === 2 || (x === 1 && y === 0)))) r.push([x, y]); return r; };
 function lit(sec) { const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60, out = [];
-  [h / 10, h % 10, m / 10, m % 10, s / 10, s % 10].forEach((v, i) => { const [cx, y0, big] = SLOT[i], c = big ? CB : CS; for (const [x, y] of cells(Math.floor(v), big)) out.push([cx - (big ? 7 : 5) * c[0] / 2 + x * c[0], y0 - y * c[1], c]); });
-  for (const x of [0, 1]) for (const y of [1, 2, 5, 6]) out.push([-.7 - CB[0] + x * CB[0], 3.25 - y * CB[1], CB]); return out; }
+  [h / 10, h % 10, m / 10, m % 10, s / 10, s % 10].forEach((v, i) => { const [a0, big] = SLOT[i]; for (const [x, y] of cells(Math.floor(v), big)) out.push(cell(a0, big ? 7 : 5, x, y, big)); });
+  for (const x of [0, 1]) for (const y of [1, 2, 5, 6]) out.push(cell(COLON, 2, x, y, 1)); return out; }
 let lcdImg, lcdTex, burst = null; const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 function drawLCD(sec, k = 0, phase = 0) {       // k = 0: 時刻, 1: ドットがばらばら
   g2.drawImage(lcdImg, 0, 0, cv.width, cv.height); const D = lit(sec);
   for (const [dx, dy, col] of [[.13, -.17, 'rgba(10,45,8,.28)'], [0, 0, '#0a1a12']]) { g2.fillStyle = col;
-    D.forEach(([x, y, c], i) => { if (k > 0) { if (rnd(i, 9) < k * .55) return; const tx = -11 + 22 * rnd(i, 1 + phase), ty = 5.2 - 9.2 * rnd(i, 2 + phase); x += (tx - x) * k; y += (ty - y) * k; }
-      g2.fillRect((x + dx + c[0] * .07 - LX0) * PX, (LY1 - y - dy + c[1] * .05) * PX, c[0] * .86 * PX, c[1] * .9 * PX); }); }
+    D.forEach((q, i) => { let da = 0, dr = 0; if (k > 0) { if (rnd(i, 9) < k * .55) return; const tx = -11 + 22 * rnd(i, 1 + phase), ty = 5.2 - 9.2 * rnd(i, 2 + phase); da = (Math.atan2(tx - FX, FY - ty) - q[0][0]) * k; dr = (Math.hypot(tx - FX, FY - ty) - q[0][1]) * k; }
+      g2.beginPath(); for (const [a, r] of q) g2.lineTo((FX + (r + dr) * Math.sin(a + da) + dx - LX0) * PX, (LY1 - FY + (r + dr) * Math.cos(a + da) - dy) * PX); g2.fill(); }); }
   lcdTex.needsUpdate = true; }
 const startBurst = () => { burst = performance.now(); };
 const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + (d.getSeconds() + d.getMilliseconds() / 1000) / 3600; };

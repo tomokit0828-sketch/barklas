@@ -17,15 +17,17 @@ root = bpy.data.objects.new('Watch', None); col.objects.link(root)
 
 # ───────── テクスチャ (液晶の地と印刷 / ナイロンの織り目)
 LX0, LX1, LY0, LY1 = -15.5, 15.5, -7.6, 9.6; PX = 64                # 液晶板の範囲 (mm) と解像度 (px/mm)
+FX, FY, FPB, FPS = 1.086, 43.869, .01086, .0107      # 数字の扇の中心と、1マスの角度 (大 / 秒)
+fr = lambda j, big: 40.815+.7917*j-.00498*j*j if big else 36.5+.58*j      # 行の境目の半径
 def lcd_texture():
     w, h = int((LX1-LX0)*PX), int((LY1-LY0)*PX); y, x = np.mgrid[0:h, 0:w]; X = LX0+(x+.5)/PX; Y = LY1-(y+.5)/PX
     k = np.clip((X+Y*.4+16)/32, 0, 1)[..., None]
-    c = np.array([92, 196, 40.])*(1-k)+np.array([128, 192, 58.])*k
+    c = np.array([72, 172, 28.])*(1-k)+np.array([106, 166, 48.])*k
     yb = np.interp(X, [-15.5, -14, -12, -10, -6, 0, 4, 9, 13], [-6, -2.6, 1.6, 3.9, 5.2, 6.9, 6.4, 5.4, 3.6]); q = np.clip((Y-yb+1.5)/2.6, 0, 1); q = q*q*(3-2*q)       # 上側と左肩は視野角で黒く沈む
     d = (1-np.interp(X, [-15, -2, 3, 13], [.93, .9, .7, .5])*q)[..., None]
-    g = 1-.05*((np.mod(X, .5) < .05) | (np.mod(Y, .72) < .05))[..., None]
+    ga = np.arctan2(X-FX, FY-Y)/FPB; gr = (np.hypot(X-FX, FY-Y)-40.815)/.745; g = 1-.03*((np.mod(ga, 1) < .1) | (np.mod(gr, 1) < .07))[..., None]
     im = Image.fromarray(np.clip(c*d*g, 0, 255).astype('uint8')); D = ImageDraw.Draw(im)
-    T = lambda x, y: ((x-LX0)*PX, (LY1-y)*PX); K = (14, 26, 18)
+    T = lambda x, y: ((x-LX0)*PX, (LY1-y)*PX); K = (5, 14, 9)
     f = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', 200)        # TIMEX (横に広い太字)
     t = Image.new('L', (1000, 260)); ImageDraw.Draw(t).text((40, 20), 'TIMEX', 255, font=f, stroke_width=3); t = t.crop(t.getbbox()).resize((int(4.65*PX), int(1.02*PX)), 3)
     p = T(-.2-4.65/2, -5.06+.5); im.paste(K, (int(p[0]), int(p[1])), t)
@@ -75,7 +77,7 @@ CASE = mat('Case_Translucent_Purple', (118, 74, 168), 0, .38, Transmission_Weigh
 LAV = mat('Button_Lavender', (216, 186, 236), 0, .3, Subsurface_Weight=.15, Subsurface_Radius=(1, .7, 1))
 PRINT = mat('Print_Lavender', (204, 158, 232), 0, .5); INK = mat('Print_Dark', (44, 26, 62), 0, .5)
 GAP = mat('Gasket_Black', (10, 8, 16), 0, .6); RIM = mat('Lens_Edge_Green', (176, 174, 188), .8, .2)
-SEG = mat('LCD_Segment', (8, 22, 16), 0, .5); STEEL = mat('Steel', (214, 210, 206), 1, .16); BACK = mat('Steel_Brushed', (150, 152, 158), 1, .36)
+SEG = mat('LCD_Segment', (3, 12, 8), 0, .8, Specular_IOR_Level=.05); STEEL = mat('Steel', (214, 210, 206), 1, .16); BACK = mat('Steel_Brushed', (150, 152, 158), 1, .36)
 GLASS = mat('Crystal', (255, 255, 255), 0, 0, IOR=1.45, Transmission_Weight=1.)
 LCD = mat('LCD', (110, 190, 45), 0, .55, Specular_IOR_Level=.2); tex(LCD, 'lcd.png'); NYL = mat('Nylon_Black', (30, 31, 34), 0, .85, Specular_IOR_Level=.25); tex(NYL, 'weave.png', 'weave_n.png')
 b = LCD.node_tree.nodes['Principled BSDF']; LCD.node_tree.links.new(b.inputs['Base Color'].links[0].from_socket, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .10
@@ -222,7 +224,7 @@ dome = lambda P: .55*(1-np.clip(np.linalg.norm((P-C0)/[15.2, 8.6], axis=1), 0, 1
 R = [xyz(inset(.10), 2.95)]
 for d, h in ((.08, 3.75), (.11, 3.93), (.18, 4.03), (.28, 4.05), (.38, 4.0), (.46, 3.86), (.52, 3.78), (.60, 3.80), (.68, 3.90), (.78, 3.92), (.90, 3.84), (1.02, 3.72), (1.2, 3.68)): R.append(xyz(inset(d), h))
 E = inset(1.2)
-for k in (.9, .75, .55, .3, .12): Q = C0+(E-C0)*k; R.append(xyz(Q, 3.68+dome(Q)-dome(E)*k))
+for k in (.9, .78, .65, .52, .39, .27, .16, .08, .03, .008): Q = C0+(E-C0)*k; R.append(xyz(Q, 3.68+dome(Q)-dome(E)*k*k))       # 中心は水平になめらかに (数字がゆがまないように)
 crystal = rings('Crystal', R, GLASS, angle=60)
 ob2 = C0+(ob-C0)*np.column_stack([1+.012*np.ones(N), 1.012+.034*np.abs(DIR[:, 1])**2])       # 12時・6時側は肩が見える
 body = [xyz(C0+(ob2-C0)*k, z) for k, z in ((.93, -.75), (.965, -.72), (.985, -.8), (.997, -1.0), (1.003, -1.4), (1.004, -2.4), (.995, -4.2), (.97, -5.6), (.92, -6.6), (.84, -7.3), (.74, -7.5))]
@@ -298,17 +300,19 @@ def cells(d, big):               # (列, 行) の集合。大: 7x10 (線幅2)、
                   'I': (range(3, 5) if big else range(2, 3), range(H_))}[g]; r |= {(x, y) for x in xs for y in ys}
         if g == 'I' and not big: r.add((1, 0))      # 秒の「1」には旗が付く
     return sorted(r)
-CB, CS = (.485, .75), (.42, .58)       # セルのピッチ (mm)
-SLOT = {'H1': (-7.9, 3.25, 1), 'H2': (-3.5, 3.25, 1), 'M1': (2.1, 3.25, 1), 'M2': (6.55, 3.25, 1), 'S1': (-1.17, 7.4, 0), 'S2': (1.85, 7.4, 0)}     # 中心x, 上端y
-def dots(name, lst, x0, y0, c):
+# 数字は扇形に並ぶ (写真から実測、誤差 0.1 mm)。中心 (FX, FY) から下向きの角度 a と半径 r。マスは扇の半径方向に少し台形
+SLOT = {'H1': (-.2010, 1), 'H2': (-.1036, 1), 'M1': (.0218, 1), 'M2': (.1256, 1), 'S1': (-.0577, 0), 'S2': (.0190, 0)}; COLON = -.0408     # 桁の中心の角度
+def cell(a0, n_, i, j, big):     # マス (列 i, 行 j) の四隅: 左上, 左下, 右下, 右上
+    a = [a0+(i+e-n_/2)*(FPB if big else FPS) for e in (.07, .93)]; r = [fr(j+e, big) for e in (.05, .95)]
+    return [(FX+r_*np.sin(a_), FY-r_*np.cos(a_)) for a_, r_ in ((a[0], r[0]), (a[0], r[1]), (a[1], r[1]), (a[1], r[0]))]
+def dots(name, lst, a0, n_, big):
     V, F = [], []
-    for (i, j) in lst: x, y = x0+i*c[0], y0-j*c[1]; a, b_ = c[0]*.07, c[1]*.05; k = len(V); V += [(x+a, y-b_, ZL+.22), (x+a, y-c[1]+b_, ZL+.22), (x+c[0]-a, y-c[1]+b_, ZL+.22), (x+c[0]-a, y-b_, ZL+.22)]; F.append((k, k+1, k+2, k+3))
+    for (i, j) in lst: k = len(V); V += [(x, y, ZL+.09) for x, y in cell(a0, n_, i, j, big)]; F.append((k, k+1, k+2, k+3))
     return add(name, V, F, SEG, angle=0, weld=False)
-dots('LCD_Colon', [(i, j) for i in (0, 1) for j in (1, 2, 5, 6)], -.7-CB[0], 3.25, CB)
+dots('LCD_Colon', [(i, j) for i in (0, 1) for j in (1, 2, 5, 6)], COLON, 2, 1)
 T0 = 16*3600+27*60+51; DIG = []
-for s_, (cx, y, big) in SLOT.items():
-    c = CB if big else CS; n_ = 7 if big else 5
-    for d in range({'H1': 3, 'M1': 6, 'S1': 6}.get(s_, 10)): DIG.append((s_, d, dots(f'Digit_{s_}_{d}', cells(d, big), cx-n_*c[0]/2, y, c)))
+for s_, (a0, big) in SLOT.items():
+    for d in range({'H1': 3, 'M1': 6, 'S1': 6}.get(s_, 10)): DIG.append((s_, d, dots(f'Digit_{s_}_{d}', cells(d, big), a0, 7 if big else 5, big)))
 def value(s_, T): T = int(T) % 86400; h, m, s = T//3600, T//60 % 60, T % 60; return {'H1': h//10, 'H2': h % 10, 'M1': m//10, 'M2': m % 10, 'S1': s//10, 'S2': s % 10}[s_]
 
 # ───────── glb 書き出し: 16:27:00 から実時間60秒 (秒と分の桁が STEP で切り替わる)
