@@ -1,15 +1,16 @@
-"""Builds the carabiner watch in Blender (bpy). Usage: python build.py OUT_DIR FONT_DIR
+"""Builds the carabiner watch in Blender (bpy). Usage: python build.py OUT_DIR FONT_DIR [internals]
+With "internals" the case is hollow, imagined electronics are added and only carabiner_watch_internals.blend is written.
 2D outlines are traced in the pixel space of the front photo (500x372); 1 px = 0.2 mm (estimated).
 FONT_DIR holds M.ttf (Michroma Regular) and A.ttf (Arimo Bold), both converted from the @fontsource npm packages.
 Needs: bpy 5.x, numpy, shapely, fonttools."""
-import sys, math, numpy as np, bpy, bmesh, shapely
+import sys, os, math, numpy as np, bpy, bmesh, shapely
 from mathutils import Vector, geometry
 from shapely.geometry import Polygon, LineString, Point, MultiPolygon, box
 from shapely.ops import unary_union
 from shapely import affinity
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
-OUT, FONTS = sys.argv[1], sys.argv[2]
+OUT, FONTS = sys.argv[1], sys.argv[2]; INT = 'internals' in sys.argv[3:]
 S = 0.2; OX, OY = 250, 185
 
 # ---------- 2D helpers ----------
@@ -277,7 +278,7 @@ def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=1.9, **k):
         M.patch(V, F, sg*z, sg < 0)
         for l in L:
             c = V[l].mean(0); isrec = rec and dist(rec[0].exterior, V[l][:, 0], V[l][:, 1]).max() < .2
-            if isrec:
+            if isrec and rec[1] is not None:
                 fl = np.full(len(V), float(rec[1])); M.wall(V, l, sg*z, sg*fl)
                 fp = Polygon(V[l]); T = [Vector(q) for q in V[l]]; n = len(T)
                 v, _, ff, _, _, _ = geometry.delaunay_2d_cdt(T, [(i, (i+1) % n) for i in range(n)], [], 1, 1e-5, True)
@@ -344,7 +345,7 @@ def marble(co):
 def scoop(x, y):       # thumb relief moulded into the case around the four side buttons
     d = dist(unary_union([BTN[k] for k in ('SetReset', 'Mode', 'Light', 'StartStop')]), x, y); return 4.2*(1-sstep((d-2.5)/4.5))
 STZ = 24
-shell('Case', BODY, PEARL, lambda x, y: H(x, y)-scoop(x, y), lambda x, y: H(x, y, -1), front=(RECESS, 14), back=(STEEL.buffer(.7), 12), color=marble)
+shell('Case', BODY, PEARL, lambda x, y: H(x, y)-scoop(x, y), lambda x, y: H(x, y, -1), front=(RECESS, None if INT else 14), back=(STEEL.buffer(.7), None if INT else 12), color=marble)
 shell('Gate', GATE, PEARL, lambda x, y: H(x, y), lambda x, y: H(x, y, -1), color=marble, origin=(178, 107.5))
 ins = lambda s: (lambda x, y: np.maximum(H(x, y, s)-1.0*sstep(H(x, y, s)/6), 0))
 shell('Rubber_Fin', FIN, RUB, ins(1), ins(-1)); shell('Rubber_Wedge', WEDGE, RUB, ins(1), ins(-1))
@@ -449,7 +450,7 @@ def bk(x, y):
     e = np.hypot((x-128)/77, (y-252)/57.5); return STZ+5.5*sstep((1-e)/.13)-1.0*sstep((.86-e)/.05)
 def under(name, g, e0, e1, m, **k): solid(name, g, lambda x, y: -bk(x, y)+e0, lambda x, y: -bk(x, y)-e1, m, **k)
 edge = STEEL.boundary
-solid('Back_Plate', STEEL, cst(-12), lambda x, y: -bk(x, y)+bev(dist(edge, x, y), 1), STL, 1.2, (.05, .2, .5, 1, 1.7), 1.8,
+solid('Back_Plate', STEEL, (lambda x, y: -bk(x, y)+2.6) if INT else cst(-12), lambda x, y: -bk(x, y)+bev(dist(edge, x, y), 1), STL, 1.2, (.05, .2, .5, 1, 1.7), 1.8,
       bands=(lambda x, y: np.abs(np.hypot((x-128)/77, (y-252)/57.5)-.895) < .125,
              np.array([(128+77*e*math.cos(t+i*.5*2*math.pi/300), 252+57.5*e*math.sin(t+i*.5*2*math.pi/300)) for i, e in enumerate(np.linspace(.775, 1.015, 25)) for t in np.linspace(0, 2*math.pi, 300, endpoint=False)])))
 exact_normals(bpy.data.objects['Back_Plate'], [(-1, lambda x, y: bk(x, y)-bev(dist(edge, x, y), 1), lambda x, y: dist(edge, x, y))])
@@ -461,6 +462,8 @@ tx = [FM.flat('TIMEX', 128, 231, 8, bold=.1, sx=1.02), FA.flat('CR 2025 CELL', 1
 under('Back_Text', mir(unary_union(tx)), .5, .1, STLD, sp=.9, grid=2.5, quads=False)
 under('Back_Line', ell(128, 252, 64, 46.8).difference(ell(128, 252, 63.4, 46.2)), .35, .3, STLD, sp=.9, quads=False)
 
+if INT: exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'internals.py')).read())
+
 # ---------- scene ----------
 gate = bpy.data.objects['Gate']       # rotate Gate about Z (negative = open); its parts follow
 for n in ('Gate_Logo', 'Gate_Slot', 'Rivet_Front', 'Rivet_Back'):
@@ -468,7 +471,7 @@ for n in ('Gate_Logo', 'Gate_Slot', 'Rivet_Front', 'Rivet_Back'):
 sc.unit_settings.system = 'METRIC'; sc.unit_settings.length_unit = 'MILLIMETERS'; sc.unit_settings.scale_length = .001
 for o in sc.objects: o.select_set(True)
 ROOT.scale = (.001,)*3
-bpy.ops.export_scene.gltf(filepath=OUT+'/carabiner_watch.glb', export_format='GLB', use_selection=True, export_yup=True)
+if not INT: bpy.ops.export_scene.gltf(filepath=OUT+'/carabiner_watch.glb', export_format='GLB', use_selection=True, export_yup=True)
 ROOT.scale = (1, 1, 1)
 w = bpy.data.worlds.new('Studio'); sc.world = w; w.use_nodes = True
 # studio of soft light bands for the metal to reflect; the camera itself sees a plain backdrop
@@ -495,4 +498,4 @@ sc.render.engine = 'CYCLES'; sc.cycles.samples = 64; sc.cycles.use_denoising = T
 sc.render.resolution_x, sc.render.resolution_y = 1600, 1200
 sc.render.film_transparent = False
 bpy.context.preferences.filepaths.save_version = 0
-bpy.ops.wm.save_as_mainfile(filepath=OUT+'/carabiner_watch.blend', compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=OUT+('/carabiner_watch_internals.blend' if INT else '/carabiner_watch.blend'), compress=True)
