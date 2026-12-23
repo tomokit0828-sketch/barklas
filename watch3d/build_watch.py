@@ -195,6 +195,7 @@ def hand(name, L, r, z):  # 12時方向(+Y)を向けて作り、向きはオブ�
     P = [(x, w) for x, w in zip(X, W)]+[(x, -w) for x, w in zip(X[::-1], W[::-1])]
     a0 = math.asin(min(.99, W[0]/r)); P += [(r*math.cos(a), r*math.sin(a)) for a in np.linspace(-a0, a0-2*pi, 48)][1:-1]
     return curve(name, [[(-y, x) for x, y in P]], z, .14, HAND, .05)
+HX, HY = 28.8/45.5, 4.6/45.5          # 針の軸 (make_dial.js の CX, CY と同じ)
 H_HAND = hand('Hand_Hour', 7.3, 1.0, ZD+.85); M_HAND = hand('Hand_Minute', 11.5, 1.12, ZD+1.2)
 def lathe(name, prof, M, m, n=64, angle=30, wob=None):
     a = np.linspace(0, 2*pi, n, endpoint=False); V = []
@@ -203,10 +204,10 @@ def lathe(name, prof, M, m, n=64, angle=30, wob=None):
     V = np.concatenate(V); F = grid(len(prof), n, True)+[tuple(range(n)), tuple(range((len(prof)-1)*n, len(prof)*n))]
     M = np.array(M); return add(name, V@M[:3, :3].T+M[:3, 3], F, m, angle=angle)
 T3 = lambda x, y, z: Matrix.Translation((x, y, z))
-lathe('Hand_Cap', [(.66, 0), (.66, .38), (.58, .44)], T3(0, 0, ZD+1), GASK)
-lathe('Hand_Pin', [(.26, 0), (.26, .47), (.2, .52)], T3(0, 0, ZD+1), DARK)
-lathe('Hand_Post', [(.45, 0), (.45, 1.1)], T3(0, 0, ZD), DARK)
-sx, sy = -23/45.5, -335/45.5
+lathe('Hand_Cap', [(.74, 0), (.74, .38), (.66, .44)], T3(HX, HY, ZD+1), GASK)
+lathe('Hand_Pin', [(.26, 0), (.26, .47), (.2, .52)], T3(HX, HY, ZD+1), DARK)
+lathe('Hand_Post', [(.45, 0), (.45, 1.1)], T3(HX, HY, ZD), DARK)
+sx, sy = -19.6/45.5, -336/45.5
 ar = lambda r, a, b, n=60: [(sx+r*math.cos(a+(b-a)*i/n), sy+r*math.sin(a+(b-a)*i/n)) for i in range(n+1)]
 d = math.radians; g0, g1 = d(-14), d(-66)
 curve('Mode_Hand', [ar(2.42, g0, g1+2*pi)+ar(1.95, g1+2*pi-.02, d(166))+ar(1.3, d(166), d(166))[:1]+ar(1.3, d(157), d(157))[:1]+ar(1.95, d(157), g0),],
@@ -392,7 +393,8 @@ exec(open(os.path.join(HERE, 'studio.py')).read())
 bpy.data.orphans_purge(do_recursive=True)
 
 # ───────── 針の動き
-DIAL_ROT = math.radians(9.5)          # 文字盤の12時は +Y から時計回りに 9.5°
+H_HAND.location.xy = M_HAND.location.xy = (HX, HY)
+DIAL_ROT = math.radians(7.77)         # 文字盤の12時は +Y から時計回りに 7.77°
 T0 = 10+14/60                         # 初期時刻 10:14 (参考写真の分針に合わせる)
 F0, F1 = 0, 720; scene.frame_start, scene.frame_end = F0, F1-1; scene.render.fps = 24     # 30秒で12時間
 def linear(o):      # 等速で動かす
@@ -421,6 +423,9 @@ def merge_anims(path):      # 時針と分針のアニメーションを1本に�
     j['animations'] = [A_]; js = json.dumps(j, separators=(',', ':'), ensure_ascii=False).encode(); js += b' '*(-len(js) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 20+len(js)+len(rest))+struct.pack('<I4s', len(js), b'JSON')+js+rest)
 merge_anims(os.path.join(HERE, 'watch.glb'))
+# blend 用の風防: 屈折させず、映り込みだけを足す (縁の文字が二重に見えるのを防ぐ)。glb は屈折ガラスのまま
+_n = GLASS.node_tree; _o = next(n for n in _n.nodes if n.type == 'OUTPUT_MATERIAL'); _m = _n.nodes.new('ShaderNodeMixShader'); _g = _n.nodes.new('ShaderNodeBsdfGlossy'); _g.inputs['Roughness'].default_value = 0; _f = _n.nodes.new('ShaderNodeFresnel')
+for a_, b_ in ((_f.outputs[0], _m.inputs[0]), (_n.nodes.new('ShaderNodeBsdfTransparent').outputs[0], _m.inputs[1]), (_g.outputs[0], _m.inputs[2]), (_m.outputs[0], _o.inputs['Surface'])): _n.links.new(a_, b_)
 # blend: Watch のカスタムプロパティ time (時刻, 10.5 = 10:30) で両針が連動。再生すると anim_hours が進む
 for o in (H_HAND, M_HAND): o.animation_data_clear()
 root['time'] = T0; root['anim_hours'] = 0.; root['mode_angle'] = 0.

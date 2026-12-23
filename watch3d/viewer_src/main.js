@@ -36,7 +36,7 @@ let goal = null;
 const view = (n) => { const p = new THREE.Vector3(...VIEWS[n]); goal = p; };
 controls.addEventListener('start', () => { goal = null; });
 
-const DIAL_ROT = 9.5 * Math.PI / 180; let hour, minute;
+const DIAL_ROT = 7.77 * Math.PI / 180; let hour, minute;
 function setHands(h) { hour.rotation.set(0, -(DIAL_ROT + h / 12 * 2 * Math.PI), 0); minute.rotation.set(0, -(DIAL_ROT + h * 2 * Math.PI), 0); }
 const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + (d.getSeconds() + d.getMilliseconds() / 1000) / 3600; };
 let mode = 'now', t = now(), shown = null;
