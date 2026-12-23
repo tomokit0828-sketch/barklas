@@ -97,7 +97,7 @@ HOLE = blob([(437, 150), (433, 164), (421, 174), (383, 184), (339, 189.5), (283,
              (378, 77.5), (400, 97), (417, 115), (430, 133)])
 def fair(poly, sig):
     """even out the curvature of a closed outline (needed for clean mirror reflections)"""
-    L = poly.exterior.length; n = int(L/.8); c = np.array([poly.exterior.interpolate(i/n, True).coords[0] for i in range(n)])
+    L = poly.exterior.length; n = int(L/.25); c = np.array([poly.exterior.interpolate(i/n, True).coords[0] for i in range(n)])
     k = np.fft.fftfreq(n, L/n); g = np.exp(-2*(np.pi*k*sig)**2)
     return Polygon(np.stack([np.fft.ifft(np.fft.fft(c[:, i])*g).real for i in (0, 1)], 1)).buffer(0)
 HOLE = fair(HOLE, 7); SIL = fair(SIL, 4)
@@ -162,7 +162,7 @@ def rings_of(poly, sp):
         if len(s) < 6: s = np.unique(np.concatenate([s, np.linspace(0, L[-1], 7)[:-1]]))
         out.append(np.stack([np.interp(s, L, C[:, 0]), np.interp(s, L, C[:, 1])], 1))
     return out
-def tri2d(poly, sp=1.6, offs=(), grid=None, start=None):
+def tri2d(poly, sp=1.6, offs=(), grid=None, bands=None):
     """returns points, boundary loops (index lists), triangles"""
     loops = rings_of(poly, sp); P = []; E = []; idx = []
     for c in loops:
@@ -180,8 +180,15 @@ def tri2d(poly, sp=1.6, offs=(), grid=None, start=None):
         for j, y in enumerate(np.arange(y0, y1, grid*.866)):
             g += [(x+(j % 2)*grid/2, y) for x in np.arange(x0, x1, grid)]
         if g:
-            g = np.array(g); sp_ = shapely.points(g); ok = shapely.contains(rp, sp_) & (shapely.distance(bd, sp_) > (offs[-1] if offs else 0)+grid*.55)
-            extra += [tuple(v) for v in g[ok]]
+            g = np.array(g); sp_ = shapely.points(g); ok = shapely.contains(rp, sp_) & (shapely.distance(bd, sp_) > grid*.55)
+            g = g[ok]
+            if extra and len(g):      # fill only where the offset rows left a gap
+                near = shapely.STRtree(shapely.points(np.array(extra))).query_nearest(shapely.points(g), return_distance=True, all_matches=False)
+                g = g[near[0][0]][near[1] > grid*.8]
+            extra += [tuple(v) for v in g]
+    if bands is not None:      # rows of points that follow a moulded step; loose grid points there are dropped
+        inside, rows = bands; e = np.array(extra); extra = [tuple(v) for v in e[~inside(e[:, 0], e[:, 1])]]
+        rows = rows[shapely.contains(rp, shapely.points(rows)) & (shapely.distance(bd, shapely.points(rows)) > (offs[-1] if offs else 0)+.4)]; extra += [tuple(v) for v in rows]
     P += extra
     v, ed, f, ov, oe, _ = geometry.delaunay_2d_cdt([Vector(p) for p in P], E, [], 0, 1e-5, True)
     V = np.array([tuple(p) for p in v]); m = {}
@@ -248,23 +255,23 @@ def finish(name, M, mat, sharp=38, color=None, origin=None, quads=True):
     bpy.context.scene.collection.objects.link(ob); ob.parent = ROOT
     print(f'{name:16s} verts {len(me.vertices):6d} faces {len(me.polygons):6d} non-manifold edges {op}')
     return ob
-def solid(name, geom, top, bot, mat, sp=1.6, offs=(), grid=None, r=0, **k):
+def solid(name, geom, top, bot, mat, sp=1.6, offs=(), grid=None, r=0, bands=None, **k):
     """prism whose top and bottom follow height functions, with rounded top edge radius r"""
     M = Mesh()
     for p in polys(geom):
-        V, L, F = tri2d(p, sp, offs, grid); d = dist(p.boundary, V[:, 0], V[:, 1])
+        V, L, F = tri2d(p, sp, offs, grid, bands); d = dist(p.boundary, V[:, 0], V[:, 1])
         zt = top(V[:, 0], V[:, 1])-(bev(d, r) if r else 0); zb = np.broadcast_to(bot(V[:, 0], V[:, 1]), zt.shape)
         N = Mesh(); N.patch(V, F, zt); N.patch(V, F, zb, True)
         for l in L: N.wall(V, l, zt, zb)
         n = len(M.v); M.v += N.v; M.f += [[i+n for i in f] for f in N.f]
     return finish(name, M, mat, **k)
-OFFS = (.12, .5, 1.1, 2, 3.2, 4.8, 6.6, 8.5)
+OFFS = (.12, .5, 1.1, 2, 3.2, 4.6, 6, 7.5, 9, 10.5, 12, 13.6, 15.4, 17.4, 19.6, 22)
 def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=1.9, **k):
     """two-sided part following the height field; front/back = (recess polygon, floor height)"""
     M = Mesh(); edge = unary_union([SIL.exterior, HOLE.exterior]).buffer(.12)
     for sg, f, rec in ((1, zf, front), (-1, zb, back)):
         p = poly.difference(rec[0]) if rec else poly
-        V, L, F = tri2d(p, 1.5, OFFS, grid)
+        V, L, F = tri2d(p, 1.1, OFFS, grid)
         seam = p.boundary.difference(edge); d = dist(seam, V[:, 0], V[:, 1]) if not seam.is_empty else np.full(len(V), 99.)
         z = np.maximum(f(V[:, 0], V[:, 1])-bev(d, r), 0)
         M.patch(V, F, sg*z, sg < 0)
@@ -276,20 +283,33 @@ def shell(name, poly, mat, zf, zb, front=None, back=None, r=1.6, grid=1.9, **k):
                 v, _, ff, _, _, _ = geometry.delaunay_2d_cdt(T, [(i, (i+1) % n) for i in range(n)], [], 1, 1e-5, True)
                 v = np.array([tuple(q) for q in v]); M.patch(v, [t for t in ff], np.full(len(v), sg*float(rec[1])), sg < 0)
             else: M.wall(V, l, sg*z, 0*z)
-    ob = finish(name, M, mat, **k); me = ob.data; o = np.array(ob.location)
-    co = np.zeros(len(me.vertices)*3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)+o
-    x, y, z = co[:, 0]/S+OX, OY-co[:, 1]/S, co[:, 2]/S; nr = np.zeros(len(me.vertices)*3); me.vertices.foreach_get('normal', nr); nr = nr.reshape(-1, 3).copy(); e = .05
-    for sg, f in ((1, zf), (-1, zb)):
-        near = unary_union([SIL.exterior, HOLE.exterior]); dd = dist(near, x, y)
-        seam = poly.boundary.difference(edge); ds = dist(seam, x, y) if not seam.is_empty else np.full(len(x), 99.)
-        if sg > 0 and front: ds = np.minimum(ds, dist(front[0].exterior, x, y))
-        if sg < 0 and back: ds = np.minimum(ds, dist(back[0].exterior, x, y))
-        q = (z*sg > .5) & (dd > .3) & (ds > r+.3)
-        gx = (f(x[q]+e, y[q])-f(x[q]-e, y[q]))/(2*e); gy = (f(x[q], y[q]+e)-f(x[q], y[q]-e))/(2*e)
-        nn = np.stack([-gx, gy, np.full(len(gx), 1.)*sg], 1); nr[q] = nn/np.linalg.norm(nn, axis=1)[:, None]
-    lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv); ln = np.array([tuple(c.vector) for c in me.corner_normals])
-    use = np.einsum('ij,ij->i', ln, nr[lv]) > .8; ln[use] = nr[lv][use]; me.normals_split_custom_set(ln.tolist())
+    ob = finish(name, M, mat, **k); jobs = []
+    for sg, f, rec in ((1, zf, front), (-1, zb, back)):
+        seam = (poly.difference(rec[0]) if rec else poly).boundary.difference(edge)
+        ds = (lambda x, y, seam=seam: dist(seam, x, y)) if not seam.is_empty else (lambda x, y: np.full(np.shape(x), 99.))
+        jobs.append((sg, lambda x, y, f=f, ds=ds: f(x, y)-bev(ds(x, y), r), lambda x, y, ds=ds: np.minimum(ds(x, y), np.minimum(dist(SIL.exterior, x, y), dist(HOLE.exterior, x, y)))))
+    exact_normals(ob, jobs, rim=lambda x, y: dist(poly.boundary.difference(edge), x, y) if not poly.boundary.difference(edge).is_empty else np.full(np.shape(x), 99.))
     return ob
+def exact_normals(ob, jobs, rim=None, e=.02):
+    """replace interpolated mesh normals with the true gradient of the height functions; jobs = (side, height, clearance)"""
+    me = ob.data; o = np.array(ob.location); n = len(me.vertices)
+    co = np.zeros(n*3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)+o; x, y, z = co[:, 0]/S+OX, OY-co[:, 1]/S, co[:, 2]/S
+    N = np.zeros((n, 3)); done = np.zeros(n, bool)
+    for sg, f, clear in jobs:
+        q = np.where(z*sg > .3)[0]; q = q[clear(x[q], y[q]) > .05]; q = q[np.abs(f(x[q], y[q])-z[q]*sg) < .02]
+        gx = (f(x[q]+e, y[q])-f(x[q]-e, y[q]))/(2*e); gy = (f(x[q], y[q]+e)-f(x[q], y[q]-e))/(2*e)
+        N[q] = np.stack([-gx, gy, np.full(len(q), float(sg))], 1); done[q] = True
+    if rim:                    # the parting line, where the surface turns vertical
+        q = np.where(np.abs(z) < 1e-3)[0]; q = q[rim(x[q], y[q]) > .3]
+        for g, w in ((SIL, 1), (HOLE, -1)):
+            p = q[dist(g.exterior, x[q], y[q]) < .05]; L = g.exterior; t = shapely.line_locate_point(L, pts(x[p], y[p]))
+            a, b = [shapely.get_coordinates(shapely.line_interpolate_point(L, (t+h) % L.length)) for h in (-.6, .6)]; d = b-a
+            m = np.stack([d[:, 1], -d[:, 0]], 1); m /= np.linalg.norm(m, axis=1)[:, None]
+            out = shapely.contains(g, shapely.points(np.stack([x[p], y[p]], 1)+m*.3)); m[out] *= -1; m *= w
+            N[p] = np.stack([m[:, 0], -m[:, 1], 0*m[:, 0]], 1); done[p] = True
+    N[done] /= np.linalg.norm(N[done], axis=1)[:, None]
+    lv = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', lv); ln = np.array([tuple(c.vector) for c in me.corner_normals])
+    use = done[lv]; ln[use] = N[lv][use]; me.normals_split_custom_set(ln.tolist()); print(f'{ob.name:16s} exact normals {done.mean():.0%}')
 
 # ---------- materials ----------
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -429,7 +449,10 @@ def bk(x, y):
     e = np.hypot((x-128)/77, (y-252)/57.5); return STZ+5.5*sstep((1-e)/.13)-1.0*sstep((.86-e)/.05)
 def under(name, g, e0, e1, m, **k): solid(name, g, lambda x, y: -bk(x, y)+e0, lambda x, y: -bk(x, y)-e1, m, **k)
 edge = STEEL.boundary
-solid('Back_Plate', STEEL, cst(-12), lambda x, y: -bk(x, y)+bev(dist(edge, x, y), 1), STL, 1.5, (.12, .5, 1.1, 2), 2)
+solid('Back_Plate', STEEL, cst(-12), lambda x, y: -bk(x, y)+bev(dist(edge, x, y), 1), STL, 1.2, (.05, .2, .5, 1, 1.7), 1.8,
+      bands=(lambda x, y: np.abs(np.hypot((x-128)/77, (y-252)/57.5)-.895) < .125,
+             np.array([(128+77*e*math.cos(t+i*.5*2*math.pi/300), 252+57.5*e*math.sin(t+i*.5*2*math.pi/300)) for i, e in enumerate(np.linspace(.775, 1.015, 25)) for t in np.linspace(0, 2*math.pi, 300, endpoint=False)])))
+exact_normals(bpy.data.objects['Back_Plate'], [(-1, lambda x, y: bk(x, y)-bev(dist(edge, x, y), 1), lambda x, y: dist(edge, x, y))])
 for i, (x, y) in enumerate(SCREWS): disc(f'Screw_{i+1}', x, y, 6, -14, -STZ-.9, SCR, 1.0, True)
 mir = lambda g: affinity.scale(g, -1, 1, origin=(128, 252))
 tx = [FM.flat('TIMEX', 128, 231, 8, bold=.1, sx=1.02), FA.flat('CR 2025 CELL', 128, 241.5, 5), FA.flat('www.timex.com', 128, 252.5, 6.2, sx=1.1), FA.flat('J2', 128, 261.3, 4),
