@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CD腕時計 分解ビューア</title>
+<meta name="claude:search" content="CDが入る腕時計の分解図を立体にした3Dビューア。スライダーで液晶、キーボード、カバー、レーザー、CDを外したり組み立てたりでき、歯車が回る。部品名の表示、イラストと同じ視点、正面・横・裏の切り替えがある。80年代アニメ風のメカ、ガジェット。">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#fff;color:#1d242c;font:15px/1.4 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}#stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab}#stage canvas{display:block}
+#load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;color:#4d5864;background:#fff}#load img{max-width:100%;max-height:calc(100% - 70px);min-height:0}#load p{margin:0;text-align:center}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid #dfe4ea}
+.sl{display:flex;align-items:center;gap:8px;color:#4d5864}input{width:min(220px,46vw);height:44px;accent-color:#3c3a6b}
+#tags{position:absolute;inset:0;pointer-events:none;overflow:hidden;transition:opacity .25s}#tags svg{position:absolute;inset:0;width:100%;height:100%}#tags span{position:absolute;font:600 12px/1.2 "Arial Narrow","Helvetica Neue",Arial,sans-serif;letter-spacing:.03em;white-space:nowrap;border-bottom:1.5px solid #14131f;padding:0 2px 2px;background:rgba(255,255,255,.82)}
+.g{display:flex;gap:6px}button{font:inherit;min-height:44px;padding:0 14px;border:1px solid #c3ccd6;border-radius:8px;background:#fff;color:inherit;cursor:pointer;white-space:nowrap}
+button:hover{background:#f1f4f7}button[aria-pressed=true]{background:#3c3a6b;border-color:#3c3a6b;color:#fff}:focus-visible{outline:3px solid #6d62e0;outline-offset:2px}
+</style></head><body>
+<main id="stage"><div id="load"><img src="POSTER" alt="CD腕時計の分解図"><p id="msg">3Dを読み込み中です。変わらない場合は、Safari か Chrome で開いてください。</p></div><div id="tags" aria-hidden="true"><svg></svg></div></main>
+<div class="bar"><div class="g"><button id="go">組み立てる</button></div><label class="sl"><span>組立</span><input id="t" type="range" min="0" max="1000" value="1000" aria-label="分解の度合い"><span>分解</span></label><div class="g"><button id="names" aria-pressed="true">部品名</button><button id="spin" aria-pressed="true">歯車を回す</button></div><div class="g"><button data-view="illust">絵の視点</button><button data-view="front">正面</button><button data-view="side">横</button><button data-view="back">裏</button></div></div>
+<script>/*BUNDLE*/</script></body></html>
