@@ -54,7 +54,13 @@ M = dict(
  meshbg=mat('Grille_Shadow', (.10,.11,.15), .6),
  copper=mat('Grille_Copper', (.80,.30,.10), .35, .35),
  copbg=mat('Grille_Backing', (.60,.42,.36), .5),
- pcb=mat('PCB', (.05,.10,.03), .4), gold=mat('PCB_Gold', (.85,.55,.18), .3, .8),
+ smoke=mat('LCD_Smoked_Panel', (.20,.20,.29), .05, Transmission_Weight=1.0, IOR=1.1),
+ disc=mat('CD_Mirror', (.62,.62,.68), .22, 1.0, Thin_Film_Thickness=520.0, Thin_Film_IOR=1.7),
+ steel=mat('Steel', (.55,.57,.60), .28, 1.0), zinc=mat('Chassis_Metal', (.36,.38,.42), .38, .9),
+ nylon=mat('Nylon_Gear', (.80,.80,.76), .4), flex=mat('Flex_Ribbon', (.62,.28,.05), .35),
+ cone=mat('Speaker_Cone', (.03,.03,.035), .7), lens=mat('Laser_Lens', (.10,.16,.55), .05, .3, Coat_Weight=1.0),
+ batt=mat('Battery_Wrap', (.10,.42,.24), .3), silk=mat('Silkscreen', (.75,.78,.75), .6),
+ pcb=mat('PCB', (.03,.13,.055), .4), gold=mat('PCB_Gold', (.85,.55,.18), .3, .8),
  chip=mat('PCB_Chip', (.02,.02,.02), .4), comp=mat('PCB_Component', (.75,.30,.12), .4),
  wred=mat('Wire_Red', (.85,.04,.02), .35), wgrn=mat('Wire_Green', (.25,.65,.05), .35),
  logor=mat('Logo_Red', (.55,.07,.03), .5), logog=mat('Logo_Green', (.03,.45,.10), .5))
@@ -118,7 +124,7 @@ def sdfmesh(name, f, lo, hi, h, c, m, mw=None):
     print(name, len(P), flush=True); return o
 
 # ------------------------------------------------------------ 2D layout
-DC = (-2.03, .48); DA = math.radians(28)
+DC = (-2.03, .48); CDR = 5.0; DA = math.radians(28)
 def ell(x, y, a=4.9, b=3.4):
     c, s = math.cos(DA), math.sin(DA); u, v = x-DC[0], y-DC[1]; u, v = u*c+v*s, -u*s+v*c
     k0 = hyp(u/a, v/b); k1 = hyp(u/a**2, v/b**2)
@@ -141,28 +147,56 @@ LED = [(-3.13,5.44), (-4.1,5.05), (-5.07,4.54), (-5.94,3.93), (-6.7,3.2), (-7.4,
 BULB = np.array((-6.5, 6.0, 1.55)); BN = Vector((-.42,-.12,.9)).normalized()
 
 # ------------------------------------------------------------ shells
-def disc(x, y, z): r = hyp(x, y); return ext(r-9.8, z+.008*r*r, -1.8, 2.1, 1.3)
+def disc(x, y, z): r = hyp(x, y); return ext(r-9.8, z+.008*r*r*np.clip((z+.75)/1.5, 0, 1), -1.8, 2.1, 1.3)
 def base(x, y, z):
     d = disc(x, y, z); c = cush2(x, y)
     rd = rmax(1.0, c-2.2, hyp(x, y)-9.75, np.abs(z-.75)-2.35)
     rd = smin(rd, sph(x, y, z, (-1.75,7.75,.95), 2.05), .8)
     rd = smin(rd, sph(x, y, z, (3.0,-8.35,.6), 1.85), .8)
     return smin(d, rd, .9)
-def shell(x, y, z):
-    d = base(x, y, z)
-    d = smin(d, sph(x, y, z, BULB, 1.78), .7)
+SPLIT = -.75; WALL = .2
+BOSS = [(-.2,8.1), (7.5,3.2), (7.5,-3.2), (2.9,-7.9), (-4.6,6.9), (-7.2,-2.7)]
+BAT = (1.4, .1)                                                     # battery bay centre
+def rect(x, y, cx, cy, hx, hy, r=.25): return rmax(r, np.abs(x-cx)-hx, np.abs(y-cy)-hy)
+def axial(x, y, z):          # distance along / off the speaker axis
+    p = (x-BULB[0], y-BULB[1], z-BULB[2]); t = p[0]*BN[0]+p[1]*BN[1]+p[2]*BN[2]
+    return t, np.sqrt(np.clip(p[0]**2+p[1]**2+p[2]**2-t*t, 0, None))
+def core(x, y, z):           # closed outer skin with control pockets
+    d = base(x, y, z); d = smin(d, sph(x, y, z, BULB, 1.78), .7)
     e = ell(x, y); d = d-.13*np.exp(-((e-.42)/.2)**2)*(z > 0)       # raised bezel
-    d = smax(d, -ext(e-.02, z, .3, 9, .1), .16)
-    d = smax(d, -ext(win2(x, y), z, -1.15, 9, .1), .14)
     d = smax(d, -np.maximum(grip2(x, y)-.03, -z-1.35), .12)
     d = smax(d, -sph(x, y, z/1.3, (-8.35,-.95,1.75), 1.25), .3)     # finger scoop
     d = smax(d, -ext(btn2(x, y)-.11, z, 1.25, 9, .05), .14)
     for a, b, r in KN: d = smax(d, -ext(hyp(x-a, y-b)-r-.07, z, 1.2, 9, .05), .1)
     for a, b in LED: d = smax(d, -sph(x, y, z, (a, b, 1.95), .24), .06)
-    # parting line round the side
-    d = smax(d, -np.maximum(np.abs(z+.75)-.035, 9.7-hyp(x, y)), .04)
     return d
-band = lambda x, y, z: rmax(.13, base(x, y, z)-.15, cush2(x, y)-1.38, -cush2(x, y)-.25, -z-1.45, -base(x,y,z)-.7)
+def shell(x, y, z):          # outer surface seen from the front (labels are projected on this)
+    d = core(x, y, z); e = ell(x, y)
+    d = smax(d, -ext(e-.02, z, .3, 9, .1), .16)
+    return smax(d, -ext(win2(x, y), z, SPLIT, 9, .1), .14)
+def bosses(x, y, r): return np.min([hyp(x-a, y-b)-r for a, b in BOSS], 0)
+def front(x, y, z):
+    c = core(x, y, z); d = np.maximum(c, -(c+WALL))
+    d = np.minimum(d, np.maximum(np.maximum(bosses(x, y, .3), c+.05), -z-.15))
+    d = smax(d, -np.maximum(ell(x, y)-.02, .3-z), .10)
+    d = smax(d, -np.maximum(win2(x, y), -z-2), .10)
+    t, q = axial(x, y, z); d = np.maximum(d, -np.maximum(q-.97, .9-t))
+    d = np.maximum(d, -np.sqrt(np.clip((x+2.1-(y-8.5)*-.6)**2, 0, None)*.75+(z-.4)**2)+.23-9*(y < 7.6))   # jack hole
+    return smax(d, SPLIT+.02-z, .05)
+def rear(x, y, z):
+    c = core(x, y, z); d = np.maximum(c, -(c+WALL)); bay = rect(x, y, *BAT, 4.15, 2.3)
+    d = np.minimum(d, np.maximum(np.maximum(bosses(x, y, .32), c+.05), z+.33))
+    rib = np.minimum(np.abs(bay-.15)-.1, np.maximum(np.minimum(np.abs(np.abs(x-1.4)-6)-.1, np.abs(np.abs(y)-5.3)-.1), hyp(x, y)-9.6))
+    d = np.minimum(d, np.maximum(np.maximum(rib, c+.05), z+.85))
+    d = np.maximum(d, -np.maximum(bay, z+1.3))                       # battery door opening
+    d = np.maximum(d, -np.maximum(bosses(x, y, .29), z+1.64)); d = np.maximum(d, -bosses(x, y, .11))
+    vent = np.maximum(np.abs(((x+.3) % .6)-.3)-.09, rect(x, y, 1.4, -5.5, 2.6, .7)); d = np.maximum(d, -np.maximum(vent, z+1.2))
+    return np.maximum(d, np.minimum(z-SPLIT+.02, np.maximum(bosses(x, y, .32), z+.33)))
+def door(x, y, z):
+    d = rect(x, y, *BAT, 4.1, 2.25); g = .05*(np.abs(((x*2.2) % 1)-.5) < .28)*(np.abs(y-.1) < .8)*(x < -.9)
+    return rmax(.05, d, np.abs(z+1.71)-.10+g)*.8
+def band(x, y, z):
+    b = base(x, y, z); return np.maximum(rmax(.13, b-.15, cush2(x, y)-1.38, -cush2(x, y)-.25, -z-1.45), .01-b)
 
 pl = []; a = math.radians(84)
 while a > math.radians(-54):
@@ -176,10 +210,11 @@ def cushion(x, y, z):
     for a0, wd, am, bias, sl in pl:
         prof = (1.2-bias)*np.exp(-(q/.38)**2)+.6*bias*np.exp(-((1-q)/.40)**2)+.10
         t = (th-a0-sl*q)/(wd*(1+1.2*q)); w = w-am*prof*np.exp(-t*t)+am*.45*prof*np.exp(-((np.abs(t)-1.9)/1.1)**2)
-    for s in SEAM: w = w-.17*(.15+.85*q)*np.exp(-np.abs(th-s-.02*q)/.030)
+    for s in SEAM: w = w-.17*(.15+.85*q)*np.exp(-((th-s-.02*q)/.026)**2)
     w = w+.03*np.sin(th*11+r*1.3)*np.sin(r*2.1-th*5)
     w = w*np.clip((z+1.2)/1.5, 0, 1)
     return rmax(1.35, cush2(x, y)+.03, hyp(x, y)+.13*(z-.9)**2-10.7, np.abs(z-1.25)-2.75-.35*np.sin(np.pi*q))-w
+def pad(x, y, z): return np.maximum(cushion(x, y, z), .015-base(x, y, z))
 
 def buttons(x, y, z):
     d2 = btn2(x, y); d = ext(d2, z-.32*np.clip(-d2/.8, 0, 1)**.6, .9, 2.12, .22)
@@ -187,17 +222,19 @@ def buttons(x, y, z):
 def grip(x, y, z):
     r = hyp(x, y); return rmax(.32, grip2(x, y), r-10.12, np.abs(z-.3)-1.62-.0*r, disc(x, y, z)-.22)
 def amber(x, y, z):
-    o = disc(x, y, z)-.05; d = rmax(.12, o, win2(x, y)+.06, -z-1.1)
+    o = disc(x, y, z)-.05; d = rmax(.12, o, win2(x, y)+.06, SPLIT+.03-z)
     return np.maximum(d, -np.maximum(o+.2, win2(x, y)+.0))
 def dome(x, y, z):
     e = ell(x, y); c, s = math.cos(DA), math.sin(DA); u, v = x-DC[0], y-DC[1]; u, v = u*c+v*s, -u*s+v*c
     k = np.sqrt((u/4.93)**2+(v/3.43)**2+((z-1.35)/1.45)**2); o = (k-1)*1.4
-    return np.maximum(np.maximum(o, -(o+.10)), 1.4-z)
+    return np.maximum(np.maximum(o, -(o+.13)), 1.4-z)
 
 B = 10.6
-sdfmesh('Body_Shell', shell, (-B,-B,-2.3), (B,B,3.9), .075, 'Body', M['white'])
+sdfmesh('Shell_Front', front, (-B,-B,-.95), (B,B,3.9), .07, 'Body', M['white'])
+sdfmesh('Shell_Rear', rear, (-B,-B,-2.1), (B,B,-.2), .07, 'Body', M['white'])
+sdfmesh('Battery_Door', door, (-2.9,-2.4,-1.95), (5.7,2.6,-1.45), .05, 'Body', M['white'])
 sdfmesh('Band_Orange', band, (-3.6,-B,-1.8), (B,B,3.6), .075, 'Body', M['orange'])
-sdfmesh('Cushion', cushion, (-2.2,-B,-1.8), (11.2,11.2,5.2), .06, 'Body', M['vinyl'])
+sdfmesh('Cushion', pad, (-2.2,-B,-1.8), (11.2,11.2,5.2), .06, 'Body', M['vinyl'])
 sdfmesh('Grip_Orange', grip, (-10.6,-6,-1.7), (-6.5,4,2.6), .06, 'Body', M['orange'])
 sdfmesh('Button_Transport', buttons, (-2.7,-6.1,.7), (4,-.8,2.9), .045, 'Controls', M['orange'])
 sdfmesh('Window_Amber', amber, (-9.8,-10.3,-1.4), (.4,-4.6,2.4), .06, 'Circuit', M['amber'])
@@ -305,19 +342,31 @@ def grille(name, R, zf, rings, spokes, wire, c, m, mw, swirl=0, rmin=.1):
     o = tube(name, ls, wire, c, m, res=1); o.matrix_world = mw; return o
 mb = Matrix.Translation(BULB) @ BN.to_track_quat('Z','Y').to_matrix().to_4x4()
 zf = lambda r: math.sqrt(max(1.86**2-r*r, 0))-.02
-lathe('Speaker_Backing', [(r, zf(r)-.045) for r in np.linspace(.98, 0, 14)], 'Speaker', M['meshbg'], mb)
+lathe('Driver_Basket', [(1.12,.86), (1.12,.72), (.98,.70), (.62,.15), (.62,-.02), (0,-.02)], 'Speaker', M['zinc'], mb)
+lathe('Driver_Surround', [(1.12,.86), (1.02,.88), (.96,.96), (.88,.96), (.82,.86)], 'Speaker', M['black'], mb)
+lathe('Driver_Cone', [(.84,.87), (.30,.40), (.30,.44)], 'Speaker', M['cone'], mb)
+lathe('Driver_Cap', [(.32*math.cos(t), .42+.2*math.sin(t)) for t in np.linspace(0, math.pi/2, 8)], 'Speaker', M['steel'], mb)
+lathe('Driver_Magnet', [(0,-.02), (.72,-.02), (.72,-.34), (0,-.34)], 'Speaker', M['chip'], mb)
+lathe('Driver_Yoke', [(0,-.34), (.6,-.34), (.6,-.46), (.2,-.46), (.2,-.40), (0,-.40)], 'Speaker', M['steel'], mb)
 grille('Speaker_Grille', .96, zf, 9, 40, .017, 'Speaker', M['mesh'], mb)
 tube('Speaker_Rim', [(1.02*math.cos(t), 1.02*math.sin(t), zf(1.02)-.03) for t in np.linspace(0, 2*math.pi, 64, endpoint=False)], .055, 'Speaker', M['white'], True).matrix_world = mb
 
 # ------------------------------------------------------------ display
 def rot(u, v): c, s = math.cos(LA), math.sin(LA); return LC[0]+u*c-v*s, LC[1]+u*s+v*c
 LA = rad(25); LC = (-1.95, .46); LZ = 1.72
-me = lathe('Display_Tray', [(1.0, 1.05), (.98,.55), (0,.55)], 'Display', M['dark']); 
-me.matrix_world = Matrix.Translation((*DC, 0)) @ Matrix.Rotation(DA, 4, 'Z') @ Matrix.Diagonal((4.95, 3.45, 1, 1))
-cd = [(.75,.8), (.75,.86), (3.25,.86), (3.3,.83), (3.25,.8), (.75,.8)]
-lathe('CD_Disc', cd, 'Display', M['cd'], Matrix.Translation((*DC, .1)), 128)
-lathe('CD_Hub', capprof(.55, .5, .95, .12), 'Display', M['dark'], Matrix.Translation((*DC, 0)))
-for r in (1.15, 1.9, 2.6): tube(f'CD_Ring_{r}', [(DC[0]+r*math.cos(t), DC[1]+r*math.sin(t), .965) for t in np.linspace(0, 2*math.pi, 96, endpoint=False)], .012, 'Display', M['meshbg'], True)
+lathe('Display_Gasket', [(1.0,1.46), (1.0,1.02), (.965,1.02), (.965,1.46), (1.0,1.46)], 'Display', M['black']).matrix_world = Matrix.Translation((*DC, 0)) @ Matrix.Rotation(DA, 4, 'Z') @ Matrix.Diagonal((4.93, 3.43, 1, 1))
+lathe('LCD_Panel', [(0,1.6), (1,1.6), (1,1.67), (0,1.67)], 'Display', M['smoke'], Matrix.Translation((*DC, 0)) @ Matrix.Rotation(DA, 4, 'Z') @ Matrix.Diagonal((4.55, 3.05, 1, 1)), 96)
+TD = Matrix.Translation((*DC, 0))
+lathe('CD_Disc', [(1.15,.79), (1.15,.85), (CDR-.12,.85), (CDR-.12,.79), (1.15,.79)], 'Disc', M['disc'], TD, 160)
+lathe('CD_Hub_Clear', [(.42,.79), (.42,.85), (1.15,.85), (1.15,.79), (.42,.79)], 'Disc', M['glass'], TD, 96)
+lathe('CD_Edge', [(CDR-.12,.79), (CDR-.12,.85), (CDR,.85), (CDR,.79), (CDR-.12,.79)], 'Disc', M['glass'], TD, 160)
+for rr in (1.3, 1.45, 2.3, 3.1, 4.0): tube(f'CD_Ring_{rr}', [(DC[0]+rr*math.cos(t), DC[1]+rr*math.sin(t), .85) for t in np.linspace(0, 2*math.pi, 128, endpoint=False)], .012, 'Disc', M['zinc'], True, res=1)
+def discarc(n, st, rr, a0, a1, size):
+    bmm = textmesh(st, size, 1.2); xs = [v.co.x for v in bmm.verts]; w = max(xs)-min(xs); x0 = min(xs)
+    def fn(P):
+        a = rad(a0)+(P[:,0]-x0)/w*rad(a1-a0); q = rr+P[:,1]; return np.stack([DC[0]+q*np.cos(a), DC[1]+q*np.sin(a), np.full(len(a), .862)], 1)
+    bmobj(n, bmm, fn, 'Disc', M['ink'])
+discarc('CD_Text_1', 'SOTAGI AUDIO SYSTEM', 3.55, 140, 40, .5); discarc('CD_Text_2', 'COMPACT 80 MIN / STEREO', 2.65, 320, 220, .28)
 def lt(s, u, v, size, m='lcd', wide=1.1, al='LEFT'):
     def fn(P): x, y = rot(u+P[:,0], v+P[:,1]); return np.stack([x, y, np.full(len(x), LZ)], 1)
     bmobj('LCD_'+s[:10], textmesh(s, size, wide, 9, al), fn, 'Display', M[m])
@@ -346,36 +395,118 @@ def boxes(name, L, m):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); return add(name, me, 'Circuit', M[m])
 BZ = -.25
 inside = lambda x, y, m=.35: hyp(x, y) < 9.45-m and win2(x, y) < -m
-bm = bmesh.new(); bv = []
-for t in np.linspace(0, 2*math.pi, 160, endpoint=False):
-    r = 4.68; d = (math.cos(t), math.sin(t))
-    while r > 0 and hyp(-4.9+r*d[0], -9.6+r*d[1]) > 9.4: r -= .02
-    bv.append((-4.9+max(r,0)*d[0], -9.6+max(r,0)*d[1]))
-bv = [p for i, p in enumerate(bv) if hyp(p[0]+4.9, p[1]+9.6) > .05]
-bm.faces.new([bm.verts.new((*p, BZ)) for p in bv]); me = bpy.data.meshes.new('PCB'); bm.to_mesh(me); bm.free()
-bo = add('PCB_Board', me, 'Circuit', M['pcb']); s = bo.modifiers.new('Solidify', 'SOLIDIFY'); s.thickness = .12; s.offset = 0
-Z = BZ+.06; chips = []; pins = []; comps = []; tr = []
-for x, y, w, h, n in ((-5.0,-6.3,.8,.9,8), (-3.4,-6.4,1.4,.75,11), (-2.6,-8.0,1.5,.9,9), (-5.9,-7.3,.55,.5,5), (-4.4,-7.6,.6,.6,6)):
-    chips.append((x, y, Z, w, h, .28))
+def plate(name, sd, z0, z1, m, c, cen=(0,0), n=360):
+    pts = []
+    for t in np.linspace(0, 2*math.pi, n, endpoint=False):
+        rr = np.arange(0, 12, .02); xx, yy = cen[0]+rr*math.cos(t), cen[1]+rr*math.sin(t); k = np.argmax(sd(xx, yy) > 0); pts.append((xx[k], yy[k]))
+    bmm = bmesh.new(); f = bmm.faces.new([bmm.verts.new((*p, z0)) for p in pts]); e = bmesh.ops.extrude_face_region(bmm, geom=[f])
+    bmesh.ops.translate(bmm, vec=(0,0,z1-z0), verts=[v for v in e['geom'] if isinstance(v, bmesh.types.BMVert)]); bmesh.ops.recalc_face_normals(bmm, faces=bmm.faces)
+    me = bpy.data.meshes.new(name); bmm.to_mesh(me); bmm.free(); return add(name, me, c, M[m])
+def pcb2(x, y): return rmax(.2, hyp(x, y)-9.05, .35-grip2(x, y))
+plate('PCB_Board', pcb2, BZ-.06, BZ+.06, 'pcb', 'Circuit')
+Z = BZ+.06; chips = []; pins = []; comps = []; tr = []; CAPS = []
+inb = lambda x, y, m=.3: pcb2(x, y) < -m
+for x, y, w, h, n in ((-5.0,-6.3,.8,.9,8), (-3.4,-6.4,1.4,.75,11), (-2.4,-7.75,1.4,.8,9), (-4.2,-7.45,.55,.5,5),
+        (4.9,1.2,2.0,2.0,18), (5.2,-2.0,1.5,.8,12), (1.9,3.9,1.7,.9,12), (-1.8,3.6,1.2,1.2,11), (-4.6,1.5,1.5,.8,11), (.4,-3.2,1.3,.7,9), (-3.6,-2.2,1.0,.6,8), (2.3,6.6,1.1,.6,8), (1.0,.4,1.6,1.6,15)):
+    chips.append((x, y, Z, w, h, .24))
     for i in range(n):
-        for sg in (1, -1): pins.append((x-w/2+(i+.5)*w/n, y+sg*(h/2+.09), Z, .045, .2, .1))
-for _ in range(900):
-    x, y = rng.uniform(-8.5, -.3), rng.uniform(-9.4, -5)
-    if not inside(x, y, .3): continue
-    if any(abs(x-c[0]) < c[3]/2+.25 and abs(y-c[1]) < c[4]/2+.32 for c in chips): continue
-    if any(hyp(x-c[0], y-c[1]) < .3 for c in comps): continue
+        for sg in (1, -1):
+            pins.append((x-w/2+(i+.5)*w/n, y+sg*(h/2+.09), Z, .045, .2, .1))
+            if w == h and w > 1: pins.append((x+sg*(w/2+.09), y-h/2+(i+.5)*h/n, Z, .2, .045, .1))
+CAPS = [(6.6,.0,.36,1.0), (6.9,-1.3,.30,.85), (6.3,4.6,.36,1.0), (5.3,5.2,.28,.8), (4.4,-5.0,.42,.75), (5.5,-5.1,.36,.8), (4.5,6.2,.25,.7), (7.7,.9,.25,.7)]
+block = [(c[0], c[1], c[3]/2+.2, c[4]/2+.3) for c in chips]+[(a, b, .45, .45) for a, b in BOSS]+[(c[0], c[1], c[2]+.1, c[2]+.1) for c in CAPS]+[(-1.75,7.4,.75,.9), (3.4,-3.7,.9,.35), (-3.4,5.6,.95,.35)]
+free = lambda x, y: inb(x, y) and not any(abs(x-c[0]) < c[2]+.12 and abs(y-c[1]) < c[3]+.12 for c in block)
+for i in range(3600):
+    x, y = (rng.uniform(-8.5, -.3), rng.uniform(-9.1, -5)) if i < 800 else (rng.uniform(-9, 9), rng.uniform(-9, 9))
+    if not free(x, y) or any(abs(x-c[0]) < .3 and abs(y-c[1]) < .3 for c in comps) or (i > 800 and (math.sin(x*1.3+1)*math.cos(y*1.1) < .05)): continue
     comps.append((x, y, Z, *((.24,.11) if rng.random() < .5 else (.11,.24)), .1))
-for _ in range(130):
-    x, y = rng.uniform(-8.6, -.2), rng.uniform(-9.4, -5); L = rng.uniform(.4, 1.7)
+for i in range(900):
+    x, y = (rng.uniform(-8.6, -.2), rng.uniform(-9.1, -5)) if i < 130 else (round(rng.uniform(-9, 9)*7)/7, round(rng.uniform(-9, 9)*7)/7); L = rng.uniform(.4, 2.2)
     if rng.random() < .5:
-        if inside(x, y) and inside(x+L, y): tr.append((x+L/2, y, Z-.005, L, .035, .015))
-    elif inside(x, y) and inside(x, y-L): tr.append((x, y-L/2, Z-.005, .035, L, .015))
+        if inb(x, y) and inb(x+L, y): tr.append((x+L/2, y, Z-.005, L, .035, .015))
+    elif inb(x, y) and inb(x, y-L): tr.append((x, y-L/2, Z-.005, .035, L, .015))
 boxes('PCB_Chips', chips, 'chip'); boxes('PCB_Pins', pins, 'gold'); boxes('PCB_Traces', tr, 'gold'); boxes('PCB_SMD', comps[::2], 'comp'); boxes('PCB_SMD_Gold', comps[1::2], 'gold')
+for i, (x, y, q, h) in enumerate(CAPS):
+    lathe(f'PCB_Elco_{i}', [(q,0), (q,h*.12), (q*.93,h*.17), (q,h*.22), (q,h*.95), (q*.93,h)], 'Circuit', M['ink'], Matrix.Translation((x, y, Z)), 32); lathe(f'PCB_ElcoTop_{i}', [(q*.93,h), (0,h)], 'Circuit', M['steel'], Matrix.Translation((x, y, Z)), 32)
+for i, (x, y) in enumerate(BOSS): lathe(f'PCB_Pad_{i}', [(.36,.0), (.36,.015), (.13,.015)], 'Circuit', M['gold'], Matrix.Translation((x, y, Z)), 32)
+boxes('PCB_Crystal', [(3.5,-.9,Z,.7,.3,.2), (-5.8,3.4,Z,.6,.28,.2)], 'steel')
+boxes('PCB_Connectors', [(3.4,-3.7,Z,1.7,.4,.28), (-3.4,5.6,Z,1.7,.4,.28)], 'nylon')
+boxes('Jack_Housing', [(-1.7,7.35,Z,1.0,1.3,.95)], 'black')
+def flat(name, st, x, y, z, size, c, m, back=False, wide=1.2):
+    bmobj_ = bmobj(name, textmesh(st, size, wide, 9), lambda P: np.stack([x+P[:,0]*(-1 if back else 1), y+P[:,1], np.full(len(P), z)], 1), c, M[m]); return bmobj_
+flat('PCB_Silk', 'SOTAGI EE-2 MAIN REV.C', 1.5, 5.35, Z+.02, .3, 'Circuit', 'silk')
+flat('Chip_Mark', 'SOTAGI\nDSP-502', 4.9, 1.2, Z+.25, .34, 'Circuit', 'silk'); flat('Chip_Mark2', 'SERVO\n21-07', 1.0, .4, Z+.25, .28, 'Circuit', 'silk')
+
+# ------------------------------------------------------------ CD mechanism (local frame at disc centre)
+TM = Matrix.Translation((*DC, 0)) @ Matrix.Rotation(DA, 4, 'Z')
+def lbox(name, L, m, c='Mechanism'): o = boxes(name, L, m); cols['Circuit'].objects.unlink(o); coll(c).objects.link(o); o.matrix_world = TM; return o
+def chassis(x, y, z):
+    d = rect(x, y, 0, 0, 4.5, 2.9, .9); d = np.maximum(d, -rect(x, y, 2.55, 0, 1.75, .98, .2)); d = np.maximum(d, .5-hyp(x, y))
+    for q in ((-2.6,1.7), (-3.4,-1.5), (0,2.1), (0,-2.2)): d = np.maximum(d, .38-hyp(x-q[0], y-q[1]))
+    lip = np.maximum(np.abs(rect(x, y, 0, 0, 4.5, 2.9, .9)+.06)-.06, np.abs(z-.46)-.12)
+    return np.minimum(np.maximum(d, np.abs(z-.38)-.05), lip)
+sdfmesh('Mech_Chassis', chassis, (-4.7,-3.1,.2), (4.7,3.1,.7), .04, 'Mechanism', M['zinc'], TM)
+AX = lambda u, v, z: TM @ Matrix.Translation((u, v, z)) @ Matrix.Rotation(math.pi/2, 4, 'Y')
+lathe('Spindle_Motor', [(0,.10), (.85,.10), (.9,.14), (.9,.34), (.3,.34), (.3,.5)], 'Mechanism', M['steel'], TM)
+lathe('Spindle_Table', [(0,.5), (.95,.5), (1.0,.54), (1.0,.74), (.42,.76)], 'Mechanism', M['black'], TM)
+lathe('Spindle_Boss', [(.40,.70), (.40,.92), (.30,1.02), (.12,1.02), (.12,.96), (0,.96)], 'Mechanism', M['nylon'], TM)
+for k in range(3): lathe(f'Spindle_Ball_{k}', [(.08*math.cos(t), .08*math.sin(t)) for t in np.linspace(-math.pi/2, math.pi/2, 9)], 'Mechanism', M['steel'], TM @ Matrix.Translation((.37*math.cos(k*2.094), .37*math.sin(k*2.094), .9)), 16)
+for v in (-.80, .80): lathe(f'Rail_{v}', [(0,0), (.075,0), (.075,3.5), (0,3.5)], 'Mechanism', M['steel'], AX(.85, v, .50), 20)
+lathe('Lead_Screw', [(0,0), (.07,0), (.07,3.2), (0,3.2)], 'Mechanism', M['steel'], AX(1.0, -1.35, .55), 16)
+tube('Lead_Thread', [(1.05+t*.0055, -1.35+.085*math.cos(t*.7), .55+.085*math.sin(t*.7)) for t in range(560)], .02, 'Mechanism', M['steel'], res=1).matrix_world = TM
+lathe('Sled_Motor', [(0,0), (.10,0), (.10,.12), (.27,.14), (.29,.2), (.29,1.0), (.2,1.05), (0,1.05)], 'Mechanism', M['steel'], AX(-.35, -1.35, .55), 32)
+lbox('Pickup_Sled', [(2.55,0,.40,1.15,1.84,.20), (2.55,-1.2,.44,.3,.7,.2), (2.55,.80,.40,.5,.35,.24)], 'chip')
+lbox('Pickup_Carrier', [(2.55,0,.60,.75,.75,.07)], 'black'); lbox('Pickup_Coils', [(2.55,.5,.60,.6,.14,.1), (2.55,-.5,.60,.6,.14,.1)], 'copper')
+lathe('Laser_Lens', [(.24,.66), (.24,.69)]+[(.2*math.cos(t), .69+.06*math.sin(t)) for t in np.linspace(0, math.pi/2, 7)], 'Mechanism', M['lens'], TM @ Matrix.Translation((2.55,0,0)), 32)
+def gear(name, u, v, R, n, z, h, m='nylon'):
+    pr = []
+    for k in range(n):
+        for da, rr in ((-.30,R-.09), (-.14,R+.03), (.14,R+.03), (.30,R-.09)): a = 2*math.pi*(k+da)/n; pr.append((rr*math.cos(a), rr*math.sin(a)))
+    bmm = bmesh.new(); f = bmm.faces.new([bmm.verts.new((*p, 0)) for p in pr]); e = bmesh.ops.extrude_face_region(bmm, geom=[f]); bmesh.ops.translate(bmm, vec=(0,0,h), verts=[q for q in e['geom'] if isinstance(q, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bmm, faces=bmm.faces); me = bpy.data.meshes.new(name); bmm.to_mesh(me); bmm.free(); o = add(name, me, 'Mechanism', M[m]); o.matrix_world = TM @ Matrix.Translation((u, v, z))
+    lathe(name+'_Pin', [(.14,0), (.14,h+.05), (0,h+.05)], 'Mechanism', M['steel'], TM @ Matrix.Translation((u, v, z)), 20); lathe(name+'_Rim', [(R*.72,h), (R*.72,h+.03), (R*.62,h+.03), (R*.62,h)], 'Mechanism', M[m], TM @ Matrix.Translation((u, v, z)), 40)
+gear('Gear_A', -1.45, -1.35, .55, 22, .46, .12); gear('Gear_B', -2.35, -.75, .55, 22, .46, .12, 'orange'); gear('Gear_C', -2.55, .72, .92, 38, .46, .12)
+for k, (u, v) in enumerate(((-4.0,-2.4), (-4.0,2.4), (4.0,-2.4), (4.0,2.4))):
+    lathe(f'Damper_{k}', [(.34,.16), (.36,.30), (.26,.36), (.26,.42), (.36,.46), (.34,.6), (.14,.6)], 'Mechanism', M['orange'], TM @ Matrix.Translation((u, v, 0)), 32); lathe(f'Damper_Pin_{k}', [(.15,.1), (.15,.64), (0,.66)], 'Mechanism', M['steel'], TM @ Matrix.Translation((u, v, 0)), 20)
+def ribbon(name, pts, w, c, mw=Matrix(), m='flex'):
+    p = [Vector(q) for q in pts]; dns = []
+    for i in range(len(p)-1):
+        a, b, c0, d = p[max(i-1,0)], p[i], p[i+1], p[min(i+2,len(p)-1)]
+        dns += [.5*((2*b)+(c0-a)*t+(2*a-5*b+4*c0-d)*t*t+(3*b-a-3*c0+d)*t**3) for t in np.linspace(0, 1, 10, endpoint=False)]
+    dns.append(p[-1]); V = []
+    for i, q in enumerate(dns):
+        t = dns[min(i+1,len(dns)-1)]-dns[max(i-1,0)]; s_ = Vector((-t.y, t.x, 0)); s_ = s_.normalized() if s_.length > 1e-4 else Vector((0,1,0)); V += [tuple(q-s_*w/2), tuple(q+s_*w/2)]
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(len(dns)-1)]); o = add(name, me, c, M[m], True); o.matrix_world = mw
+    so = o.modifiers.new('Solid', 'SOLIDIFY'); so.thickness = .02; return o
+ribbon('Pickup_Flex', [(2.0,.0,.38), (1.4,.1,.24), (1.5,1.2,.24), (2.2,2.1,.22), (3.1,3.3,.26), (3.3,3.9,.12)], .6, 'Mechanism', TM)
+
+# ------------------------------------------------------------ control board, LED strip
+cb = lambda x, y: btn2(x, y)-.12
+plate('Control_Board', cb, .92, .98, 'pcb', 'Controls_PCB', (.8,-4.75))
+for k, (x, y) in enumerate(((-1.2,-4.3), (.8,-4.95), (2.5,-2.3))):
+    lathe(f'Switch_{k}', [(.36,.98), (.36,1.02), (.26,1.04), (.14,1.08), (0,1.09)], 'Controls_PCB', M['steel'], Matrix.Translation((x, y, 0)), 32)
+lp = [(LED[0][0]+.8, LED[0][1]+.25)]+LED+[(LED[-1][0]-.15, LED[-1][1]-.5)]; lz = H([p[0] for p in lp], [p[1] for p in lp], base)-.42
+ribbon('LED_Flex', [(*p, float(q)) for p, q in zip(lp, lz)], .34, 'Controls_PCB'); ribbon('Button_Flex', [(2.8,-1.9,.95), (3.3,-2.2,.9), (3.5,-3.0,.5), (3.4,-3.6,.1)], .5, 'Controls_PCB')
+
+# ------------------------------------------------------------ power
+for k, y in enumerate((1.17, -.97)):
+    o = lbox(f'Battery_{k}', [(BAT[0],y,-1.55,7.2,1.85,.72)], 'batt', 'Power'); o.matrix_world = Matrix(); bv = o.modifiers.new('B', 'BEVEL'); bv.width = .16; bv.segments = 4
+    o = lbox(f'Battery_Cap_{k}', [(BAT[0]-3.62+7.24*k,y,-1.40,.12,.9,.42)], 'steel', 'Power'); o.matrix_world = Matrix()
+    o = lbox(f'Battery_Band_{k}', [(BAT[0]+2.6*(1-2*k),y,-1.555,.9,1.86,.73)], 'steel', 'Power'); o.matrix_world = Matrix(); bv = o.modifiers.new('B', 'BEVEL'); bv.width = .16; bv.segments = 4
+    flat(f'Battery_Text_{k}', 'SOTAGI  Ni-MH 1.2V 1400mAh', BAT[0]-.35*(1-2*k), y, -.82, .34, 'Power', 'silk'); flat(f'Battery_TextB_{k}', 'SOTAGI  Ni-MH 1.2V', BAT[0], y, -1.56, .4, 'Power', 'silk', True)
+    for e in (-1, 1): tube(f'Contact_{k}_{e}', [(BAT[0]+e*(3.72+.0014*t), y+.26*(1-t/420)*math.cos(t*.16)+0, -1.19+.26*(1-t/420)*math.sin(t*.16)) for t in range(240)], .028, 'Rear_Parts', M['steel'], res=2)
+for i, (x, y) in enumerate(BOSS):
+    T = Matrix.Translation((x, y, -1.68)); lathe(f'Screw_{i}', [(0,-.10), (.16,-.10), (.25,-.03), (.25,.0), (.09,.03), (.09,1.45), (0,1.6)], 'Screws', M['steel'], T, 28)
+    tube(f'Screw_Thread_{i}', [(.10*math.cos(t*.8), .10*math.sin(t*.8), .25+t*.0085) for t in range(140)], .022, 'Screws', M['steel'], res=1).matrix_world = T
+    o = lbox(f'Screw_Cross_{i}', [(0,0,-.112,.26,.055,.03), (0,0,-.112,.055,.26,.03)], 'black', 'Screws'); o.matrix_world = T
+for i, (x, y) in enumerate(((-5,4.6), (6,4.6), (6,-4.6), (-5,-4.6))): lathe(f'Foot_{i}', [(0,-1.93), (.5,-1.93), (.58,-1.88), (.6,-1.78)], 'Rear_Parts', M['orange'], Matrix.Translation((x, y, 0)), 40)
+flat('Rear_Text', 'SOTAGI  SPORT G  EE-2', 1.0, 5.6, -1.812, .7, 'Rear_Parts', 'ink', True); flat('Rear_Text2', 'CLASS 1 LASER PRODUCT   DC 2.4V 300mA', 1.0, 4.75, -1.812, .34, 'Rear_Parts', 'ink', True)
+flat('Door_Text', 'BATTERY  2 x Ni-MH', 2.6, .1, -1.822, .5, 'Door_Parts', 'ink', True)
 for i in range(3): lathe(f'PCB_Cap_{i}', capprof(.17, 0, .4, .03), 'Circuit', M['gold'], Matrix.Translation((-4.35+i*.4,-5.42,Z)), 24)
 WR = [[(-2.9,-5.5,.2), (-2.6,-6.3,.7), (-1.6,-6.9,.8), (-1.2,-7.8,.6), (-1.9,-8.3,.7), (-2.6,-7.4,.8), (-2.1,-6.9,.9), (-1.0,-8.2,.6), (-.9,-8.9,.2)],
       [(-3.1,-5.4,.2), (-2.9,-6.6,.8), (-2.1,-7.9,.8), (-1.3,-8.3,.7), (-1.5,-7.2,.7), (-2.3,-7.2,.7), (-2.2,-8.5,.3)]]
 tube('Wires_Red', WR, .04, 'Circuit', M['wred'], kind='N')
-tube('Wires_Green', [[(-6.9,-6.0,.0), (-6.5,-6.3,.5), (-5.9,-6.2,.7), (-5.0,-5.5,.6), (-4.6,-5.3,.1)], [(-6.6,-6.5,-.1), (-5.9,-7.2,.3), (-4.9,-8.0,.3), (-3.6,-8.6,-.1)]], .04, 'Circuit', M['wgrn'], kind='N')
+tube('Wires_Green', [[(-6.4,-5.9,-.1), (-6.2,-6.3,.45), (-5.9,-6.2,.7), (-5.0,-5.5,.6), (-4.6,-5.3,.1)], [(-6.1,-6.5,-.1), (-5.9,-7.2,.3), (-4.8,-7.1,.35), (-3.5,-8.1,-.1)]], .04, 'Circuit', M['wgrn'], kind='N')
 
 # logo
 def sline(ps, off=.012):
@@ -415,14 +546,66 @@ for i, F in enumerate((F1, F2), 1):
     tube(f'{c}_Atom', at, .02, c, M['ink'], res=1).matrix_world = F
     lathe(f'{c}_Collar', [(0,0), (.25,0), (.27,.04), (.27,.34), (.25,.38), (0,.38)], c, M['black'], F @ Matrix.Translation((0,-4.3,-1)) @ Matrix.Rotation(math.pi/2, 4, 'X'), 32)
     ends.append((F @ Vector((0,-4.5,-1)), F @ Vector((0,-6.0,-1))))
-tube('Cable_1', [ends[0][0], ends[0][1], (-2.6,-10.6,2.6), (-6.2,-11.6,1.2), (-9.6,-10.4,.2), (-10.3,-7.2,-.9), (-9.6,-5.0,-2.2), (-8,-2,-2.6), (-7.6,3,-2.6), (-8.2,6.6,-1.8), (-6.6,9.6,-.2), (-4.2,10.3,.3), (-2.4,9.0,.4), (-1.8,8,.4)], .2, 'Cables', M['cable'], kind='N', res=6)
-tube('Cable_2', [ends[1][0], ends[1][1], (-1.0,-12.0,2.4), (-5.2,-12.5,.9), (-8.6,-10.6,-.2), (-9.7,-7.4,-1.2), (-9.0,-5.2,-2.3), (-7,-2,-2.6), (-3,0,-2.5), (0,0,-1.6)], .2, 'Cables', M['cable'], kind='N', res=6)
+CB1 = tube('Cable_1', [ends[0][0], ends[0][1], (-2.6,-10.6,2.6), (-6.2,-11.6,1.2), (-9.6,-10.4,.2), (-10.3,-7.2,-.9), (-9.6,-5.0,-2.2), (-8,-2,-2.6), (-7.6,3,-2.6), (-8.2,6.6,-1.8), (-6.6,9.6,-.2), (-4.2,11.2,.2), (-2.9,10.8,.3), (-2.5,9.8,.37)], .2, 'Cables', M['cable'], kind='N', res=6)
+CB2 = tube('Cable_2', [ends[1][0], ends[1][1], (-1.0,-12.0,2.4), (-5.2,-12.5,.9), (-8.6,-10.6,-.2), (-9.7,-7.4,-1.2), (-9.2,-5.2,-2.4), (-8.1,-2,-2.6), (-7.7,.6,-2.6)], .2, 'Cables', M['cable'], kind='N', res=6)
+CB3 = tube('Cable_Splitter', [(-7.72,-.6,-2.6), (-7.65,.2,-2.6), (-7.6,1.0,-2.6), (-7.6,1.8,-2.6)], .36, 'Cables', M['black'], kind='N', res=6)
+CB4 = tube('Plug_Body', [(-2.55,9.95,.36), (-2.4,9.55,.38), (-2.25,9.2,.4)], .29, 'Cables', M['black'], res=6)
+CB5 = tube('Plug_Pin', [(-2.25,9.2,.4), (-1.95,8.6,.4), (-1.65,8.0,.4)], .12, 'Cables', M['gold'], res=6)
 
 # ------------------------------------------------------------ parent, light, camera, render
 root = bpy.data.objects.new('CD_Player', None); scene.collection.objects.link(root); root.empty_display_size = 3
 bpy.context.view_layer.update()
 model = [o for c in cols.values() for o in c.objects]
-for o in model: o.parent = root
+GROUPS = {   # group: (offset, start, end, label)
+ 'Earphones': ((0,0,30), 22, 76, 'イヤホン'), 'Glass': ((0,0,25), 40, 92, 'ドームガラス'), 'LCD': ((0,0,20.5), 46, 98, 'LCDパネル'),
+ 'Buttons': ((0,0,16.5), 44, 96, 'ボタン'), 'Band': ((0,0,16.5), 34, 88, 'オレンジバンド'), 'Cushion': ((1.5,.5,12), 28, 84, 'エアクッション'),
+ 'Grip': ((-2,0,11), 36, 88, 'グリップ'), 'Window': ((-1,-1.5,11.5), 48, 100, '基板ウィンドウ'), 'SpeakerGrille': ((-2.2,.6,11), 50, 102, 'スピーカーグリル'),
+ 'Front': ((0,0,5.8), 56, 112, 'フロントシェル'), 'Driver': ((-1.2,1.2,2.4), 68, 120, 'スピーカーユニット'), 'Controls': ((0,0,3.2), 66, 118, '操作基板・LED'),
+ 'Disc': ((0,0,-.4), 72, 122, 'CD'), 'Mech': ((0,0,-4.6), 70, 120, 'ピックアップ・駆動メカ'), 'Main': ((0,0,-9.2), 64, 116, 'メイン基板'),
+ 'Power': ((0,0,-13.8), 58, 110, 'Ni-MH電池'), 'Rear': ((0,0,-18), 50, 104, 'リアシェル'), 'Door': ((0,0,-22.5), 36, 86, '電池カバー'), 'Screws': ((0,0,-27), 26, 76, 'ネジ ×6')}
+def groupof(o):
+    n = o.name; c = o.users_collection[0].name
+    if c.startswith('Earbud'): return 'Earphones'
+    if c == 'Cables': return None
+    if c == 'Display': return 'LCD' if n.startswith('LCD') else 'Glass'
+    if c == 'Speaker': return 'Driver' if n.startswith('Driver') else 'SpeakerGrille'
+    if c == 'Controls': return 'Controls' if n.startswith('LED') else 'Buttons'
+    if c == 'Labels': return 'Band' if n == 'Text_Band' else 'Front'
+    if n in ('Shell_Front','Shell_Rear','Battery_Door','Band_Orange','Cushion','Window_Amber'): return dict(Shell_Front='Front', Shell_Rear='Rear', Battery_Door='Door', Band_Orange='Band', Cushion='Cushion', Window_Amber='Window')[n]
+    if n.startswith('Grip'): return 'Grip'
+    return dict(Controls_PCB='Controls', Disc='Disc', Mechanism='Mech', Circuit='Main', Power='Power', Rear_Parts='Rear', Door_Parts='Door', Screws='Screws')[c]
+def key(o, path, f, val, idx=-1):
+    setattr(o, path, val); o.keyframe_insert(path, frame=f)
+rig = {}
+for n, (off, f0, f1, lb) in GROUPS.items():
+    e = bpy.data.objects.new('GRP_'+n, None); coll('Rig').objects.link(e); e.parent = root; e.empty_display_size = .5; rig[n] = e; e['label'] = lb
+    key(e, 'location', f0, (0,0,0)); key(e, 'location', f1, off)
+key(rig['Disc'], 'location', 122, (0,0,-.4))
+for o in model:
+    g = groupof(o); o.parent = rig[g] if g else root
+def peel(p):          # open the cable outwards so it clears the body, plug pulled straight out
+    w = min(max((1.2-p[2])/1.4, 0), 1); q = max(math.hypot(p[0], p[1]), .1)
+    return Vector((p[0]/q, p[1]/q, 0))*(max(13.2-q, 0))*w if p[1] < 7.9 else Vector((-.9,2.9,0))
+REF = [Vector(p) for p in ((-9.6,-10.4,.2), (-10.3,-7.2,-.9), (-9.6,-5.0,-2.2), (-8,-2,-2.6), (-7.6,3,-2.6), (-8.2,6.6,-1.8), (-6.6,9.6,-.2), (-4.2,11.2,.2), (-2.9,10.8,.3), (-2.4,9.55,.38), (-1.65,8.0,.4))]
+def laid(p):          # final layout: buds in front, cable trailing back under the stack
+    best = (9e9, 0, None); t = 0
+    for a, b in zip(REF[:-1], REF[1:]):
+        L = (b-a).length; u = (p-a).dot(b-a)/L; c = min(max(u, 0), L); d = (p-a-(b-a)*(c/L)).length
+        if d < best[0]: best = (d, t+c, p-a-(b-a)*(c/L))
+        t += L
+    t = best[1]; z = GROUPS['Earphones'][0][2]
+    if t <= 0: return p+Vector((0,0,z))
+    return Vector((-9.6-2*(1-math.exp(-t/2)), -10.4-2.6*(1-math.exp(-t/5)), .2+z-.95*t))+best[2]*.6
+for o in (CB1, CB2, CB3, CB4, CB5):
+    o.shape_key_add(name='Basis'); a = o.shape_key_add(name='Peel'); b = o.shape_key_add(name='Lift'); i = 0
+    for sp in o.data.splines:
+        for q in sp.points:
+            p = Vector(q.co[:3]); a.data[i].co = p+peel(p); b.data[i].co = laid(p)-peel(p); i += 1
+    key(a, 'value', 4, 0.); key(a, 'value', 30, 1.); key(b, 'value', 22, 0.); key(b, 'value', 76, 1.)
+piv = bpy.data.objects.new('Disc_Pivot', None); coll('Rig').objects.link(piv); piv.location = (*DC, 0); piv.parent = rig['Disc']
+for o in cols['Disc'].objects: o.parent = piv; o.matrix_parent_inverse = Matrix.Translation((-DC[0], -DC[1], 0))
+key(piv, 'rotation_euler', 1, (0,0,0)); key(piv, 'rotation_euler', 240, (0,0,-9))
+scene.frame_start = 1; scene.frame_end = 240; scene.render.fps = 24; scene.frame_set(1)
 tgt = Vector((-.3,-.55,.8))
 def upright(z):      # aim along -z keeping the player's +Y up
     z = z.normalized(); x = Vector((0,1,0)).cross(z).normalized(); return Matrix((x, z.cross(x), z)).transposed().to_euler()
@@ -431,11 +614,14 @@ def area(n, p, sx, sy, e, c):
     l = bpy.data.lights.new(n, 'AREA'); l.shape = 'RECTANGLE'; l.size = sx; l.size_y = sy; l.energy = e; l.color = c
     look(add(n, l, 'Studio'), p)
 area('Key', (-16,14,22), 12, 12, 5600, (.95,.97,1)); area('Rim_Right', (24,8,4), 5, 18, 4200, (.80,.95,1))
-area('Fill', (-8,-20,18), 14, 6, 2200, (.85,.88,1)); area('Rim_Left', (-22,-4,2), 3, 14, 700, (.8,.88,1))
+area('Back', (14,10,-26), 14, 14, 3000, (.85,.92,1)); area('Fill', (-8,-20,18), 14, 6, 2200, (.85,.88,1)); area('Rim_Left', (-22,-4,2), 3, 14, 700, (.8,.88,1))
+for n, p, sx, sy, e, c in (('Film_Key', (-42,34,34), 60, 22, 30000, (.96,.98,1)), ('Film_Front', (-20,-14,70), 26, 26, 16000, (.9,.94,1))):   # only for the exploded state
+    area(n, p, sx, sy, 0, c); l = bpy.data.lights[n]; key(l, 'energy', 14, 0); key(l, 'energy', 110, e)
 l = bpy.data.lights.new('Circuit_Glow', 'AREA'); l.size = 3.5; l.energy = 90; l.color = (1,.72,.42)
 o = add('Circuit_Glow', l, 'Studio'); o.location = (-4.4,-7.2,1.15); o.visible_camera = o.visible_glossy = o.visible_transmission = False
 w = bpy.data.worlds.new('Black'); scene.world = w; w.use_nodes = True
-bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (0,0,0,1)
+bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.030,.036,.048,1)
+key(bg.inputs[1], 'default_value', 10, 0.); key(bg.inputs[1], 'default_value', 110, .45)
 def cam(n, p, t=tgt, lens=85):
     cd = bpy.data.cameras.new(n); cd.lens = lens; cd.sensor_fit = 'VERTICAL'; cd.sensor_height = 36; o = add(n, cd, 'Studio'); look(o, p, t); return o
 D = 67
@@ -443,6 +629,13 @@ cams = dict(hero=cam('Cam_Hero', tuple(tgt+Vector((-.30,-.16,.94)).normalized()*
             side=cam('Cam_Side', tuple(tgt+Vector((.75,-.45,.5)).normalized()*D)),
             detail=cam('Cam_Detail', tuple(Vector((0,-3,1))+Vector((-.35,-.5,.8)).normalized()*36), (0,-4,1.5)))
 back = cam('Cam_Back', tuple(tgt+Vector((.4,.2,-.9)).normalized()*D))
+film = cam('Cam_Film', (0,0,60)); film.rotation_mode = 'QUATERNION'
+def ss(a, b, t): t = min(max((t-a)/(b-a), 0), 1); return t*t*t*(t*(6*t-15)+10)
+for f in range(1, 241):
+    k = ss(6, 128, f); h = ss(110, 236, f); az = -18+k*(-37)+h*(-11); el = -9+k*22+h*5
+    d = Vector((math.sin(rad(az))*math.cos(rad(el)), math.sin(rad(el)), math.cos(rad(az))*math.cos(rad(el))))
+    m = ss(168, 236, f); t = Vector((-.3,-.55,.8)).lerp(Vector((0,-3.0,3.6)), k).lerp(Vector((-1,.2,-4.6)), m); p = t+d*(67+k*34-m*58)
+    film.location = p; film.rotation_quaternion = upright(p-t).to_quaternion(); film.keyframe_insert('location', frame=f); film.keyframe_insert('rotation_quaternion', frame=f)
 scene.camera = cams['hero']; scene.render.engine = 'CYCLES'; cy = scene.cycles
 cy.use_denoising = True; cy.max_bounces = 10; cy.transmission_bounces = 10; cy.caustics_refractive = True; cy.sample_clamp_indirect = 5
 scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Medium High Contrast'
@@ -464,5 +657,5 @@ if MODE == 'final':      # web version: decimated, joined per material
         if o.type == 'CURVE': o.data.bevel_resolution = min(o.data.bevel_resolution, 2)
         o.select_set(True)
     root.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=OUT+'/cdplayer.glb', use_selection=True, export_apply=True, export_yup=True,
+    bpy.ops.export_scene.gltf(filepath=OUT+'/cdplayer.glb', use_selection=True, export_apply=True, export_yup=True, export_animations=False, export_morph=False,
         export_draco_mesh_compression_enable=False)
