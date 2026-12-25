@@ -1,0 +1,76 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { buildKatana, evaluate, clips, MODES } from './model.js';
+
+const $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .92;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .5, 120);
+
+// studio: long softboxes make the flats of the blade read
+{
+  const env = new THREE.Scene(), box = (c, i, x, y, z, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };
+  env.background = new THREE.Color(0x1b1c1e);
+  box(0xffffff, 6, 0, 10, 3, 16, 3); box(0xf4f7ff, 3, -9, 3, 7, 3, 9); box(0xfff4ea, 3.2, 9, 1, 7, 2.2, 10); box(0xffffff, .75, 0, -1, 12, 20, 12); box(0xffffff, 5, 0, 5, -10, 18, 2); box(0xff5040, 1.6, 0, -9, -3, 14, 2);
+  const p = new THREE.PMREMGenerator(renderer); scene.environment = p.fromScene(env, .02).texture; scene.environmentIntensity = 1; p.dispose();
+}
+{ // backdrop
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'), d = g.createRadialGradient(256, 250, 10, 256, 256, 370);
+  d.addColorStop(0, '#737374'); d.addColorStop(.5, '#3d3d3f'); d.addColorStop(1, '#1c1c1d'); g.fillStyle = d; g.fillRect(0, 0, 512, 512);
+  scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace; scene.backgroundIntensity = .95;
+}
+const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-4, 9, 8); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .01;
+Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 }); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffe8dc, 1.4); rim.position.set(5, 2, -8); scene.add(rim);
+
+const rig = buildKatana(), tilt = new THREE.Group(); tilt.add(rig.root); scene.add(tilt);
+const controls = new OrbitControls(camera, $('view')); controls.enableDamping = true; controls.enablePan = true; controls.minDistance = 3; controls.maxDistance = 70; controls.autoRotateSpeed = 1.1;
+
+const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }), composer = new EffectComposer(renderer, rt);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .34, .4, .62);
+// Bloom only what is redder than paint can be, so white armour never glows.
+const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace(/float v = [^;]+;/, 'float v = texel.r - 1.6 * max( texel.g, texel.b );');
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+
+/* framing: per-mode centre and half-extent in sword space */
+const FRAME = { uchigatana: [2.85, .15, 6.1], odachi: [3.75, .3, 7.1], nito: [2.75, .8, 6.1], oriba: [1.35, -.45, 4.6] };
+let mode = 'uchigatana', want = 'uchigatana', t = 0, goal = 0, view = 'side', W = 1, H = 1, playing = false, hold = 0;
+const target = new THREE.Vector3(), eye = new THREE.Vector3();
+function frame() {
+  const [x, y, r] = FRAME[want], portrait = W / H < .8, ang = portrait ? 1.13 : .16; tilt.rotation.z = ang;
+  const p = v => v.applyAxisAngle(new THREE.Vector3(0, 0, 1), ang), tan = Math.tan(camera.fov * Math.PI / 360);
+  if (view === 'side') { const ew = r * Math.abs(Math.cos(ang)) + .9, eh = r * Math.abs(Math.sin(ang)) + 1.5; const d = Math.max(ew / (tan * W / H), eh / tan * (portrait ? 1.3 : 1.12)); p(target.set(x, y, 0)); target.y -= portrait ? eh * .03 : eh * .06; eye.set(target.x - d * .16, target.y + d * .1, d * .98); }
+  if (view === 'hub') { p(target.set(.95, 0, 0)); const d = 1.75 / tan / Math.min(1, W / H); eye.set(target.x - d * .35, target.y + d * .22, d * .9); }
+  if (view === 'tip') { p(target.set(want === 'odachi' ? 9.2 : want === 'oriba' ? 4.6 : 7.3, want === 'odachi' ? 1.9 : 1.1, 0)); const d = 1.7 / tan / Math.min(1, W / H); eye.set(target.x + d * .4, target.y + d * .2, d * .88); }
+}
+let fly = 1; const move = () => { frame(); fly = 0; };
+const NAMES = { uchigatana: ['打刀', '刃と棟が噛み合った基本形。隙間に赤い炉心だけが覗く。'], odachi: ['大太刀', '鍔羽と装甲が開き、刀身が反りに沿って伸びる。露出した芯が刃になる。'], nito: ['二刀', '棟が離れて一振りの脇差になる。内蔵の茎が伸びて柄を継ぐ。'], oriba: ['折刃', '継ぎ目の蝶番で切先側を畳み、柄を折った短い構え。'] };
+function ui() { const [n, d] = NAMES[want]; $('big').textContent = n; $('note').textContent = d; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); }
+function go(m, instant) { want = m; goal = m === 'uchigatana' ? 0 : 1; if (instant) { mode = m; t = goal; } ui(); move(); }
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { playing = false; go(b.dataset.mode); });
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; ui(); move(); });
+$('scrub').oninput = e => { playing = false; if (mode !== want) mode = want; t = goal = e.target.value / 1000; ui(); };
+$('play').onclick = () => { playing = !playing; hold = 0; ui(); }; $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; ui(); };
+controls.addEventListener('start', () => fly = 1);
+
+function size() { W = innerWidth; H = innerHeight; const pr = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); composer.setPixelRatio(pr); composer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); frame(); camera.position.copy(eye); controls.target.copy(target); }
+addEventListener('resize', size);
+
+let last = 0;
+function step(dt) {
+  if (playing && t === goal && mode === want && (hold += dt) > 1.3) { hold = 0; go(want === 'uchigatana' ? MODES[1 + (step.k = ((step.k ?? -1) + 1) % 3)] : 'uchigatana'); }
+  if (mode !== want) { if (want === 'uchigatana' || t > 0) { t = Math.max(0, t - dt / (calm ? .01 : 1.7)); if (!t) mode = want; } else mode = want; }
+  else if (t !== goal) t = goal > t ? Math.min(goal, t + dt / (calm ? .01 : 2.6)) : Math.max(goal, t - dt / 1.7);
+  rig.pose(evaluate(mode, t)); $('scrub').value = t * 1000;
+  if (fly < 1) { fly = Math.min(1, fly + dt / 1.6); const k = 1 - Math.pow(1 - fly, 3); camera.position.lerp(eye, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); controls.target.lerp(target, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); }
+  controls.update(dt); composer.render();
+}
+renderer.setAnimationLoop(ms => { if (window.__manual) return; const dt = Math.min(.05, (ms - last) / 1000); last = ms; step(dt); });
+size(); ui(); $('load')?.remove();
+window.katana = { rig, step, go, camera, controls, scene, THREE, setView: v => { view = v; ui(); frame(); camera.position.copy(eye); controls.target.copy(target); }, pose: (m, x) => { want = mode = m; t = goal = x; ui(); frame(); camera.position.copy(eye); controls.target.copy(target); fly = 1; }, clips: () => clips(rig) };
+if (window.__glb) import('three/addons/exporters/GLTFExporter.js').then(({ GLTFExporter }) => { window.exportGLB = async () => { const c = clips(rig); const M = rig.materials; M.glow.emissiveIntensity = 2.4; M.hot.emissiveIntensity = 3.4; return new Uint8Array(await new GLTFExporter().parseAsync(rig.root, { binary: true, animations: c })); }; });
