@@ -1,4 +1,4 @@
-"""Blender (bpy 5.x) で刀を組む。形の変わらない剛体部品を親子の関節で繋ぎ、回転と滑りだけで50形態に変形させる。
+"""Blender (bpy 5.x) で刀を組む。形の変わらない剛体部品を親子の関節で繋ぎ、回転と滑りだけで50形態と修羅6形態に変形させる。
   python3 build.py            → katana_50.blend と data.js（glb を付けると katana_50.glb も）
   python3 build.py render 1 5 → 指定した形態だけ renders/ に描画"""
 import bpy, bmesh, sys, os, json, base64, struct
@@ -8,7 +8,7 @@ from motion import *
 HERE = os.path.dirname(os.path.abspath(__file__))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
-HOLD, MOVE = 12, 72                      # 1形態あたりの静止と変形のコマ数
+HOLD, MOVE = 12, 84                      # 1形態あたりの静止と変形のコマ数
 
 # ── 素材 ──
 MATS = {}
@@ -22,15 +22,16 @@ def mat(n, col, metal, rough, emit=0):
         r.inputs['To Min'].default_value = rough-.12; r.inputs['To Max'].default_value = rough+.14
         nt.links.new(tc.outputs['Object'], nz.inputs['Vector']); nt.links.new(nz.outputs[0], r.inputs['Value']); nt.links.new(r.outputs['Result'], b.inputs['Roughness'])
     m['pbr'] = [*col, metal, rough]; MATS[n] = m; return m
-MN = ['jigane', 'shinogi', 'hamon', 'frame', 'panel', 'trim', 'ito', 'red']
-mat('jigane', (.085, .09, .1), .95, .36)     # 地鉄
-mat('shinogi', (.012, .013, .016), .9, .24)  # 黒い面
-mat('hamon', (.82, .84, .87), 1, .17)        # 刃文から先
-mat('frame', (.06, .06, .065), .95, .42)
-mat('panel', (.014, .014, .016), .5, .5)
-mat('trim', (.62, .63, .65), 1, .28)
-mat('ito', (.018, .018, .021), 0, .82)
-mat('red', (.55, .012, .02), .3, .35)
+MN = ['jigane', 'shinogi', 'hamon', 'frame', 'panel', 'trim', 'ito', 'glow']
+mat('jigane', (.036, .040, .047), .9, .42)   # 艶消しの黒鉄
+mat('shinogi', (.007, .008, .011), .9, .28)
+mat('hamon', (.30, .36, .44), 1, .2)         # 青みの刃
+mat('frame', (.022, .024, .028), .85, .46)
+mat('panel', (.008, .009, .011), .5, .55)
+mat('trim', (.17, .20, .24), 1, .34)
+mat('ito', (.010, .011, .013), 0, .75)       # ゴム、ケーブル
+mat('glow', (.0, .05, .30), 0, .55)           # 発光
+_g = next(x for x in MATS['glow'].node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); _g.inputs['Emission Color'].default_value = (0, .13, 1, 1); _g.inputs['Emission Strength'].default_value = 2.2
 
 # ── 部品 ──
 class Part:
@@ -61,6 +62,18 @@ class Part:
         return s.add(bm, m, .015)
     def box(s, sx, sy, sz, m, M=I, bev=.012):
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1, matrix=M @ Matrix.Diagonal((sx, sy, sz, 1))); return s.add(bm, m, bev)
+    def cable(s, P, r, m='ito', n=28, k=8):      # なめらかなケーブル
+        P = [Vector(p) for p in P]; Q = [P[0]*2-P[1]]+P+[P[-1]*2-P[-2]]; C = []
+        for i in range(n+1):
+            u = i/n*(len(P)-1); j = min(int(u), len(P)-2); u -= j; a, b, c, d = Q[j:j+4]; C.append(.5*((2*b)+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u**3))
+        bm = bmesh.new(); G = []; N = Vector((.3, .2, 1))
+        for i in range(n+1):
+            t = (C[min(i+1, n)]-C[max(i-1, 0)]).normalized(); N = (N-t*N.dot(t)).normalized(); B = t.cross(N); G.append([bm.verts.new(C[i]+r*(N*cos(a*2*pi/k)+B*sin(a*2*pi/k))) for a in range(k)])
+        for i in range(n):
+            for a in range(k): bm.faces.new((G[i][a], G[i][(a+1) % k], G[i+1][(a+1) % k], G[i+1][a]))
+        bm.faces.new(G[0][::-1]); bm.faces.new(G[-1]); return s.add(bm, m)
+    def led(s, x, y, z, w, h, M=I):              # 枠付きの発光窓
+        s.box(w+.035, h+.035, .03, 'panel', M @ T(x, y, z), .006); return s.box(w, h, .036, 'glow', M @ T(x, y, z), .004)
     def screw(s, x, y, z, r=.05):
         for q in (1, -1): s.cyl(r, .05, 'trim', T(x, y, q*z), n=14, bev=.01); s.cyl(r*.5, .06, 'panel', T(x, y, q*z), n=6, bev=0)
         return s
@@ -86,41 +99,77 @@ def make_half(sg):                     # 柄の半割り。内側は筒と刃の
     for i in range(N):
         y = -.28-h*(i+.5)
         for d in (1, -1): p.box(hypot(.52, h), .085, .05, 'ito', T(0, y, Z+.01+.018*(d*(-1)**i > 0)) @ Matrix.Rotation(d*atan2(h, .52), 4, 'Z'), .018)
-        if i < N-1: p.plate([(-.075, y-h/2), (0, y-h/2-.055), (.075, y-h/2), (0, y-h/2+.055)], .05, 'trim', Z-.005, .012)
+        if i < N-1: p.plate([(-.06, y-h/2), (0, y-h/2-.045), (.06, y-h/2), (0, y-h/2+.045)], .05, 'glow', Z-.005, .008)
     p.box(.64, .12, .14, 'frame', T(0, -.13, Z), .035); p.box(.62, .1, .13, 'frame', T(0, -2.42, Z), .035)
     p.cyl(.045, .05, 'trim', T(0, -.13, Z+.07), n=14); p.cyl(.02, .06, 'panel', T(0, -.13, Z+.07), n=6, bev=0)
     # 柄頭（ピン穴つき）
     p.plate([(-.26, -2.44), (.27, -2.44), (.3, -2.66), (.2, -2.84), (.12, -3.2), (-.05, -3.28), (-.12, -3.12), (-.3, -3.1), (-.42, -2.98), (-.36, -2.78), (-.27, -2.68)], .1, 'frame', Z-.045, .035)
     p.plate([(-.16, -2.52), (.18, -2.52), (.2, -2.65), (.1, -2.8), (-.05, -2.72), (-.2, -2.74)], .05, 'panel', Z+.015, .015)
-    p.cyl(.1, .07, 'panel', T(POM.x, POM.y, Z)); p.ring(.085, .018, 'trim', T(POM.x, POM.y, Z+.035), n=24, k=8); p.cyl(.035, .08, 'red', T(POM.x, POM.y, Z), n=12, bev=0)
+    p.cyl(.1, .07, 'panel', T(POM.x, POM.y, Z)); p.ring(.085, .018, 'trim', T(POM.x, POM.y, Z+.035), n=24, k=8); p.cyl(.035, .08, 'glow', T(POM.x, POM.y, Z), n=12, bev=0)
     # 鎺元の頬板
-    p.plate([(-.36, -.1), (.36, -.1), (.47, .06), (.4, .3), (.5, .5), (.36, .74), (.3, 1.02), (.12, 1.3), (.06, .96), (-.1, .88), (-.22, 1.12), (-.36, .98), (-.33, .72), (-.45, .52), (-.4, .22), (-.47, .06)], .09, 'frame', .255, .03)
-    p.plate([(-.3, .0), (.05, .0), (.12, .14), (.3, .16), (.36, .3), (.3, .42), (.38, .52), (.27, .72), (.2, .98), (.12, .82), (-.02, .74), (-.24, .78), (-.27, .6), (-.36, .5), (-.3, .25)], .06, 'panel', .315, .018)
-    p.plate([(-.2, .06), (.0, .06), (.05, .18), (-.04, .22), (-.22, .2)], .04, 'frame', .35, .012); p.plate([(.16, .6), (.25, .6), (.18, .84), (.13, .76)], .03, 'trim', .345, .008)
-    for i in range(3): p.plate([(-.3, .56+i*.06), (-.18, .56+i*.06), (-.16, .59+i*.06), (-.28, .59+i*.06)], .03, 'trim', .345, .006)
-    p.cyl(.18, .08, 'frame', T(0, .42, .36)); p.ring(.135, .022, 'trim', T(0, .42, .40)); p.ring(.062, .016, 'trim', T(0, .42, .40), n=24, k=8); p.cyl(.045, .09, 'red', T(0, .42, .36), n=16)
-    p.cyl(.075, .20, 'trim', T(0, .42, .115), n=20)
-    for x, y in ((.3, .06), (-.3, .9), (.22, .94)): p.cyl(.035, .05, 'trim', T(x, y, .31), n=12)
+    p.plate([(-.36, -.1), (.36, -.1), (.47, .06), (.4, .3), (.5, .5), (.36, .74), (.28, .95), (.12, 1.08), (.06, .92), (-.1, .84), (-.22, 1.04), (-.36, .94), (-.33, .72), (-.45, .52), (-.4, .22), (-.47, .06)], .09, 'frame', .377, .03)
+    p.plate([(-.3, .0), (.05, .0), (.12, .14), (.3, .16), (.36, .3), (.3, .42), (.38, .52), (.27, .72), (.2, .98), (.12, .82), (-.02, .74), (-.24, .78), (-.27, .6), (-.36, .5), (-.3, .25)], .05, 'panel', .41, .018)
+    p.plate([(.16, .6), (.25, .6), (.18, .84), (.13, .76)], .03, 'trim', .445, .008)
+    for i in range(3): p.plate([(-.3, .56+i*.06), (-.18, .56+i*.06), (-.16, .59+i*.06), (-.28, .59+i*.06)], .02, 'trim', .432, .005)
+    # 頬板の作り込み: 冷却フィン、発光窓、ケーブル
+    for i in range(6): p.box(.17, .022, .07, 'frame', T(.2, .60+i*.047, .445) @ R(-12), .005)
+    for i in range(3): p.led(-.24+.0*i, .80+i*.085, .418, .10, .03)
+    p.led(.0, .0, .425, .22, .035)
+    # 柄の側面: ケーブル束と発光線
+    for q, r, x0 in ((1, .024, .30), (1, .018, .345), (-1, .024, .30), (-1, .018, .345)): p.cable([(q*.26, -.18, .27), (q*(x0+.03), -.42, .25), (q*(x0+.045), -1.25, .235), (q*(x0+.03), -2.1, .25), (q*.24, -2.4, .28)], r)
+    for q in (1, -1):
+        for i in range(5): p.box(.018, .24, .05, 'glow', T(q*.312, -.42-i*.42, .165), .004)
+        for y in (-.62, -1.25, -1.88): p.box(.10, .05, .13, 'frame', T(q*.335, y, .23), .012)
+    for i in range(4): p.box(.30, .02, .05, 'frame', T(-.03, -2.56-i*.036, Z+.04), .005)
+    # 頬板と柄を繋ぐ首、軸受の案内、各軸の受け
+    p.box(.66, .10, .26, 'frame', T(0, -.13, .27), .03)
+    for q in (1, -1): p.box(.05, .10, .13, 'frame', T(q*.31, -.13, .075), .012)
+    for x, y in CLAW+GEARS+[LEVER, HEAD]: p.cyl(.03, .10, 'trim', T(x, y, .445), n=16, bev=.004)
+    for x, y in ((-.02, .86), (.33, .56)): p.cyl(.03, .04, 'trim', T(x, y, .43), n=12)
     if sg < 0:
         bmesh.ops.scale(p.bm, vec=(1, 1, -1), verts=p.bm.verts); bmesh.ops.reverse_faces(p.bm, faces=p.bm.faces)
     return p.mesh('half1' if sg > 0 else 'half2')
-def make_claw():                       # 鉤。軸が原点
-    p = Part(); o = [(.0, .1), (.16, .09), (.4, .0), (.62, -.16), (.78, -.4), (.8, -.55), (.68, -.42), (.5, -.24), (.3, -.13), (.12, -.13), (.02, -.24), (-.07, -.1)]
-    p.plate(o, .1, 'frame', bev=.028); p.both([(.05, .04), (.18, .03), (.4, -.06), (.55, -.18), (.36, -.1), (.12, -.07)], .03, 'panel', .05, .01)
-    p.screw(0, 0, .06, .055); return p.mesh('claw')
+def make_claw():                       # 鉤。軸が原点。歯車と一体
+    p = Part(); o = [(.02, -.07), (.16, -.09), (.4, -.06), (.62, .05), (.78, .25), (.85, .48), (.72, .36), (.56, .2), (.38, .09), (.2, .05), (.05, .04)]
+    p.plate(o, .09, 'frame', bev=.025); p.both([(.14, -.04), (.38, -.015), (.58, .1), (.70, .24), (.56, .13), (.38, .045), (.16, .01)], .02, 'glow', .044, .003)
+    p.cyl(.03, .13, 'trim', T(*ROD, 0), n=14, bev=.004); p.screw(0, 0, .05, .045); return p.mesh('claw')
 def make_lever():
-    p = Part(); p.plate([(-.05, 0), (.05, 0), (.09, .3), (.03, .42), (-.04, .36)], .11, 'red', bev=.025); p.screw(0, .05, .06, .03); return p.mesh('lever')
-def make_petal():                      # 鍔の一弁。XZ面、厚みY
-    p = Part(); a = lambda r, d: (r*cos(radians(d)), r*sin(radians(d)))
-    o = [a(.3, 2), a(.72, 2), a(.8, 8), a(.86, 20), a(.78, 30), a(.84, 38), a(.98, 45), a(.84, 52), a(.78, 60), a(.86, 70), a(.8, 82), a(.72, 88), a(.3, 88), a(.27, 45)]
-    p.plate(o, .1, 'frame', bev=.028)
-    p.both([a(.4, 14), a(.68, 10), a(.73, 22), a(.62, 34), a(.42, 36)], .03, 'panel', .055, .01); p.both([a(.4, 76), a(.68, 80), a(.73, 68), a(.62, 56), a(.42, 54)], .03, 'panel', .055, .01)
-    p.both([a(.5, 43), a(.86, 43.5), a(.92, 45), a(.86, 46.5), a(.5, 47)], .03, 'trim', .055, .006)
-    c = Matrix.Rotation(radians(45), 4, 'Y')      # 内側の縁を蝶番の軸にする
-    return p.bend(lambda v: (c @ Vector((v.x, v.z, -v.y)))*1.2-Vector((.38, 0, 0))).mesh('tsuba')
+    p = Part(); p.plate([(-.05, -.04), (.05, -.04), (.09, .26), (.03, .38), (-.04, .32)], .08, 'frame', bev=.022); p.both([(-.012, .07), (.022, .07), (.045, .25), (.018, .30), (-.008, .27)], .02, 'glow', .037, .003); p.screw(0, 0, .035, .04); return p.mesh('lever')
+def make_carrier():                    # 軸受。z=0 の合わせ面に収まる薄板と、0番だけを貫く短い軸
+    p = Part(); p.plate([(-.09, -.62), (.09, -.62), (.09, -.1), (.05, .02), (0, .05), (-.05, .02), (-.09, -.1)], .011, 'trim', .0068, .002); p.cyl(.02, .050, 'trim', T(0, 0, .032), n=16, bev=.002); return p.mesh('carrier')
+def make_petal():                      # 鍔の一弁。XZ面、厚みY。原点が蝶番、+X が外
+    p = Part(); H = HINGE; A = 27; pt = lambda r, d: (r*cos(radians(d))-H, r*sin(radians(d)))
+    p.plate([(-.0, -.29), pt(.98, -A), pt(1.05, -A+7), pt(1.12, -16), pt(1.05, -11), pt(1.12, -6), pt(1.26, 0), pt(1.12, 6), pt(1.05, 11), pt(1.12, 16), pt(1.05, A-7), pt(.98, A), (0, .29)], .13, 'frame', bev=.028)
+    arc = lambda r0, r1, d0, d1, n=6: [pt(r0, d0+(d1-d0)*i/n) for i in range(n+1)]+[pt(r1, d1-(d1-d0)*i/n) for i in range(n+1)]
+    p.both(arc(.76, .97, -21, 21, 12), .03, 'panel', .068, .008)
+    for i in range(4): p.both(arc(.84, .94, -19.5+i*10, -10.5+i*10), .03, 'glow', .074, .004)
+    for i in range(3): p.both([(.03, -.23+i*.16), (.07, -.23+i*.16), (.07, -.10+i*.16), (.03, -.10+i*.16)], .03, 'trim', .064, .005)
+    for i in range(9): p.box(.05, .03, .165, 'trim', T(*pt(1.02, -20+i*5)) @ R(-20+i*5), .006)
+    p.cyl(.035, .54, 'trim', R(90, 'X'), n=16, bev=.004)
+    return p.bend(lambda v: Vector((v.x, v.z, -v.y))).mesh('tsuba')
 def make_tube(i):
-    p = Part(); r = (.146, .124, .102, .08)[i]; p.tube(r, r-.014, 2.3, 'frame'); p.tube(r+.003, r-.014, .1, 'trim')
+    p = Part(); r = (.146, .124, .102, .08)[i]; p.tube(r, r-.014, 2.3, 'frame'); p.tube(r+.0025, r-.014, .1, 'trim')
+    if i == 3:                           # 先端の放射器
+        p.cyl(.078, .05, 'frame', T(0, .0, 0) @ R(90, 'X'), bev=.012); p.ring(.055, .010, 'glow', T(0, -.025, 0) @ R(90, 'X')); p.cyl(.03, .07, 'glow', T(0, -.005, 0) @ R(90, 'X'), n=20)
+    for k in range(4): p.box(.018, .9, .008, 'panel', R(90*k+45, 'Y') @ T(0, 1.0, r), .002); p.box(.012, .22, .008, 'glow', R(90*k+45, 'Y') @ T(0, .38, r), .003)
     return p.bend(lambda v: v+Vector((0, -2.62, 0))).mesh(f'tube{i+1}')
+def make_gear(n, r, name):               # 平歯車（モジュール共通）
+    p = Part(); m = 2*r/n; P = []
+    for i in range(n):
+        for f, rr in ((-.27, r-m*1.1), (-.17, r+m*.85), (.17, r+m*.85), (.27, r-m*1.1)): t = 2*pi*(i+f)/n; P.append((rr*cos(t), rr*sin(t)))
+    p.plate(P, .05, 'trim', bev=.004)
+    for z in (.03, -.03):
+        p.ring(r*.66, r*.07, 'glow', T(0, 0, z), k=8); p.cyl(r*.42, .03, 'frame', T(0, 0, z)); p.cyl(r*.16, .045, 'glow', T(0, 0, z), n=16, bev=.003)
+        p.box(r*.75, r*.12, .02, 'panel', T(0, 0, z*1.35), .003)
+    return p.mesh(name)
+def make_piston(rod):                    # 原点が支点、+Y へ伸びる
+    p = Part()
+    if rod: p.cyl(.018, .56, 'hamon', T(0, .28, 0) @ R(90, 'X'), n=14, bev=.003); p.cyl(.04, .06, 'frame', n=18); p.cyl(.018, .07, 'glow', n=10, bev=0)
+    else:
+        p.cyl(.036, .34, 'frame', T(0, .20, 0) @ R(90, 'X'), n=18); p.cyl(.045, .07, 'frame', n=18); p.cyl(.02, .08, 'trim', n=6, bev=0)
+        for y in (.12, .19, .26): p.ring(.036, .008, 'glow', T(0, y, 0) @ R(90, 'X'), n=20, k=6)
+        p.cyl(.042, .04, 'trim', T(0, .36, 0) @ R(90, 'X'), n=18)
+    return p.mesh('rod' if rod else 'cylinder')
 def sweep(sec, y0, y1, n, cols, name):  # 断面を y 方向に並べた刃。角は折り目として残す
     bm = bmesh.new(); ys = [y0+(y1-y0)*i/n for i in range(n+1)]; loops = len(sec(y0+1e-4))
     for L in range(loops):
@@ -144,26 +193,30 @@ def make_shell(tip):
         g = min(g, max(0, r)*.96 if r < .16 else .158) if W > .3 else 0
         hw = W*(.21+.035*sin(y/STEP*2*pi)+.018*sin(y/STEP*6*pi+1)); s = max(e-hw, r+.002); m = 0 if W > .3 else (r-bk)/2
         ez = HT*(1-(s-r)/max(e-r, 1e-4))*.9+.001; bz = HT*.72; zz = lambda x: bz+(HT-bz)*(x+bk)/max(r+bk, 1e-4)
+        gw = min(.017, (e-s)*.3)
         a, c = min(m+g, r-.001), max(m-g, -bk+.001)
-        return [[(a, zz(a)), (r, HT), (s, ez), (e, .0015), (e, -.0015), (s, -ez), (r, -HT), (a, -zz(a))], [(c, zz(c)), (-bk, bz), (-bk, -bz), (c, -zz(c))]]
-    bm = sweep(sec, 0, L, 60 if tip else 36, [['jigane', 'shinogi', 'hamon', 'hamon', 'hamon', 'shinogi', 'jigane', 'panel'], ['jigane', 'trim', 'jigane', 'panel']], '')
+        return [[(a, zz(a)), (r, HT), (s, ez), (s+gw, ez-(ez-.0015)*gw/max(e-s, 1e-4)), (e, .0015), (e, -.0015), (s+gw, -ez+(ez-.0015)*gw/max(e-s, 1e-4)), (s, -ez), (r, -HT), (a, -zz(a))], [(c, zz(c)), (-bk, bz), (-bk, -bz), (c, -zz(c))]]
+    bm = sweep(sec, 0, L, 60 if tip else 36, [['jigane', 'shinogi', 'glow', 'hamon', 'hamon', 'hamon', 'glow', 'shinogi', 'jigane', 'panel'], ['jigane', 'trim', 'jigane', 'panel']], '')
     p = Part(); me = bpy.data.meshes.new('t'); bm.to_mesh(me); p.bm.from_mesh(me)
-    p.cyl(.142, .029, 'frame', bev=.005, n=32); p.ring(.112, .006, 'trim', T(0, 0, .0125), k=6); p.ring(.112, .006, 'trim', T(0, 0, -.0125), k=6)
+    if not tip:
+        for z in (1, -1):
+            for i in range(5): p.box(.07, .016, .003, 'trim', T(-.195, .30+i*.075, z*.0142), 0)
+    p.cyl(.142, .029, 'frame', bev=.005, n=32); p.ring(.105, .007, 'glow', T(0, 0, .0095), k=6); p.ring(.105, .007, 'glow', T(0, 0, -.0095), k=6)
     p.cyl(.045, .034, 'trim', n=6, bev=.003)
-    return p.mesh('tip' if tip else 'shell')
+    return p.bend(lambda v: Vector((v.x, v.y, v.z*.76))).mesh('tip' if tip else 'shell')
 def make_fang():
     y0, y1 = -.1, FL_-FP
     def sec(y):
         u = (y-y0)/(y1-y0); q = (.12+.075*sin(min(1, u*2.2)*pi/2)) if u < .5 else .195*max(.02, 1-((u-.5)/.5)**2.2); z = HT*(1 if u < .8 else 1-.8*(u-.8)/.2)
-        return [[(0, z), (q*.62, z*.6), (q, .0015), (q, -.0015), (q*.62, -z*.6), (0, -z), (-q*.62, -z*.6), (-q, -.0015), (-q, .0015), (-q*.62, z*.6)]]
-    bm = sweep(sec, y0, y1, 40, [['shinogi', 'hamon', 'hamon', 'hamon', 'shinogi', 'shinogi', 'hamon', 'hamon', 'hamon', 'shinogi']], '')
+        g = min(.012, q*.2); return [[(-g, z), (g, z), (q*.62, z*.6), (q, .0015), (q, -.0015), (q*.62, -z*.6), (g, -z), (-g, -z), (-q*.62, -z*.6), (-q, -.0015), (-q, .0015), (-q*.62, z*.6)]]
+    bm = sweep(sec, y0, y1, 40, [['glow', 'shinogi', 'hamon', 'hamon', 'hamon', 'shinogi', 'glow', 'shinogi', 'hamon', 'hamon', 'hamon', 'shinogi']], '')
     p = Part(); me = bpy.data.meshes.new('t'); bm.to_mesh(me); p.bm.from_mesh(me)
-    p.cyl(.095, .030, 'frame', bev=.005, n=24); p.cyl(.05, .034, 'red', bev=.003, n=16); return p.mesh('fang')
+    p.cyl(.095, .030, 'frame', bev=.005, n=24); p.cyl(.05, .034, 'glow', bev=.003, n=16); return p.bend(lambda v: Vector((v.x, v.y, v.z*.76))).mesh('fang')
 
 ob = {}
 col = bpy.data.collections.new('五十相の刀'); sc.collection.children.link(col)
 def obj(n, me): o = bpy.data.objects.new(n, me); col.objects.link(o); o.rotation_mode = 'QUATERNION'; ob[n] = o; return o
-G = dict(half1=make_half(1), half2=make_half(-1), claw=make_claw(), lever=make_lever(), tsuba=make_petal(), shell=make_shell(0), tip=make_shell(1), fang=make_fang(), **{f'tube{i+1}': make_tube(i) for i in range(4)})
+G = dict(gear=make_gear(18, .15, 'gear'), idler=make_gear(12, .1, 'idler'), carrier=make_carrier(), cylinder=make_piston(0), rod=make_piston(1), half1=make_half(1), half2=make_half(-1), claw=make_claw(), lever=make_lever(), tsuba=make_petal(), shell=make_shell(0), tip=make_shell(1), fang=make_fang(), **{f'tube{i+1}': make_tube(i) for i in range(4)})
 OB = []
 for n, g, par in PARTS:                  # 親子関係がそのまま関節の繋がり
     o = obj(n, G[g]); OB.append(o)
@@ -201,7 +254,7 @@ def light(n, loc, size, power, c=(1, 1, 1), sy=None):
     l = bpy.data.lights.new(n, 'AREA'); l.energy = power; l.size = size; l.color = c
     if sy: l.shape = 'RECTANGLE'; l.size_y = sy
     o = bpy.data.objects.new(n, l); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = (-Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-light('主光', (-9, 9, 13), 5, 2600, (1, .97, .93), 14); light('縁光', (13, 3, -5), 3, 3200, (.85, .92, 1), 16); light('縁光左', (-13, -2, -6), 3, 2200, (1, 1, 1), 16); light('補助', (8, -8, 12), 10, 900)
+light('主光', (-9, 9, 13), 5, 2800, (.90, .95, 1), 14); light('縁光', (13, 3, -5), 3, 4200, (.42, .62, 1), 16); light('縁光左', (-13, -2, -6), 3, 3400, (.42, .62, 1), 16); light('補助', (8, -8, 12), 10, 900)
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
 bg = next(x for x in w.node_tree.nodes if x.type == 'BACKGROUND'); bg.inputs[0].default_value = (.75, .76, .78, 1); bg.inputs[1].default_value = .55
 cam = bpy.data.objects.new('カメラ', bpy.data.cameras.new('カメラ')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'
@@ -214,7 +267,7 @@ def frame_cam(k, asp):
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = True; sc.cycles.device = 'CPU'; sc.view_settings.view_transform = 'AgX'
 sc.view_settings.look = 'AgX - Medium High Contrast'; sc.render.film_transparent = True; sc.render.image_settings.color_mode = 'RGBA'
 if cmd == 'render':
-    ks = [int(a)-1 for a in sys.argv[2:]] or range(50); W, H_ = map(int, os.environ.get('RES', '480x640').split('x'))
+    ks = [int(a)-1 for a in sys.argv[2:]] or range(N); W, H_ = map(int, os.environ.get('RES', '480x640').split('x'))
     sc.cycles.samples = int(os.environ.get('SPP', 32)); sc.render.resolution_x, sc.render.resolution_y = W, H_
     for k in ks:
         pose(k); frame_cam(k, W/H_); sc.render.filepath = os.path.join(os.environ.get('OUT', HERE+'/renders'), f'{k+1:02d}.png'); bpy.ops.render.render(write_still=True)
@@ -228,14 +281,14 @@ def rec(fr, loc):
         q = q.copy()
         if o in last and last[o].dot(q) < 0: q.negate()
         last[o] = q; keys[o].append((fr, *l, *q))
-for k in range(50):
+for k in range(N):
     fr = 1+k*T_; sc.timeline_markers.new(f'{k+1:02d} {FORMS[k].name}', frame=fr); rec(fr, state(k, k, 1))
-    for i in range(0, MOVE, 2): rec(fr+HOLD+i, state(k, (k+1) % 50, i/MOVE))
+    for i in range(0, MOVE, 2): rec(fr+HOLD+i, state(k, (k+1) % N, i/MOVE))
     if k in WOB:
         o = WOB[k]
         for fr_, h_ in ((0, True), (fr, False), (fr+HOLD, True)):
             o.hide_render = o.hide_viewport = h_; o.keyframe_insert('hide_render', frame=fr_); o.keyframe_insert('hide_viewport', frame=fr_)
-rec(1+50*T_, state(0, 0, 1))
+rec(1+N*T_, state(0, 0, 1))
 for o, K_ in keys.items():
     o.location = K_[0][1:4]; o.rotation_quaternion = K_[0][4:]; o.keyframe_insert('location', frame=1); o.keyframe_insert('rotation_quaternion', frame=1)
     fcs = o.animation_data.action.layers[0].strips[0].channelbags[0].fcurves
@@ -244,10 +297,10 @@ for o, K_ in keys.items():
         fc.keyframe_points.foreach_set('co', [x for r_ in K_ for x in (r_[0], r_[c])])
         for kp in fc.keyframe_points: kp.interpolation = 'LINEAR'
         fc.update()
-sc.frame_start, sc.frame_end = 1, 50*T_; sc.frame_set(1); frame_cam(0, .75); sc.render.resolution_x, sc.render.resolution_y = 1080, 1440
+sc.frame_start, sc.frame_end = 1, N*T_; sc.frame_set(1); frame_cam(0, .75); sc.render.resolution_x, sc.render.resolution_y = 1080, 1440
 bpy.ops.wm.save_as_mainfile(filepath=HERE+'/katana_50.blend', compress=True)
 
-if 'glb' in sys.argv:                    # 形態1〜50を並べたアニメーション付きGLB
+if 'glb' in sys.argv:                    # 全形態を並べたアニメーション付きGLB
     bpy.ops.export_scene.gltf(filepath=HERE+'/katana_50.glb', export_format='GLB', export_morph=False, export_force_sampling=False, export_animation_mode='SCENE', export_cameras=False, export_lights=False)
 
 # ── 閲覧ページ用データ ──
@@ -256,7 +309,7 @@ def put(n, fmt, arr):
     while len(buf) % 4: buf.append(0)
     toc[n] = [len(buf), len(arr)]; buf.extend(struct.pack(f'<{len(arr)}{fmt}', *arr))
 Q16, QP = 1500, 9000                   # 丸めの細かさ（刃は細かく）
-meta = dict(q={g: (QP if g in ('shell', 'tip', 'fang') else Q16) for g in G}, mats=[[*MATS[m]['pbr']] for m in MN], parts=PARTS, geo={}, forms=[], fams=FAMS)
+meta = dict(q={g: (QP if g in ('shell', 'tip', 'fang') else Q16) for g in G}, phase=PHASE, mats=[[*MATS[m]['pbr']] for m in MN], parts=PARTS, geo={}, forms=[], fams=FAMS)
 r3 = lambda x: round(x, 4)
 for k, f in enumerate(FORMS):
     P = bbox(k); bb = [round(g_(p[i] for p in P), 2) for g_ in (min, max) for i in range(3)]
