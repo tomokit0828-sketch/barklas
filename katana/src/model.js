@@ -3,8 +3,8 @@
 // pt() bends that space onto one circle, so every sliding part travels exactly along the sori (curvature).
 // 1 unit = 10 cm.
 import * as THREE from 'three';
-import { FORMS, MODES, evaluate, sent, TRANSFER } from './forms.js';
-export { FORMS, MODES, evaluate, sent, TRANSFER };
+import { FORMS, MODES, evaluate } from './forms.js';
+export { FORMS, MODES, evaluate };
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = 24, SEAM = 4.9, TOP = 0.26, HUB = 0.45, FOLD_N = TOP + 0.05;

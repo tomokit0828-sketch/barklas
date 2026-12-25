@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildKatana, evaluate, clips, sent, TRANSFER, MODES, FORMS, pt, edgeN } from './model.js';
+import { buildKatana, evaluate, clips, MODES, FORMS, pt, edgeN } from './model.js';
 import { mechanics, gains } from './mechanics.js';
 
 const $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -33,18 +33,8 @@ const rim = new THREE.DirectionalLight(0xdce8ff, 1.4); rim.position.set(5, 2, -8
 const rig = buildKatana(), tilt = new THREE.Group(); tilt.add(rig.root); const mech = mechanics(rig, pt, edgeN); scene.add(tilt);
 // the core really lights the metal round it
 const glowRig = new THREE.Group(), lamps = [[.45, 0, .62], [.45, 0, -.62], [1.1, -.55, .3], [3.2, -.1, .5], [3.2, -.1, -.5], [5.6, .1, .45]].map(([a, n, z]) => { const l = new THREE.PointLight(0x1f6dff, 1, 3.2, 1.8); l.position.copy(pt(a, n, z)); glowRig.add(l); return l; }); tilt.add(glowRig);
-/* transfer: a laser line wipes the spine blade away, then draws it again where it is needed */
-const scan = { uInv: { value: new THREE.Matrix4() }, uCut: { value: 99 } }, spine = rig.root.getObjectByName('BladeB'), own = {};
-if (!window.__glb) spine.traverse(o => { if (!o.isMesh) return; o.material = own[o.material.name] ??= (() => { const src = o.material, m = src.clone(), was = src.onBeforeCompile; m.userData.src = src;
-  m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); Object.assign(sh.uniforms, scan); sh.vertexShader = 'uniform mat4 uInv; varying float vCut;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vCut = (uInv * modelMatrix * vec4(transformed, 1.)).x;');
-    sh.fragmentShader = 'uniform float uCut; varying float vCut;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vCut > uCut) discard;').replace('#include <opaque_fragment>', 'outgoingLight += vec3(.05, .5, 4.) * smoothstep(.16, 0., uCut - vCut);\n#include <opaque_fragment>'); };
-  m.customProgramCacheKey = () => 'cut' + src.name; m.side = THREE.DoubleSide; return m; })(); });
-const laser = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(.1, .9, 6), toneMapped: false }); for (const [w, h, d] of [[.012, 1.5, .012], [.012, .012, 1.1]]) laser.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); } if (!window.__glb) spine.add(laser);
 function show() {
-  const p = evaluate(mode, t, true), [a, b, c] = TRANSFER, on = sent(mode) && t > a && t < c, k = t < b ? 1 - (t - a) / (b - a) : (t - b) / (c - b), lo = t < b ? .9 : .9 - p.tang, hi = 7.9 + p.slide;
-  rig.pose(p); scan.uCut.value = on ? lo + (hi - lo) * k : 99; laser.visible = on; if (on) laser.position.set(scan.uCut.value, pt(scan.uCut.value, .15).y, 0); else laser.position.set(3, 0, 0);
-  spine.updateWorldMatrix(true, false); scan.uInv.value.copy(spine.matrixWorld).invert();
-  for (const m of Object.values(own)) if (m.emissiveIntensity !== undefined) m.emissiveIntensity = m.userData.src.emissiveIntensity;
+  const p = evaluate(mode, t); rig.pose(p);
   lamps.forEach((l, i) => { l.intensity = (i < 3 ? .22 + .3 * p.aim : .08) + p.glow * (i < 3 ? .2 : .9); });
 }
 const controls = new OrbitControls(camera, $('view')); controls.enableDamping = true; controls.enablePan = true; controls.minDistance = 3; controls.maxDistance = 70; controls.autoRotateSpeed = 1.1;
@@ -57,7 +47,7 @@ composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); compos
 
 /* framing: silhouette of every finished form, measured from its parts */
 // curved parts: use real vertices, thinned
-const cloud = []; rig.root.traverse(o => { if (o.isMesh && o.parent !== laser) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
+const cloud = []; rig.root.traverse(o => { if (o.isMesh) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
 const hulls = {};
 function hull(id) { return hulls[id] ??= (() => { rig.pose(evaluate(id, 1)); tilt.updateMatrixWorld(true); const inv = rig.root.matrixWorld.clone().invert(), v = new THREE.Vector3(); const out = cloud.map(([o, q]) => { v.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); return [v.x, v.y]; }); show(); return out; })(); }
 const ROLE = { 斬: '引き斬り', 刺: '刺突', 重: '打ち込み', 連: '二連' }, x2 = v => v.toFixed(2) + '倍';

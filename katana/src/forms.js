@@ -51,16 +51,13 @@ export const FORMS = [
 ].sort((a, b) => '斬刺重連'.indexOf(a[1]) - '斬刺重連'.indexOf(b[1])).map(([id, role, name, note, p, w], i) => ({ id, role, name, note, p, w: w || {}, no: i + 1 }));
 export const MODES = FORMS.map(f => f.id);
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f])), ZERO = Object.fromEntries(Object.keys(WIN).map(k => [k, 0]));
-// Forms whose spine blade leaves the sword. The viewer sends it across line by line instead of flying it.
-export const TRANSFER = [.3, .52, .74], sent = id => Boolean(BY[id].p.hop || BY[id].p.bx);
-export function evaluate(id, t, transfer) {
+export function evaluate(id, t) {
   const f = BY[id], out = { ...ZERO, srotR: 0, latch: 0 };
   const u = k => { const [a, b, e = ease] = f.w[k] || WIN[k]; return e(clamp((t - a) / (b - a))); };
   for (const k in WIN) if (f.p[k]) out[k] = u(k) * f.p[k];
   out.srotR = u('srot') * (f.p.srotR ?? f.p.srot ?? 0);
   if (f.p.foldB === undefined) out.foldB = out.fold;
   if (f.p.hop) { const [a, b] = WIN.hop; out.hop = f.p.hop * Math.sin(PI * clamp((t - a) / (b - a))) ** 1; }
-  if (transfer && sent(id)) { for (const k of ['by', 'bx', 'br', 'bz', 'yaw', 'roll', 'bslide', 'bfan', 'foldB', 'tang', 'fin', 'lift']) out[k] = t < TRANSFER[1] ? 0 : f.p[k] || 0; out.hop = 0; }
   // interlock: upper trigger locks on -> lower trigger acts -> shells vent, bolts out -> parts travel -> bolts home
   const on = (a, b) => ease(clamp((t - a) / (b - a))), locks = id !== 'uchigatana';
   out.aim = locks ? on(0, .05) : 0; out.unlock2 = locks ? on(.08, .16) - (f.p.fold || f.p.seg ? 0 : on(.9, .97)) : 0;
