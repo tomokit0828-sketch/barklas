@@ -10,7 +10,7 @@ from mathutils import Euler, Matrix, Quaternion, Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC, OUT = os.path.join(HERE, '..', 'katana.glb'), os.path.join(HERE, 'katana.blend')
 SCALE, FPS, N, BLOCK = .1, 30, 40, 50      # each form owns N sampled frames of a BLOCK-frame slice
-FORMS = json.load(open(os.path.join(HERE, 'forms.json'), encoding='utf8'))   # [{id, name, note}], 打刀 first
+FORMS = json.load(open(os.path.join(HERE, 'forms.json'), encoding='utf8'))   # [{id, role, name, note}], 打刀 first
 
 # ---------- read the GLB ----------
 raw = open(SRC, 'rb').read()
@@ -78,23 +78,23 @@ def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, 
         mu = nd('Math', -330, 300, operation='MULTIPLY'); L(r1.outputs[0], mu.inputs[0]); L(r2.outputs[0], mu.inputs[1])
         mx = nd('MixRGB', -180, 260); mx.inputs[1].default_value = (*color, 1); mx.inputs[2].default_value = (*wear, 1); L(mu.outputs[0], mx.inputs[0]); L(mx.outputs[0], I['Base Color'])
     return m, t, b, nd, L
-RED = (1, .012, .02)
+# black-iron chrome throughout; parts separate by depth of tone and polish
 MATS = {
-    'graphite': make_mat('黒鉄', (.075, .08, .09), 1, .36, wear=(.5, .52, .55))[0],
-    'black': make_mat('黒樹脂', (.012, .012, .014), .3, .42, wear=(.13, .13, .14))[0],
-    'steel': make_mat('銀鋼', (.62, .64, .67), 1, .22)[0],
-    'white': make_mat('白装甲', (.68, .69, .7), 0, .34, coat=.6, vary=.04)[0],
-    'red': make_mat('赤漆', (.36, .004, .008), .4, .26, coat=1, vary=.04)[0],
-    'copper': make_mat('銅', (.6, .25, .12), 1, .3)[0],
-    'same': make_mat('鮫皮', (.7, .66, .57), 0, .45, bump='same', vary=0)[0],
+    'graphite': make_mat('黒鉄', (.1, .108, .12), 1, .2, wear=(.5, .53, .57), vary=.05)[0],
+    'black': make_mat('黒鉄_深', (.022, .024, .028), 1, .24, wear=(.3, .32, .35), vary=.05)[0],
+    'steel': make_mat('クロム', (.48, .5, .53), 1, .07, vary=.02)[0],
+    'white': make_mat('黒鉄クロム', (.19, .205, .23), 1, .07, coat=1, vary=.02)[0],
+    'red': make_mat('黒鉄クロム_青味', (.045, .055, .075), 1, .12, coat=1, vary=.03)[0],
+    'copper': make_mat('クロム_燻し', (.27, .29, .32), 1, .16, vary=.04)[0],
+    'same': make_mat('鮫皮_鋼', (.27, .29, .32), 1, .28, bump='same', vary=0)[0],
     'ito': make_mat('柄糸', (.012, .012, .015), 0, .78, bump='ito', vary=0)[0],
-    'glow': make_mat('炉心', (.02, 0, 0), 0, .4, vary=0, edge=0, emit=RED)[0],
-    'hot': make_mat('芯刃', (.02, 0, 0), 0, .4, vary=0, edge=0, emit=(1, .03, .04))[0],
+    'glow': make_mat('炉心_青', (0, 0, .015), 0, .4, vary=0, edge=0, emit=(.0, .11, 1))[0],
+    'hot': make_mat('芯刃_青', (0, .001, .02), 0, .4, vary=0, edge=0, emit=(.012, .2, 1))[0],
 }
 m, t, b, nd, L = make_mat('刀身', (.2, .2, .22), 1, .3, vary=0, edge=.00012)
 pbr = next(x for x in G['materials'] if x['name'] == 'blade')['pbrMetallicRoughness']
 ic, ir = nd('TexImage', -700, 300), nd('TexImage', -700, 0); ic.image = image(pbr['baseColorTexture'], 'hamon_color', False); ir.image = image(pbr['metallicRoughnessTexture'], 'hamon_rough', True)
-L(ic.outputs[0], b.inputs['Base Color']); sp = nd('SeparateColor', -400, 0); L(ir.outputs[0], sp.inputs[0]); mg = nd('Math', -220, 0, operation='MULTIPLY'); mg.inputs[1].default_value = .8; L(sp.outputs['Green'], mg.inputs[0]); L(mg.outputs[0], b.inputs['Roughness'])
+L(ic.outputs[0], b.inputs['Base Color']); sp = nd('SeparateColor', -400, 0); L(ir.outputs[0], sp.inputs[0]); mg = nd('Math', -220, 0, operation='MULTIPLY'); mg.inputs[1].default_value = .55; L(sp.outputs['Green'], mg.inputs[0]); L(mg.outputs[0], b.inputs['Roughness'])
 MATS['blade'] = m
 
 # ---------- meshes: one object per moving part ----------
@@ -136,7 +136,6 @@ def walk(i, par):
         if n['name'] == 'GlowProbe': ob = bpy.data.objects.new('GlowProbe', None); ob.empty_display_size = .001; ob.hide_render = True; SWORD.objects.link(ob)
         else: ob = build(c)
         rest[c] = trs(n.get('translation', (0, 0, 0)), n.get('rotation', (0, 0, 0, 1)), n.get('scale', (1, 1, 1)))
-        if n['name'] == 'String': rest[c] = Matrix()         # stretched part: keep the whole pose in the action, no shear
         # rest pose lives in the parent inverse, so location/rotation read zero in 打刀
         ob.parent = par; ob.matrix_parent_inverse = rest[c]; objs[c] = ob; walk(c, ob)
 walk(rootI, ctrl)
@@ -182,13 +181,13 @@ for i, rows in chan.items():
     c = ob.constraints.new('ACTION'); c.name = '変形'; c.action = act; c.action_slot = slot; c.use_eval_time = True; c.frame_start = 0; c.frame_end = END; c.owner_space = c.target_space = 'LOCAL'; c.mix_mode = 'AFTER_FULL'
     drive(c.driver_add('eval_time'), f'((f-2)*{BLOCK} + t*{N})/{END} if f > 1 else 0', ('f', '形態'), ('t', '変形'))
 PROBE = next(o for o in objs.values() if o.name == 'GlowProbe')
-for k, expr in (('glow', '1.1 + 9*g'), ('hot', '18*g')):          # probe moves 0-0.1 m
+for k, expr in (('glow', '1.1 + 6*g'), ('hot', '14*g')):          # probe moves 0-0.1 m
     sk = next(n for n in MATS[k].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']; drive(sk.driver_add('default_value'), expr, ('g', None))
 
 # ---------- verify every form against the GLB, and measure it for the camera ----------
 def pose_to(form, t): ctrl['形態'] = form; ctrl['変形'] = float(t); ctrl.update_tag(); bpy.context.view_layer.update(); return bpy.context.evaluated_depsgraph_get()
 worst, BOX = (0, ''), {}
-cloud = [(o, np.c_[(lambda v: v.reshape(-1, 3)[::23])(np.array([x for q in o.data.vertices for x in q.co])), np.ones((len(o.data.vertices) + 22) // 23)]) for o in objs.values() if o.type == 'MESH' and o.name != 'String']
+cloud = [(o, np.c_[(lambda v: v.reshape(-1, 3)[::23])(np.array([x for q in o.data.vertices for x in q.co])), np.ones((len(o.data.vertices) + 22) // 23)]) for o in objs.values() if o.type == 'MESH']
 def box(dg): p = np.concatenate([(v @ np.array(o.evaluated_get(dg).matrix_world).T)[:, :3] for o, v in cloud]); return p
 for (form, f), poses in CHECK.items():
     dg = pose_to(form, f / N)
@@ -205,11 +204,13 @@ BOX[1] = box(pose_to(1, 0))
 def light(name, loc, aim, size, size_y, power, color=(1, 1, 1)):
     d = bpy.data.lights.new(name, 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y, d.energy, d.color = size, size_y, power, color
     o = bpy.data.objects.new(name, d); o.location = loc; o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); STUDIO.objects.link(o)
-light('主光', (.0, -.7, 1.3), (.35, 0, .1), 1.6, .35, 22); light('正面', (.4, -2.2, .1), (.4, 0, .1), 3, 1.8, 26)
-light('下面反射', (.45, -1.3, -1.15), (.45, 0, .05), 2.4, .9, 4.5); light('左', (-1.4, -.6, .3), (0, 0, 0), .3, 1.2, 9, (.93, .96, 1)); light('縁光', (.6, .75, .9), (.4, 0, .1), 1.8, .15, 20, (1, .95, .9)); light('背景光', (.35, .5, -.1), (.35, 1.4, .15), .6, .6, 9)
-bg = bpy.data.materials.new('背景'); bg.use_nodes = True; bb = next(n for n in bg.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bb.inputs['Base Color'].default_value = (.035, .035, .038, 1); bb.inputs['Roughness'].default_value = .9
+# chrome shows what surrounds it: long strips for the highlights, one broad dim card so the flats are not black
+light('主光', (.0, -.7, 1.3), (.35, 0, .1), 1.8, .14, 20); light('正面', (.4, -2.4, .25), (.4, 0, .1), 3.4, 1.5, 13)
+light('帯_上', (.4, -1.2, .75), (.4, 0, .1), 2.6, .07, 7); light('帯_下', (.45, -1.2, -.8), (.45, 0, .05), 2.6, .1, 6)
+light('左', (-1.4, -.6, .3), (0, 0, 0), .25, 1.4, 9); light('縁光', (.6, .75, .9), (.4, 0, .1), 2.2, .12, 22, (.9, .95, 1)); light('背景光', (.35, .5, -.1), (.35, 1.4, .15), .6, .6, 13)
+bg = bpy.data.materials.new('背景'); bg.use_nodes = True; bb = next(n for n in bg.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bb.inputs['Base Color'].default_value = (.04, .043, .05, 1); bb.inputs['Roughness'].default_value = .9
 me = bpy.data.meshes.new('背景'); me.from_pydata([(-6, 1.4, -4), (6, 1.4, -4), (6, 1.4, 4), (-6, 1.4, 4)], [], [(0, 1, 2, 3)]); me.materials.append(bg); STUDIO.objects.link(bpy.data.objects.new('背景', me))
-w = bpy.data.worlds.new('World'); scene.world = w; w.use_nodes = True; next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.012, .012, .014, 1)
+w = bpy.data.worlds.new('World'); scene.world = w; w.use_nodes = True; next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.02, .021, .024, 1)
 def cam(name, aim, off, lens, roll=0):
     d = bpy.data.cameras.new(name); d.lens = lens; d.clip_start = .01; o = bpy.data.objects.new(name, d); aim, off = Vector(aim), Vector(off)
     o.location = aim + off; o.rotation_euler = ((-off).to_track_quat('-Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(math.radians(roll), 4, 'Z')).to_euler(); STUDIO.objects.link(o); return o
@@ -234,12 +235,12 @@ for fc in ad.action.layers[0].strips[0].channelbag(ad.action_slot).fcurves:
     for k in fc.keyframe_points: k.interpolation = 'CONSTANT' if '形態' in fc.data_path or fc.data_path.encode().decode('unicode_escape', 'ignore').find('形態') >= 0 else 'LINEAR'
 r = scene.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = 1920, 1080
 scene.cycles.samples = 128; scene.cycles.use_denoising = True; scene.cycles.use_adaptive_sampling = True; scene.view_settings.view_transform = 'Khronos PBR Neutral'
-# bloom from the emission pass only: white armour and steel stay crisp
+# bloom from the emission pass only: chrome highlights stay crisp
 vl = scene.view_layers[0]; vl.use_pass_emit = True
 cg = bpy.data.node_groups.new('炉心ブルーム', 'CompositorNodeTree'); scene.compositing_node_group = cg; cg.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
 rl, gr, ad2, go = (cg.nodes.new(k) for k in ('CompositorNodeRLayers', 'CompositorNodeGlare', 'ShaderNodeMix', 'NodeGroupOutput'))
 for i, n in enumerate((rl, gr, ad2, go)): n.location = (i * 260, 0)
-gr.inputs['Type'].default_value = 'Bloom'; gr.inputs['Threshold'].default_value = .1; gr.inputs['Size'].default_value = .45; gr.inputs['Strength'].default_value = 1
+gr.inputs['Type'].default_value = 'Bloom'; gr.inputs['Threshold'].default_value = .1; gr.inputs['Size'].default_value = .45; gr.inputs['Strength'].default_value = 1.6
 ad2.data_type = 'RGBA'; ad2.blend_type = 'ADD'; ad2.inputs[0].default_value = .8
 cs = [x for x in ad2.inputs if x.type == 'RGBA']
 cg.links.new(next(o for o in rl.outputs if o.name in ('Emission', 'Emit')), gr.inputs['Image']); cg.links.new(rl.outputs['Image'], cs[0]); cg.links.new(gr.outputs['Glare'], cs[1])

@@ -4,58 +4,67 @@ const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const snap = x => 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2);
 // joint: [start, end, easing]
 const WIN = {
-  drum: [0, .3], stow: [.05, .3], hook: [.02, .22, snap], wing: [.08, .36, snap], wingLow: [.12, .4, snap], sz: [.08, .26], posts: [.2, .42], glow: [.2, .85],
-  lift: [.15, .38, snap], grip: [.18, .58], gout: [.3, .7], by: [.2, .55], hop: [.2, .92], bz: [.2, .42], bslide: [.3, .62], bfan: [.45, .9, snap],
+  drum: [.08, .3], stow: [.05, .3], hook: [.1, .26, snap], sz: [.12, .28], posts: [.2, .42], glow: [.2, .85],
+  lift: [.15, .38, snap], grip: [.18, .58], by: [.2, .55], hop: [.2, .92], bz: [.2, .42], bslide: [.3, .62], bfan: [.45, .9, snap],
   bx: [.36, .86], br: [.36, .86], yaw: [.36, .86], roll: [.36, .86], slide: [.3, .66, snap], sfwd: [.28, .6], srot: [.42, .85, snap], shell: [.2, .5, snap],
-  fold: [.6, 1], foldB: [.6, 1], seg: [.45, .8], curl: [.55, 1], pole: [.45, .95, snap], tang: [.62, .92, snap], fin: [.74, 1, snap], pom: [.5, .95], str: [.86, 1],
+  fold: [.6, 1], foldB: [.6, 1], seg: [.45, .8], curl: [.55, 1], pole: [.45, .95, snap], tang: [.62, .92, snap], fin: [.74, 1, snap], pom: [.5, .95], fan2: [.6, .95, snap],
 };
-const T = 2 * PI / 3, wings = 1.95, long = { pole: 1, drum: T };
+const T = 2 * PI / 3, pole = { drum: T, pole: 1 }, half = { drum: T, pole: .46 };
+// Every form states what it is for. role: 斬 slice, 刺 thrust, 重 mass, 連 two edges at once.
+// Slice/push, effective mass, percussion centre: see mechanics.js. No joint moves unless the form needs it.
 export const FORMS = [
-  ['uchigatana', '打刀', '刃と棟が噛み合った基本形。隙間に赤い炉心だけが覗く。', {}],
-  ['odachi', '大太刀', '刀身が反りに沿って伸び、露出した芯が刃になる。', { drum: T, wing: wings, wingLow: wings, shell: 1, lift: .13, slide: 1.85, glow: 1 }, { slide: [.5, 1, snap] }],
-  ['nito', '二刀', '棟が離れて脇差になり、茎が伸びて柄を継ぐ。', { drum: -T, wing: wings, wingLow: wings, by: 1.5, bx: -.7, br: .13, tang: .95, fin: 1.75, glow: .5 }],
-  ['oriba', '折刃', '蝶番で切先側を畳み、柄を折った短い構え。', { drum: 2 * T, grip: .6, wingLow: 2.1, stow: 1, fold: 2.86, glow: .4 }, { fold: [.38, 1] }],
-  ['nagamaki', '長巻', '柄を一段伸ばし、両手で振り抜く。', { drum: T, pole: .46, wing: .5, wingLow: .5, glow: .2 }],
-  ['naginata', '薙刀', '柄を二段に伸ばした長柄。炉が開く。', { ...long, lift: .13, shell: 1, wing: 1.1, wingLow: 1.1, glow: .7 }],
-  ['yari', '大身槍', '柄と刀身を同時に伸ばす、最長の形。', { ...long, slide: 1.85, glow: .8 }],
-  ['jumonji', '十文字槍', '左右の装甲が横へ開いて枝刃になる。', { ...long, sz: .1, sfwd: 1.6, srot: 1.5, glow: .4 }],
-  ['ogama', '大鎌', '柄を直角に折って伸ばし、刀身ごと鎌刃にする。', { ...long, hook: 1, grip: 1.42, wing: 1.2, glow: .5 }],
-  ['kusarigama', '鎖鎌', '切先が鎌に折れ、柄頭が光の鎖で飛ぶ。', { drum: T, slide: .75, fold: -1.5, pom: 1, str: 1, glow: .5 }],
-  ['kama', '鎌剣', '切先側が刃の内へ折れる鉤の剣。', { drum: -T, slide: .75, fold: -1.95, wing: wings, glow: .4 }],
-  ['ikari', '錨', '刃と棟が上下へ割れて返しになる。', { drum: T, slide: .75, fold: -2.35, foldB: 2.35, wing: .8, wingLow: .8, glow: .6 }],
-  ['ryoto', '双頭刃', '棟刀が柄尻へ回り、S字の両剣になる。', { drum: 2 * T, hop: 2.2, bx: -6.35, by: .03, br: PI - .26, glow: .6 }],
-  ['yumi', '弓', '棟刀が柄尻で反りを継ぎ、切先を光の弦が結ぶ。', { drum: T, hop: 2.2, bx: -6.35, by: .03, br: -.065, yaw: PI, str: 1, glow: .8 }],
-  ['juji', '十字剣', '棟刀が機関部を貫いて直角に交わる。', { drum: T, bz: .4, bx: -1.95, by: -.29, br: PI / 2 - .1, hop: .9, tang: .95, fin: 1.75, glow: .4 }],
-  ['kazaguruma', '風車', '刃・棟・柄・羽が円盤を軸に四方へ張る。', { drum: 3 * T, hook: 1, grip: 1.55, hop: 2.2, bx: -3.35, by: -.32, br: PI - .1, wing: 1.3, glow: .6 }],
-  ['ogi', '扇', '棟・刃・装甲が要を中心に扇状へ開く。', { drum: T, bslide: .3, bfan: .85, sz: .1, srot: .42, srotR: .5, glow: .6 }],
-  ['sasumata', '刺股', '長柄の先で刃と棟がY字に分かれる。', { ...long, bslide: .25, bfan: .24, glow: .7 }],
-  ['hasami', '鋏', '刃と棟が中ほどで交差し、柄が二本に分かれる。', { drum: T, bz: .3, hop: .5, bx: .18, by: .51, br: -.55, tang: .95, fin: 1.2, glow: .3 }],
-  ['tonfa', '旋棍', '柄だけが直角に立つ。', { drum: T, hook: 1, grip: 1.57, stow: 0, wing: 2.5, glow: .2 }],
-  ['hojin', '砲刃', '刃と棟が上下の軌条に開き、間に炉心を通す。', { drum: 4 * T, lift: .36, slide: 1.3, grip: .85, shell: 1, wing: 2.4, wingLow: 2.4, glow: 1 }],
-  ['juken', '銃剣', '柄を折り、棟刀を前へ突き出す二段の切先。', { drum: T, lift: .33, bslide: 1.75, grip: .5, wingLow: 2.2, glow: .6 }],
-  ['jabara', '蛇腹剣', '刀身が節で離れ、芯線でつながる。', { drum: T, seg: .42, curl: -.3, wing: 1, wingLow: 1, glow: .8 }],
-  ['ryubi', '龍尾', '節をさらに放ち、尾のように巻き込む。', { drum: 2 * T, slide: .8, fold: -.62, foldB: 0, seg: .5, curl: -.85, wing: wings, wingLow: wings, glow: 1 }],
-  ['ono', '戦斧', '刀身を折り重ね、長柄の先に厚い刃を作る。', { ...long, stow: 1, fold: 2.8, sz: .1, sfwd: 1.75, srot: .3, srotR: 1.15, wing: .9, wingLow: 1.6, glow: .4 }],
-  ['tsuruhashi', '鶴嘴', '長柄の先で刃と棟が左右へ直角に張る。', { ...long, slide: .75, fold: -1.42, foldB: 1.42, glow: .5 }],
-  ['sansa', '三叉', '装甲が前へ滑り、穂先の両脇に立つ。', { ...long, sz: .1, sfwd: 2.7, srot: .34, wing: .6, wingLow: .6, glow: .6 }],
-  ['yokujin', '翼刃', '装甲が後方へ翻り、鍔羽と重なって翼になる。', { drum: T, sz: .24, srot: 2.2, wing: 2.6, wingLow: 2.6, lift: .13, glow: .8 }],
-  ['kocho', '胡蝶', '刃と棟が大きく開き、柄が下がる蝶の形。', { drum: T, hook: 1, bslide: .4, bfan: 1.25, grip: 1.05, sz: .1, srot: .55, srotR: .7, glow: .6 }],
-  ['tate', '盾', '刀身を畳み、装甲と羽で前面を覆う。', { drum: 2 * T, stow: 1, fold: 2.86, hook: 1, grip: 1.5, sz: .24, srot: 1.3, srotR: 1.1, wing: 1.1, wingLow: 1.1, glow: .5 }],
-  ['kaika', '開花', '打刀の長さのまま、全ての花弁が起きる。', { drum: 3 * T, lift: .13, sz: .1, srot: .75, wing: 1.25, wingLow: 1.25, seg: .1, glow: 1 }],
-  ['kagizume', '鉤爪', '柄を立て、四本の刃を前へ並べる。', { drum: T, hook: 1, grip: 1.57, sz: .1, sfwd: 1.9, srot: .16, srotR: .2, bslide: .3, bfan: .16, glow: .5 }],
-  ['gyakuga', '逆牙', '棟刀が裏返り、刃を外へ向けて反り返る。', { drum: -T, hop: .6, by: .2, bx: 0, roll: PI, wing: 1.2, wingLow: 1.2, glow: .6 }],
-  ['kaichu', '懐刀', '刀身と柄を畳みきった最小の形。', { drum: -T, stow: 1, hook: 1, fold: 2.86, grip: 1.6, glow: 0 }],
-  ['sange', '散華', '全ての部品が炉心の引力だけで宙に浮く。', { drum: 5 * T, slide: 1, by: .75, br: .05, gout: .7, pole: .16, sz: .24, srot: .9, wing: wings, wingLow: wings, seg: .4, tang: .6, fin: 1.75, glow: 1 }],
-].map(([id, name, note, p, w], i) => ({ id, name, note, p, w: w || {}, no: i + 1 }));
+  ['uchigatana', '斬', '打刀', '基準の形。反りだけで引き斬りの成分を生む。', {}],
+  ['odachi', '斬', '大太刀', 'シリンダーの力で刀身を反りに沿って送り出し、間合いを伸ばす。', { drum: T, lift: .13, slide: 1.85, glow: 1 }, { slide: [.5, 1, snap] }],
+  ['fukazori', '斬', '深反り', '切先側を峰へ反らせ、刃を寝かせて引き斬りを増やす。', { drum: T, fold: .3, glow: .5 }],
+  ['nata', '重', '鉈刀', '装甲を物打ちまで送り出し、当たる点へ質量を寄せる。', { drum: T, sz: .05, sfwd: 3.1, glow: .5 }],
+  ['nagamaki', '斬', '長巻', '柄を一段伸ばす。両手の幅が広がり、重い刀身を振り切れる。', { ...half, glow: .3 }],
+  ['nodachi', '斬', '野太刀', '刀身を節ごとに送り出し、芯でつないだまま伸ばしきる。斬りの最長形。', { ...half, slide: 1.85, seg: .42, lift: .13, glow: 1 }, { slide: [.4, .8], seg: [.6, 1] }],
+  ['naginata', '斬', '薙刀', '長柄の先で刀身を反らせ、遠心力と引き斬りを重ねる。', { ...pole, fold: .3, glow: .6 }],
+  ['ogama', '斬', '大鎌', '刀身を柄へ直角に立て、引く動きをそのまま斬りに変える。', { ...pole, hook: 1, grip: 1.42, glow: .5 }],
+  ['kama', '斬', '鎌剣', '切先側を刃の内へ折り、引き寄せて斬る。', { drum: T, slide: .75, fold: -1.3, glow: .4 }],
+  ['kusarigama', '斬', '鎖鎌', '鎌に折った刀身と、鎖で放つ三本爪の錨。絡めて引き寄せ、斬る。', { drum: T, slide: .75, fold: -1.5, pom: 1, glow: .5 }],
+  ['jabara', '斬', '蛇腹剣', '節を芯線でつないだまま放ち、間合いの外から巻いて斬る。', { drum: T, seg: .42, curl: -.3, glow: .8 }],
+  ['ryubi', '斬', '龍尾', '節を反りの向きへしならせ、全長にわたり引き斬る。', { drum: T, slide: .8, fold: .16, foldB: 0, seg: .46, curl: .2, glow: 1 }],
+  ['yari', '刺', '大身槍', '柄と刀身を伸ばした、全形態で最長の刺突。', { ...pole, slide: 1.85, glow: .8 }],
+  ['jumonji', '刺', '十文字槍', '左右の装甲を枝刃にし、突きと引きの両方で斬る。', { ...pole, sz: .1, sfwd: 1.6, srot: 1.5, glow: .4 }],
+  ['sansa', '刺', '三叉槍', '装甲を穂先の両脇へ送り、三点で捉える。', { ...pole, sz: .1, sfwd: 2.7, srot: .34, glow: .6 }],
+  ['futamata', '刺', '双穂槍', '刃と棟を二本の穂先に分けて突く。', { ...pole, bslide: .9, bfan: .14, glow: .6 }],
+  ['mori', '刺', '銛', '装甲を後ろ向きの返しにし、刺さった穂先を抜けなくする。', { ...pole, sz: .1, sfwd: 2.5, srot: 2.75, glow: .5 }],
+  ['tezuki', '刺', '手突槍', '柄を継ぎ、装甲を穂先の両脇に添えた短い槍。', { ...half, sz: .1, sfwd: 2.7, srot: .3, glow: .4 }],
+  ['juken', '刺', '銃剣', '棟刀を前へ送り、握りを折って腕の力を真っ直ぐ伝える。', { drum: T, lift: .33, bslide: 1.75, grip: .5, glow: .6 }],
+  ['katar', '刺', '拳刃', '柄を直角に立て、前腕の延長線上に刀身を置く。', { drum: T, hook: 1, grip: 1.57, glow: .3 }],
+  ['kagizume', '刺', '鉤爪', '拳の前へ四本の刃を並べ、一度に四筋を入れる。', { drum: T, hook: 1, grip: 1.57, sz: .1, sfwd: 1.9, srot: .16, srotR: .2, bslide: .3, bfan: .16, glow: .5 }],
+  ['ono', '重', '戦斧', '刀身を折り重ね、長柄の先に質量を集める。', { ...pole, stow: 1, fold: 2.8, sz: .1, sfwd: 1.75, srot: .3, srotR: 1.15, glow: .4 }],
+  ['teono', '重', '手斧', '刃を折り重ね、装甲を斧刃にする。短いまま重く打てる。', { drum: T, stow: 1, fold: 2.86, sz: .1, sfwd: 1.75, srot: .3, srotR: 1.15, glow: .3 }],
+  ['tsuruhashi', '重', '鶴嘴', '長柄の先で左右へ直角に張り、一点に衝撃を集める。', { ...pole, slide: .75, fold: -1.42, foldB: 1.42, glow: .5 }],
+  ['geki', '重', '戟', '刃を横へ倒し、棟は穂先に残す。突き、掛け、薙ぐ。', { ...pole, slide: .75, fold: -1.42, foldB: 0, glow: .6 }],
+  ['ikari', '重', '錨', '刃と棟を上下へ割り、柄のまま両側の鉤で打ち込む。', { drum: T, slide: .75, fold: -2.2, foldB: 2.2, glow: .6 }],
+  ['zanba', '重', '斬馬刀', '刃と棟の間に炉心を溜め、幅広の刀身を長柄で振り下ろす。', { ...pole, lift: .36, slide: 1.1, glow: 1 }],
+  ['gattai', '連', '合体剣', '子刀を返して親刀の背に沿わせ、鍔の鉤で噛ませた大剣。', { drum: T, hop: .5, slide: 1.2, fold: 0, foldB: -.36, bslide: .12, by: .165, br: .13, roll: PI, latch: .08, glow: 1 }],
+  ['ryoba', '連', '両刃剣', '打刀の長さのまま背中合わせに噛ませ、返す刀でも斬る。', { drum: T, hop: .5, slide: .25, fold: 0, foldB: -.3, bslide: .12, by: .14, br: .08, roll: PI, latch: .08, glow: .5 }],
+  ['nimaiba', '連', '二枚刃', '二枚の刃を支柱で平行に保ち、一振りで二度斬る。', { drum: T, lift: .36, bslide: .5, glow: 1 }],
+  ['nito', '連', '二刀', '棟が離れて脇差になる。両手とも軽く、速くなる。', { drum: -T, by: 1.5, bx: -.7, br: .13, tang: .95, fin: 1.75, glow: .4 }],
+  ['ryoto', '連', '双頭刃', '子刀を柄尻に継ぐ。重心が手元へ戻り、往復で斬る。', { drum: T, hop: 2.2, bx: -6.35, by: .03, br: PI - .26, tang: .3, glow: .5 }],
+  ['ryonagi', '連', '両薙刀', '長柄の両端に刃を置き、石突側でも斬る。', { ...pole, hop: 2.6, bx: -9.94, by: .92, br: PI - .414, tang: .3, glow: .5 }],
+  ['katakama', '刺', '片鎌槍', '刃を穂先に残し、棟だけを起こして掛け刃にする。', { ...pole, slide: .75, fold: 0, foldB: 1.42, glow: .6 }],
+  ['oriba', '斬', '折刃', '切先側を峰へ畳み、慣性を最小にした屋内の構え。', { drum: T, grip: .4, stow: 1, fold: 2.86, glow: .3 }, { fold: [.38, 1] }],
+].sort((a, b) => '斬刺重連'.indexOf(a[1]) - '斬刺重連'.indexOf(b[1])).map(([id, role, name, note, p, w], i) => ({ id, role, name, note, p, w: w || {}, no: i + 1 }));
 export const MODES = FORMS.map(f => f.id);
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f])), ZERO = Object.fromEntries(Object.keys(WIN).map(k => [k, 0]));
 export function evaluate(id, t) {
-  const f = BY[id], out = { ...ZERO, srotR: 0, bow: id === 'yumi' };
+  const f = BY[id], out = { ...ZERO, srotR: 0, latch: 0 };
   const u = k => { const [a, b, e = ease] = f.w[k] || WIN[k]; return e(clamp((t - a) / (b - a))); };
   for (const k in WIN) if (f.p[k]) out[k] = u(k) * f.p[k];
   out.srotR = u('srot') * (f.p.srotR ?? f.p.srot ?? 0);
   if (f.p.foldB === undefined) out.foldB = out.fold;
   if (f.p.hop) { const [a, b] = WIN.hop; out.hop = f.p.hop * Math.sin(PI * clamp((t - a) / (b - a))) ** 1; }
+  // interlock: upper trigger locks on -> lower trigger acts -> shells vent, bolts out -> parts travel -> bolts home
+  const on = (a, b) => ease(clamp((t - a) / (b - a))), locks = id !== 'uchigatana';
+  out.aim = locks ? on(0, .05) : 0; out.unlock2 = locks ? on(.08, .16) - (f.p.fold || f.p.seg ? 0 : on(.9, .97)) : 0;
+  out.unlock = locks ? on(.05, .13) - (f.p.fold || f.p.seg ? 0 : on(.93, 1)) : 0; out.lever = locks ? on(.04, .09) - on(.13, .26) : 0; out.ring = locks ? on(.07, .22) : 0;
+  out.cyl = locks ? [0, 1, 2, 3].reduce((n, i) => n + on(.08 + i * .21, .2 + i * .21), 0) : 0; // indexed, one chamber at a time
+  // the docking hook lets go before the spine blade moves; two forms bite it again
+  if (['by', 'bx', 'lift', 'bslide', 'roll'].some(k => f.p[k])) out.latch = on(.09, .2) - (f.p.latch ? (1 - f.p.latch) * on(.9, 1) : 0);
   if (['by', 'bx', 'roll', 'yaw', 'bfan'].some(k => f.p[k])) out.posts = u('posts');
   return out;
 }
