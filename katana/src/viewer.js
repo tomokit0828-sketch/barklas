@@ -34,13 +34,13 @@ const rig = buildKatana(), tilt = new THREE.Group(); tilt.add(rig.root); const m
 // the core really lights the metal round it
 const glowRig = new THREE.Group(), lamps = [[.45, 0, .62], [.45, 0, -.62], [1.1, -.55, .3], [3.2, -.1, .5], [3.2, -.1, -.5], [5.6, .1, .45]].map(([a, n, z]) => { const l = new THREE.PointLight(0x1f6dff, 1, 3.2, 1.8); l.position.copy(pt(a, n, z)); glowRig.add(l); return l; }); tilt.add(glowRig);
 function show() {
-  const p = { ...evaluate(mode, t), gun }; rig.pose(p);
-  lamps.forEach((l, i) => { l.intensity = (i < 3 ? .22 + .3 * p.aim + .5 * gun : .08) + p.glow * (i < 3 ? .2 : .9); });
+  const p = evaluate(mode, t); p.gun = Math.max(p.gun, gun); rig.pose(p);
+  lamps.forEach((l, i) => { l.intensity = (i < 3 ? .22 + .3 * p.aim + .5 * p.gun : .08) + p.glow * (i < 3 ? .2 : .9); });
 }
 const controls = new OrbitControls(camera, $('view')); controls.enableDamping = true; controls.enablePan = true; controls.minDistance = 3; controls.maxDistance = 70; controls.autoRotateSpeed = 1.1;
 
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }), composer = new EffectComposer(renderer, rt);
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .42, .42, .5);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .34, .42, .5);
 // Bloom only what is bluer than any reflection can be, so chrome never glows.
 const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace(/float v = [^;]+;/, 'float v = texel.b - 2.6 * max( texel.r, texel.g );');
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
@@ -61,7 +61,7 @@ function frame() {
     const c = Math.cos(ang), n = Math.sin(ang); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const [x, y] of hull(want)) { const u = x * c - y * n, v = x * n + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
     // free area between the header and the controls
-    const top = (portrait ? 225 : 40) / H, bot = (portrait ? 190 : 185) / H, free = 1 - top - bot, d = 1.04 * Math.max((x1 - x0 + .8) / (2 * tan * W / H), (y1 - y0 + .5) / (2 * tan * free));
+    const top = (portrait ? 165 : 40) / H, bot = (portrait ? 180 : 175) / H, free = 1 - top - bot, d = 1.04 * Math.max((x1 - x0 + .8) / (2 * tan * W / H), (y1 - y0 + .5) / (2 * tan * free));
     target.set((x0 + x1) / 2, (y0 + y1) / 2 - (bot - top) * d * tan, 0); eye.set(target.x - d * .16, target.y + d * .1, d * .98);
   }
   if (view === 'hub') { p(target.set(.95, 0, 0)); const d = 1.75 / tan / Math.min(1, W / H); eye.set(target.x - d * .35, target.y + d * .22, d * .9); }
@@ -71,7 +71,7 @@ function tipAt() { rig.pose(evaluate(want, 1)); const o = rig.root.getObjectByNa
 let fly = 1; const move = () => { frame(); fly = 0; };
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f]));
 $('forms').innerHTML = FORMS.map(f => `<button data-mode="${f.id}">${f.name}</button>`).join('');
-function ui() { const f = BY[want]; $('no').textContent = `${f.no} / ${FORMS.length}`; $('big').textContent = f.name; $('note').textContent = f.note; $('role').textContent = ROLE[f.role]; $('stats').innerHTML = stats(want).map(([a, b, c]) => `<div${c ? ' class="gain"' : ''}><dt>${a}</dt><dd>${b}</dd></div>`).join(''); for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); $('gun').setAttribute('aria-pressed', gunWant === 1); }
+function ui() { const f = BY[want]; $('no').textContent = `${f.no} / ${FORMS.length}`; $('big').textContent = f.name; $('note').textContent = f.note; $('dname').textContent = `${f.name} — ${ROLE[f.role]}`; $('stats').innerHTML = stats(want).map(([a, b, c]) => `<div${c ? ' class="gain"' : ''}><dt>${a}</dt><dd>${b}</dd></div>`).join(''); for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); $('gun').setAttribute('aria-pressed', gunWant === 1); }
 const reveal = () => { const s = $('forms'), b = s.querySelector('[aria-pressed=true]'); s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' }); };
 const hop = k => { playing = false; go(MODES[(MODES.indexOf(want) + k + MODES.length) % MODES.length]); };
 $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
@@ -92,7 +92,7 @@ function step(dt) {
   if (mode !== want) { if (want === 'uchigatana' || t > 0) { t = Math.max(0, t - dt / (calm ? .01 : 1.7)); if (!t) mode = want; } else mode = want; }
   else if (t !== goal) t = goal > t ? Math.min(goal, t + dt / (calm ? .01 : 2.6)) : Math.max(goal, t - dt / 1.7);
   gun = calm ? gunWant : gunWant > gun ? Math.min(1, gun + dt / 1.6) : Math.max(0, gun - dt / 1.2);
-  show(); $('scrub').value = t * 1000; { const ms = Math.round((want === 'uchigatana' ? t * 1.7 : (mode === want ? 1 - t : 1) * 2.6) * 1000); $('clock').textContent = `${String(ms / 1000 | 0).padStart(2, '0')}:${String(ms % 1000).padStart(3, '0')}`; }
+  show(); $('scrub').value = t * 1000;
   if (fly < 1) { fly = Math.min(1, fly + dt / 1.6); const k = 1 - Math.pow(1 - fly, 3); camera.position.lerp(eye, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); controls.target.lerp(target, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); }
   controls.update(dt); composer.render();
 }

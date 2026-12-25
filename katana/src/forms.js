@@ -1,4 +1,4 @@
-// The 35 forms. Each is a set of joint targets; evaluate() staggers them so parts clear each other.
+// The 50 forms. Each is a set of joint targets; evaluate() staggers them so parts clear each other.
 const PI = Math.PI, clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const snap = x => 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2);
@@ -8,6 +8,7 @@ const WIN = {
   lift: [.15, .38, snap], grip: [.18, .58], by: [.2, .55], hop: [.2, .92], bz: [.2, .42], bslide: [.3, .62], bfan: [.45, .9, snap],
   bx: [.36, .86], br: [.36, .86], yaw: [.36, .86], roll: [.36, .86], slide: [.3, .66, snap], sfwd: [.28, .6], srot: [.42, .85, snap], shell: [.2, .5, snap],
   fold: [.6, 1], foldB: [.6, 1], seg: [.45, .8], curl: [.55, 1], pole: [.45, .95, snap], tang: [.62, .92, snap], fin: [.74, 1, snap], pom: [.5, .95], fan2: [.6, .95, snap],
+  fang: [.72, .96, snap], iris: [.3, .62, snap], spike: [.55, .95, snap], gun: [.14, .74], pile: [.76, 1, snap],
 };
 const T = 2 * PI / 3, pole = { drum: T, pole: 1 }, half = { drum: T, pole: .46 };
 // Every form states what it is for. role: 斬 slice, 刺 thrust, 重 mass, 連 two edges at once.
@@ -48,6 +49,22 @@ export const FORMS = [
   ['ryonagi', '連', '両薙刀', '長柄の両端に刃を置き、石突側でも斬る。', { ...pole, hop: 2.6, bx: -9.94, by: .92, br: PI - .414, tang: .3, glow: .5 }],
   ['katakama', '刺', '片鎌槍', '刃を穂先に残し、棟だけを起こして掛け刃にする。', { ...pole, slide: .75, fold: 0, foldB: 1.42, glow: .6 }],
   ['oriba', '斬', '折刃', '切先側を峰へ畳み、慣性を最小にした屋内の構え。', { drum: T, grip: .4, stow: 1, fold: 2.86, glow: .3 }, { fold: [.38, 1] }],
+  // fang: teeth that stand out past the edge. iris: four blades out of the guard. spike: a dagger from the butt. pile: stakes through the barrels.
+  ['nokogiri', '斬', '鋸刀', '刃の外へ八本の歯が起き、引く動きのたびに裂く。', { drum: T, fang: 1, glow: .5 }],
+  ['nokogama', '斬', '鋸鎌', '直角に立てた刀身に歯を起こし、掛けて引き裂く長柄の鎌。', { ...pole, hook: 1, grip: 1.42, fang: 1, glow: .7 }],
+  ['kamanagi', '斬', '鎌薙刀', '長柄の先を刃の内へ折る。薙ぐと刃が斜めに入り、滑って切れる。', { ...pole, slide: .75, fold: -.75, glow: .6 }],
+  ['choda', '斬', '長蛇', '長柄と節の刀身を伸ばしきり、最も遠くからしならせて斬る。', { ...pole, slide: 1.85, seg: .46, curl: -.09, glow: 1 }, { slide: [.3, .7], seg: [.55, .9] }],
+  ['ishizuki', '刺', '石突槍', '柄尻から二段の短剣を出す。突いた後、返す手でも刺す。', { ...half, spike: 1, glow: .4 }],
+  ['yotsumata', '刺', '四叉槍', '刃、棟、左右の装甲を扇に開き、広い面を一度に突く。', { ...pole, sz: .1, sfwd: 2.7, srot: .4, bslide: .9, bfan: .16, glow: .7 }],
+  ['kuiuchi', '刺', '杭撃', '刀身を畳み、双銃身から二本の杭を打ち出す。密着の一撃。', { drum: T, grip: .3, stow: 1, fold: 2.86, gun: 1, pile: 1, glow: .8 }, { fold: [.3, .8] }],
+  ['tsubayari', '刺', '鍔刃槍', '長い穂先で突き、詰められたら鍔の四枚刃で手元を斬る。', { ...pole, slide: 1.1, iris: 1, glow: .6 }],
+  ['hozuchi', '重', '砲鎚', '装甲と双銃身を前へ送り、長柄の先の重さで叩き割る。', { ...pole, sz: .05, sfwd: 3.1, gun: 1, glow: .8 }],
+  ['sakageki', '重', '逆戟', '刃を横へ倒し、石突からも剣を出す。両端で打ち、突く。', { ...pole, slide: .75, fold: -1.42, foldB: 0, spike: 1, glow: .6 }],
+  ['rinto', '連', '輪刀', '鍔から四枚の刃が旋回して開き、鍔迫り合いで手を斬る。', { drum: T, iris: 1, glow: .5 }],
+  ['santo', '連', '三刀', '脇差を抜き、柄尻からも短剣を出す。前後と両手の三本。', { drum: -T, by: 1.5, bx: -.7, br: .13, tang: .95, fin: 1.75, spike: 1, glow: .5 }],
+  ['nokonimai', '連', '鋸二枚刃', '平行な二枚の刃に歯を起こし、傷口を二筋に裂く。', { drum: T, lift: .36, bslide: .5, fang: 1, glow: 1 }],
+  ['rokujin', '連', '六刃薙刀', '両端の刃に鍔の四枚を加え、持ち手のほか全周に刃を置く。', { ...pole, hop: 2.6, bx: -9.94, by: .92, br: PI - .414, tang: .3, iris: 1, glow: .7 }],
+  ['sandan', '連', '三段薙刀', '切先、鍔、石突の三か所に刃を出す。どの距離でも当たる。', { ...pole, fold: .3, iris: 1, spike: 1, glow: .7 }],
 ].sort((a, b) => '斬刺重連'.indexOf(a[1]) - '斬刺重連'.indexOf(b[1])).map(([id, role, name, note, p, w], i) => ({ id, role, name, note, p, w: w || {}, no: i + 1 }));
 export const MODES = FORMS.map(f => f.id);
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f])), ZERO = Object.fromEntries(Object.keys(WIN).map(k => [k, 0]));
@@ -60,6 +77,7 @@ export function evaluate(id, t) {
   if (f.p.hop) { const [a, b] = WIN.hop; out.hop = f.p.hop * Math.sin(PI * clamp((t - a) / (b - a))) ** 1; }
   // interlock: upper trigger locks on -> lower trigger acts -> shells vent, bolts out -> parts travel -> bolts home
   const on = (a, b) => ease(clamp((t - a) / (b - a))), locks = id !== 'uchigatana';
+  out.vent = locks ? on(.06, .5) : 0; out.laser = locks ? .45 + .55 * on(.1, .4) : .45;
   out.aim = locks ? on(0, .05) : 0; out.unlock2 = locks ? on(.08, .16) - (f.p.fold || f.p.seg ? 0 : on(.9, .97)) : 0;
   out.unlock = locks ? on(.05, .13) - (f.p.fold || f.p.seg ? 0 : on(.93, 1)) : 0; out.lever = locks ? on(.04, .09) - on(.13, .26) : 0; out.ring = locks ? on(.07, .22) : 0;
   out.cyl = locks ? [0, 1, 2, 3].reduce((n, i) => n + on(.08 + i * .21, .2 + i * .21), 0) : 0; // indexed, one chamber at a time

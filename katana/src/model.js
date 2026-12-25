@@ -72,8 +72,9 @@ function materials() {
     glow: new S({ color: 0x000410, emissive: 0x0058ff, emissiveIntensity: 3, roughness: .25 }),
     hot: new S({ color: 0x000614, emissive: 0x2484ff, emissiveIntensity: 4, roughness: .25 }),
   };
+  m.laser = new S({ color: 0x000814, emissive: 0x2a8cff, emissiveIntensity: 5, roughness: .3 });
   // light sits inside the lens: the middle runs hotter than the rim
-  for (const k of ['glow', 'hot']) m[k].onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float q = abs(dot(normalize(vNormal), normalize(vViewPosition))); totalEmissiveRadiance *= .55 + .75 * q * q; totalEmissiveRadiance.g += totalEmissiveRadiance.b * .1 * pow(q, 6.); }'); };
+  for (const k of ['glow', 'hot', 'laser']) m[k].onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float q = abs(dot(normalize(vNormal), normalize(vViewPosition))); totalEmissiveRadiance *= .55 + .75 * q * q; totalEmissiveRadiance.g += totalEmissiveRadiance.b * .1 * pow(q, 6.); }'); };
   for (const k in m) m[k].name = k;
   return m;
 }
@@ -252,9 +253,15 @@ export function buildKatana() {
   add(A1, 'copper', plate([[1.46, -.325], [1.46, .008], [1.74, .008], [1.7, -.06], [1.74, -.31]], -.088, .088, .014));
   add(A1, 'graphite', plate([[1.52, -.33], [1.52, .01], [1.545, .01], [1.545, -.33]], -.092, .092, .003));
 
+  // laser edge: a thin blade of light sheathed in the steel; it stands proud of the edge as the lock opens
+  const LASER = [[A1, 1.8, SEAM - .01], [A2, SEAM + .01, CUT[0] - .01], [A3, CUT[0] + .01, CUT[1] - .01], [A4, CUT[1] + .01, CUT[2] - .01], [A5, CUT[2] + .01, 8.32]].map(([g, a, b], i) => {
+    const L = node('LaserEdge_' + (i + 1), g), m = (a + b) / 2;
+    add(L, 'laser', loft(stations(a, b, .12).map(x => { const e = sectionA(x).e, k = Math.min(1, (x - 1.7) / .5, (8.34 - x) / .5 + .04), q = shear(x) * (x > 3.5 ? smooth(3.5, 4.6, x) : 0); return [[e - .072 * k, 0], [e - .01, .0075], [e + .03, .0055], [e + .03, -.0055], [e - .01, -.0075]].map(([n, z]) => ({ p: pt(x + q * n, n, z), u: x, v: n })); })));
+    return { L, up: pt(m, 1).sub(pt(m, 0)) }; });
   /* B: the spine blade, a second sword with its own hidden edge */
   const slotsB1 = [slot(3.42, 3.92, .175, .1), slot(4.0, 4.22, .165, .06)], slotsB2 = [circle(5.62, .165, .038), slot(5.74, 6.16, .172, .1), slot(6.24, 6.62, .172, .1)];
   add(B, 'blade', edgeB(3.1, SEAM - .006)); add(B2, 'blade', edgeB(SEAM + .006, 6.85), tipB(6.85, 7.65));
+  { const lit = (a, b) => loft(stations(a, b, .15).map(x => [[-.045, 0], [.02, .007], [.05, 0], [.02, -.007]].map(([n, z]) => ({ p: pt(x, n, z), u: x, v: n })))); add(B, 'laser', lit(3.12, SEAM - .01)); add(B2, 'laser', lit(SEAM + .01, 6.85)); } // sheathed in the main blade until it leaves
   add(B, 'graphite', plate([[3.05, .09], [3.05, .3], [3.25, TOP], [4.24, TOP], [4.27, .215], [4.43, .215], [4.46, TOP], [SEAM - .006, TOP], [SEAM - .006, .09]], -.054, .054, .012, slotsB1));
   add(B2, 'graphite', plate([[SEAM + .006, .09], [SEAM + .006, TOP], [5.2, TOP], [5.26, TOP - .045], [5.42, TOP - .045], [5.5, TOP], [6.86, TOP], [6.86, .1]], -.052, .052, .012, slotsB2));
   add(B, 'red', plate([[3.3, TOP - .025], [3.36, TOP + .012], [4.1, TOP + .012], [4.16, TOP - .025]], -.03, .03, .006));
@@ -371,15 +378,21 @@ export function buildKatana() {
   // guard: a thick two-step disc with a segmented lamp, eight points and four clips; its back tapers into the grip
   const O = (w, k = 64) => circle(0, 0, w, k), polar = (a, w) => [w * Math.cos(a), w * Math.sin(a)], arcs = (a0, a1, r0, r1, k = 8) => Array.from({ length: k + 1 }, (_, i) => polar(lerp(a0, a1, i / k), r1)).concat(Array.from({ length: k + 1 }, (_, i) => polar(lerp(a1, a0, i / k), r0)));
   const oval = (s, up, low, w, k = 36, m = 2) => Array.from({ length: k }, (_, i) => { const a = i / k * 2 * PI, c = Math.cos(a), q = Math.sin(a), e = 2 / m; return { p: pt(s, Math.sign(c) * Math.pow(Math.abs(c), e) * (c > 0 ? up : low), Math.sign(q) * Math.pow(Math.abs(q), e) * w), u: -s, v: i / k }; });
-  add(tsuba, 'graphite', bar(O(.5), -.015, .07, .025), bar(O(.5), -.11, -.03, .018)); add(tsuba, 'black', bar(O(.472), -.04, .0, 0), loft([[-.105, .475], [-.15, .43], [-.25, .26], [-.31, .19], [-.36, .165]].map(([x, w]) => oval(x, w, w, Math.max(w * .93, .13), 48)), .5));
-  add(tsuba, 'white', bar(O(.468), .06, .076, .005, [O(.455)]), bar(O(.392), .06, .076, .005, [O(.38)]), bar(O(.325), .06, .08, .006, [O(.3)]));
-  for (let i = 0; i < 8; i++) { const a = i * PI / 4; add(tsuba, 'glow', bar(arcs(a + .045, a + PI / 4 - .045, .4, .447), .066, .0735, 0), bar(circle(...polar(a + PI / 8, .353), .011, 14), .066, .0745, .001)); }
-  for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, box = (r0, r1, w) => [[r0, -w], [r1, -w], [r1, w], [r0, w]].map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]); add(tsuba, 'black', bar(box(.47, .53, .042), -.125, .085, .01)); add(tsuba, 'glow', bar(box(.52, .5335, .013), -.06, .025, 0)); }
+  const tsubaF = node('GuardFront', tsuba), tsubaR = node('GuardRing', tsubaF), clips4 = [], sections = [];
+  add(tsubaF, 'graphite', bar(O(.5), -.0, .07, .02)); add(tsuba, 'graphite', bar(O(.5), -.11, -.03, .018)); add(tsuba, 'glow', bar(O(.462), -.02, .012, 0)); add(tsuba, 'black', bar(O(.455), -.04, .05, 0), loft([[-.105, .475], [-.15, .43], [-.25, .26], [-.31, .19], [-.36, .165]].map(([x, w]) => oval(x, w, w, Math.max(w * .93, .13), 48)), .5));
+  add(tsubaF, 'white', bar(O(.468), .06, .076, .005, [O(.455)]), bar(O(.392), .06, .076, .005, [O(.38)]), bar(O(.325), .06, .08, .006, [O(.3)]));
+  for (let i = 0; i < 8; i++) { const a = i * PI / 4; add(tsubaR, 'glow', bar(arcs(a + .045, a + PI / 4 - .045, .4, .447), .066, .0735, 0), bar(circle(...polar(a + PI / 8, .353), .011, 14), .066, .0745, .001)); }
+  for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2, box = (r0, r1, w) => [[r0, -w], [r1, -w], [r1, w], [r0, w]].map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]); const g = node('GuardClip_' + i, tsuba); add(g, 'black', bar(box(.47, .53, .042), -.125, -.043, .01), bar(box(.47, .53, .042), .003, .085, .01)); add(g, 'steel', bar(box(.44, .5, .02), -.1, -.06, .003)); add(g, 'glow', bar(box(.52, .5335, .013), -.105, -.06, 0), bar(box(.52, .5335, .013), .02, .065, 0)); clips4.push({ g, a }); }
+  // guard blades: four sickles that lie in the slot of the disc and swing out of it
+  const iris = [0, 1, 2, 3].map(i => { const a = i * PI / 2, g = joint('GuardIris_' + i, tsuba, i % 2 ? -.029 : -.013, .4 * Math.cos(a)), L = [], K = 14, x0 = i % 2 ? -.037 : -.021;
+    for (let k = 0; k <= K; k++) L.push(polar(a - .12 + k / K * 1.75, .462 - .012 * k / K)); for (let k = K - 1; k >= 0; k--) L.push(polar(a - .12 + k / K * 1.75, lerp(.33, .44, Math.pow(k / K, 1.3))));
+    add(g, 'steel', bar(L, x0, x0 + .015, .005)); add(g, 'laser', bar(arcs(a - .04, a + 1.66, .448, .488, 16), x0 + .004, x0 + .011, 0)); add(g, 'white', bar(circle(...polar(a, .4), .036, 18), x0 - .002, x0 + .017, .003)); return { g, a, y: .4 * Math.cos(a), z: .4 * Math.sin(a) }; });
   for (const d of [1, -1]) add(tsuba, 'steel', loft([-.13, -.15, -.24, -.26].map((x, i) => { const w = i % 3 ? .036 : .02, c = lerp(.44, .29, (-.13 - x) / .13); return Array.from({ length: 10 }, (_, j) => ({ p: pt(x, w * Math.cos(j / 5 * PI), d * (c + w * Math.sin(j / 5 * PI))), u: x, v: j / 10 })); }), .5));
   // grip: smooth black, one groove for each finger on the edge side, a fine wavy joint between the sections
   const G0 = -.34, GP = .272, GN6 = 6, wave = (k, c) => G0 - k * GP - (k > 0 && k < GN6 ? .045 * c : 0);
   add(grip, 'black', loft(stations(-2.25, -.3, .15).map(x => oval(x, .145, .128, .112)), .7));
-  for (let k = 0; k < GN6; k++) add(grip, 'hilt', loft(Array.from({ length: 11 }, (_, j) => { const u = j / 10, dip = .046 * Math.pow(Math.sin(PI * u), 1.4), lip = j % 10 ? 0 : .006; return oval(0, 1, 1, 1, 40).map((_, i) => { const a = i / 40 * 2 * PI, c = Math.cos(a), q = Math.sin(a), x = lerp(wave(k, c) - .004, wave(k + 1, c) + .004, u); return { p: pt(x, c * (c > 0 ? .165 : .192 - dip * -c) - Math.sign(c) * lip, q * (.128 - lip - (c < 0 ? dip * .25 * c * c : 0))), u: -x, v: i / 40 }; }); }), .7));
+  for (let k = 1; k < GN6; k++) add(grip, 'glow', loft([.012, -.012].map(d => oval(G0 - k * GP + d, .15, .15, .117)), .5));
+  for (let k = 0; k < GN6; k++) { const sec6 = node('GripSection_' + (k + 1), grip); sections.push(sec6); add(sec6, 'hilt', loft(Array.from({ length: 11 }, (_, j) => { const u = j / 10, dip = .046 * Math.pow(Math.sin(PI * u), 1.4), lip = j % 10 ? 0 : .006; return oval(0, 1, 1, 1, 40).map((_, i) => { const a = i / 40 * 2 * PI, c = Math.cos(a), q = Math.sin(a), x = lerp(wave(k, c) - .004, wave(k + 1, c) + .004, u); return { p: pt(x, c * (c > 0 ? .165 : .192 - dip * -c) - Math.sign(c) * lip, q * (.128 - lip - (c < 0 ? dip * .25 * c * c : 0))), u: -x, v: i / 40 }; }); }), .7)); }
   add(grip, 'hilt', loft([[-1.976, .165, .19, .128], [-2.03, .2, .225, .15], [-2.08, .215, .24, .16], [-2.2, .215, .24, .16]].map(([x, a, b, w]) => oval(x, a, b, w, 40, 2.8)), .5)); add(grip, 'white', loft([-2.1, -2.12].map(x => oval(x, .221, .246, .166, 40, 2.8)), .5));
   // telescoping haft, stored inside the grip
   const rod = (a, b, r) => loft(stations(a, b, .12).map(s => Array.from({ length: 16 }, (_, i) => ({ p: pt(s, r * Math.cos(i / 8 * PI), r * Math.sin(i / 8 * PI)), u: s, v: i / 16 }))), .6);
@@ -388,13 +401,21 @@ export function buildKatana() {
   add(pomN, 'hilt', loft([[-2.205, .212, .238, .157], [-2.45, .2, .235, .15], [-2.72, .165, .215, .125], [-2.84, .12, .2, .1]].map(([x, a, b, w]) => oval(x, a, b, w, 40, 2.8).map(q => ({ ...q, p: q.p.clone().add(new V3(x < -2.5 ? -.12 * (q.v > .25 && q.v < .75 ? 1 : 0) : 0, 0, 0)) }))), .5));
   add(pomN, 'steel', ring(-2.42, .02, .05, .075, -.166, .166)); add(pomN, 'black', disc(-2.42, .02, .052, -.158, .158, .004)); add(pomN, 'glow', turned(-2.42, .02, [[0, -.172], [.025, -.168], [.04, -.157], [.04, .157], [.025, .168], [0, .172]], 28));
 
+  // butt dagger: two stages kept inside the pommel
+  const spike1 = node('Spike_1', pomN), spike2 = node('Spike_2', spike1), dagger = (a, b, h, w, tip) => loft([[a, 1], [b + tip, 1], ...[.75, .5, .25, .04].map(k => [b + tip * k, k])].map(([x, k]) => [[h * k, 0], [0, w * k], [-h * k, 0], [0, -w * k]].map(([n, z]) => ({ p: pt(x, n, z), u: -x, v: n }))), .2);
+  add(spike1, 'graphite', bar([[.088, -.022], [.088, .022], [.06, .034], [-.06, .034], [-.088, .022], [-.088, -.022], [-.06, -.034], [.06, -.034]], -2.78, -2.24, .008)); add(spike1, 'glow', bar([[-.03, -.0365], [-.03, .0365], [-.018, .0365], [-.018, -.0365]], -2.72, -2.4, 0));
+  add(spike2, 'steel', dagger(-2.24, -2.8, .07, .026, .34)); add(spike2, 'laser', dagger(-2.3, -2.84, .1, .011, .36));
+  // teeth: flat on the blade until they turn out past the edge
+  const fangs = [[A2, 5.02], [A2, 5.26], [A3, 5.66], [A3, 5.88], [A4, 6.26], [A4, 6.48], [A5, 6.9], [A5, 7.14]].map(([seg, x], i) => { const g = joint('Fang_' + i, seg, x, -.03), o = [[x - .05, .0], [x + .06, .005], [x + .3, -.012], [x + .43, -.05], [x + .22, -.075], [x + .02, -.075], [x - .05, -.05]]; add(g, 'steel', both(o, .058, .076, .005)); add(g, 'laser', both([[x + .08, -.07], [x + .08, -.088], [x + .23, -.09], [x + .47, -.05], [x + .3, .002], [x + .12, .012], [x + .3, -.012], [x + .43, -.05], [x + .22, -.075]], .064, .07, 0)); add(g, 'white', disc(x, -.03, .034, -.082, .082, .005)); add(g, 'glow', disc(x, -.03, .012, -.085, .085, .002)); return g; });
+
   // laser tether between grip and anchor, with an emitter at each end; at rest it is hidden inside the joint
   const TETHER = pt(-2.2).distanceTo(pt(-2.25)); add(tether, 'hot', turnX([[0, .013], [TETHER, .013]], 12)); add(tether, 'glow', ...[0, 1, 2].map(i => { const a = i * 2 * PI / 3, g = turnX([[0, .0045], [TETHER, .0045]], 8); g.translate(0, .034 * Math.cos(a), .034 * Math.sin(a)); return g; }));
   add(grip, 'steel', bar(circle(0, 0, .13, 32), -2.206, -2.19, .003, [circle(0, 0, .104, 32)])); add(grip, 'glow', bar(circle(0, 0, .122, 32), -2.209, -2.2, 0, [circle(0, 0, .108, 32)]));
   add(pomN, 'steel', bar(circle(0, 0, .09, 28), -2.206, -2.19, .003, [circle(0, 0, .06, 28)])); add(pomN, 'glow', bar(circle(0, 0, .055, 28), -2.206, -2.194, 0));
 
   for (const g of [pole1, pole2, pomN, tsuba]) { grip.add(g); g.userData.o = pt(HUB, 0); }
-  for (const g of claws) g.position.sub(pt(HUB, 0));
+  for (const g of [spike1, spike2, tsubaF, tsubaR, ...clips4.map(c => c.g), ...sections]) g.userData.o = pt(HUB, 0);
+  for (const g of [...claws, ...iris.map(i => i.g)]) g.position.sub(pt(HUB, 0));
   /* ---------- working hardware ---------- */
   const coil = (len, w, wire, turns) => finish(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: turns * 10 + 1 }, (_, i) => { const a = i / 10 * 2 * PI; return new V3(i / (turns * 10) * len, w * Math.cos(a), w * Math.sin(a)); })), turns * 12, wire, 6), 1);
   // damper: sleeve on one part, rod on the other, spring between them. pose() aims them at each other.
@@ -420,6 +441,13 @@ export function buildKatana() {
   }
   // cooling flaps along the spine
   const flaps = [0, 1, 2, 3].map(i => { const x = 5.68 + i * .225, g = joint('Vent_' + i, B2, x + .2, TOP + .012); add(g, 'white', plate([[x, TOP + .008], [x + .015, TOP + .03], [x + .2, TOP + .022], [x + .2, TOP + .008]], -.03, .03, .003)); add(g, 'glow', plate([[x + .03, TOP + .002], [x + .03, TOP + .007], [x + .18, TOP + .007], [x + .18, TOP + .002]], -.02, .02, 0)); return g; });
+  // gills on the spine blade, pumps on its back, a shutter round the sphere
+  const gills = [0, 1, 2, 3].flatMap(i => [1, -1].map(d => { const x = 5.62 + i * .29, g = joint(`Gill_${d > 0 ? 'L' : 'R'}${i}`, B2, x + .26, .175), z = d > 0 ? [.056, .068] : [-.068, -.056], o = [[x, .125], [x + .03, .228], [x + .27, .228], [x + .24, .125]];
+    add(g, 'white', plate(o, ...z, .003)); add(g, 'black', plate([[x + .06, .165], [x + .066, .188], [x + .2, .188], [x + .194, .165]], ...(d > 0 ? [.06, .071] : [-.071, -.06]), .002)); add(B2, 'glow', plate(offset(o, -.018), ...(d > 0 ? [.05, .0545] : [-.0545, -.05]), 0));
+    return { g, d, i, ax: pt(x, 1).sub(pt(x, 0)).normalize() }; }));
+  const pumps = [0, 1, 2, 3, 4].map(i => { const x = 3.42 + i * .15, g = joint('Pump_' + i, B, x, TOP); add(B, 'black', plate([[x - .055, TOP], [x - .045, TOP + .045], [x + .045, TOP + .045], [x + .055, TOP]], -.04, .04, .005)); add(g, 'steel', plate([[x - .022, TOP], [x - .022, TOP + .062], [x + .022, TOP + .062], [x + .022, TOP]], -.022, .022, .004)); add(g, 'glow', plate([[x - .024, TOP + .03], [x - .024, TOP + .04], [x + .024, TOP + .04], [x + .024, TOP + .03]], -.024, .024, 0)); return g; });
+  const shutter = [0, 1, 2, 3, 4, 5].map(i => { const a = i * PI / 3 + PI / 6, g = joint('Shutter_' + i, root, HUB, 0), A = (w0, w1, h) => Array.from({ length: 9 }, (_, k) => { const q = a + (k / 8 - .5) * h; return [HUB + w1 * Math.cos(q), w1 * Math.sin(q)]; }).concat(Array.from({ length: 9 }, (_, k) => { const q = a - (k / 8 - .5) * h; return [HUB + w0 * Math.cos(q), w0 * Math.sin(q)]; }));
+    add(g, 'white', both(A(.258, .312, .94), .206, .224, .004)); add(g, 'black', both(A(.274, .294, .5), .215, .228, .002)); return { g, a }; });
   // twin gravity barrels: lie along both sides of the blade, swing out on their dampers and open. They work in every form.
   const GN = .16, guns = [1, -1].map(d => {
     const q = d > 0 ? 'L' : 'R', g = joint('Barrel_' + q, root, 1.46, GN), inn = joint('BarrelInner_' + q, g, 1.46, GN), sp = joint('BarrelSpring_' + q, g, 2.75, GN), c = (w, k = 28) => circle(GN, 0, w, k), rot = (a, w) => [GN + w * Math.cos(a), w * Math.sin(a)];
@@ -429,11 +457,14 @@ export function buildKatana() {
     add(inn, 'steel', bar(c(.066), 1.8, 2.8, .004, [c(.05)])); add(inn, 'black', bar(c(.096, 8), 2.78, 2.95, .012, [c(.052)])); add(inn, 'white', bar(c(.1, 8), 2.84, 2.87, .004, [c(.06)]));
     add(inn, 'glow', bar(c(.05), 2.9, 2.93, 0, [c(.03)]), bar(c(.018), 2.88, 2.935, .004)); add(inn, 'black', bar(c(.055), 2.86, 2.9, 0));
     const k = coil(1, .078, .009, 9); k.scale(.8, 1, 1); k.translate(pt(2.75, GN).x, pt(2.75, GN).y, 0); add(sp, 'steel', k);
+    const pile1 = joint('Pile_' + q, inn, 1.46, GN), pile2 = joint('PileTip_' + q, pile1, 1.46, GN), cone = (w0, a, b) => loft([[a, w0], [b - .3, w0], [b, .002]].map(([x, w]) => Array.from({ length: 12 }, (_, k) => ({ p: pt(x, GN + w * Math.cos(k / 6 * PI), w * Math.sin(k / 6 * PI)), u: x, v: k / 12 }))), .5);
+    add(pile1, 'graphite', bar(c(.04, 16), 1.78, 2.86, .004)); add(pile1, 'white', bar(c(.044, 16), 2.8, 2.85, .004)); add(pile2, 'steel', cone(.028, 1.78, 2.86)); add(pile2, 'laser', cone(.03, 2.5, 2.88));
     const petals = [0, 1, 2].map(i => { const a = i * 2 * PI / 3 + PI / 2, h = [GN + .08 * Math.cos(a), .08 * Math.sin(a)], pg = joint(`Muzzle_${q}_${i}`, inn, 2.95, h[0]), arc = (w, l) => Array.from({ length: 9 }, (_, j) => rot(a + (j / 8 - .5) * 1.9, w)).concat(Array.from({ length: 9 }, (_, j) => rot(a + (.5 - j / 8) * 1.9, l)));
       add(pg, 'graphite', bar(arc(.094, .076), 2.955, 3.2, .005)); add(pg, 'white', bar(arc(.099, .09), 3.1, 3.16, .003)); add(pg, 'glow', bar(arc(.0765, .072), 2.97, 3.17, 0));
       return { g: pg, z: h[1], ax: new V3(0, Math.cos(a), Math.sin(a)) }; });
     strut('BarrelArm_' + q, rec, [1.44, 0, d * .1], g, [1.46, GN, 0], .036, .15, .4, d * .215);
-    return { d, g, inn, sp, petals };
+    const cuff = joint('BarrelCuff_' + q, g, 1.46, GN); add(cuff, 'white', bar(c(.108, 12), 2.17, 2.27, .008, [c(.093)])); add(cuff, 'glow', bar(c(.109, 24), 2.21, 2.225, 0, [c(.1)]));
+    return { d, g, inn, sp, petals, cuff, piles: [pile1, pile2] };
   });
 
   /* merge per node + material */
@@ -462,6 +493,7 @@ export function buildKatana() {
     postB.position.copy(up4).multiplyScalar(p.posts * .125); postT.position.copy(postB.position);
     const free = M4().makeRotationZ(p.br).multiply(M4().makeRotationY(p.yaw)).multiply(M4().makeRotationAxis(axisB, p.roll));
     set(B, T3(up4.x * p.lift + p.bx, up4.y * p.lift + p.by + p.hop, p.bz).multiply(around(hubB, free)).multiply(slideM(p.bslide)).multiply(about(fanP, p.bfan)));
+    for (const { L, up } of LASER) L.position.copy(up).multiplyScalar(.09 * (1 - p.laser));
     const e = Math.min(p.lift, .125); for (const g of [E1, E2, E3, E4, E5]) g.position.copy(up4).multiplyScalar(e);
     const z = p.shell * .05 + p.sz;
     set(shL, slideM(p.shell * .42 + p.sfwd).multiply(about(shP, p.srot))); set(shR, slideM(p.shell * .42 + p.sfwd).multiply(about(shP, -p.srotR))); shL.position.z = z; shR.position.z = -z;
@@ -481,12 +513,25 @@ export function buildKatana() {
     // the tether runs from the hollow grip to the flying anchor
     { const a = poleEnd, u = pomTop.clone().add(new V3(-1.5 * p.pom, -2.3 * p.pom, 0)).sub(a), L = u.length(); tether.position.copy(a); tether.quaternion.setFromUnitVectors(X, u.divideScalar(L)); tether.scale.x = p.pom ? L / TETHER : 1; }
     { const c = p.cyl % 1, k = .09 * Math.sin(PI * c); for (const [g, sp, e] of pushes) { g.position.copy(g.userData.r ??= g.position.clone()).add(new V3(k, .045 * k, 0)); sp.scale.x = 1 - k / e; } }
+    // everything below opens in a wave, one part after the next
+    { const w = (i, n) => smooth(i / n * .5, i / n * .5 + .5, p.vent), step = i => Math.max(0, Math.sin(PI * ((p.cyl + 1 - i * .16) % 1)));
+      tsubaF.position.x = .045 * p.vent; tsubaR.quaternion.setFromAxisAngle(X, -p.cyl * PI / 4);
+      clips4.forEach(({ g, a }, i) => { const h = .05 * w(i, 4); g.position.set(0, h * Math.cos(a), h * Math.sin(a)); });
+      sections.forEach((g, i) => { g.position.x = (i % 2 ? -.012 : .012) * w(i, 6); });
+      for (const { g, d, i, ax } of gills) { const a = d * .55 * w(i, 4), z = d * .062; g.quaternion.setFromAxisAngle(ax, a); const h = new V3(0, 0, z).applyQuaternion(g.quaternion); g.position.copy(g.userData.r ??= g.position.clone()).sub(h); g.position.z += z; }
+      pumps.forEach((g, i) => { g.position.copy(g.userData.r ??= g.position.clone()).addScaledVector(up4, .05 * step(i)); });
+      shutter.forEach(({ g, a }, i) => { const h = .055 * w(i, 6); g.position.copy(g.userData.r ??= g.position.clone()); g.position.x += h * Math.cos(a); g.position.y += h * Math.sin(a); }); }
+    for (const g of fangs) g.rotation.z = -1.22 * p.fang;
+    // out along the slot, round, then raked forward so that they catch what slides down the blade
+    for (const { g, a, y, z } of iris) { const o = g.userData.r ??= g.position.clone(), h = Math.min(1, p.iris * 2), k = p.iris, q = new THREE.Quaternion().setFromAxisAngle(new V3(0, Math.sin(a), -Math.cos(a)), .62 * Math.max(0, 2 * k - 1)).multiply(new THREE.Quaternion().setFromAxisAngle(X, -1.3 * k)), u = new V3(0, 0, z).applyQuaternion(q); g.quaternion.copy(q); g.position.set(o.x - u.x, o.y + .11 * h * y / .4 - u.y, z + .11 * h * z / .4 - u.z); }
+    set(spike1, slideG(-.52 * p.spike)); set(spike2, slideG(-.54 * p.spike));
     for (const g of flaps) g.rotation.z = -.62 * p.unlock;
     { const G = p.gun || 0, seg = (a, b) => smooth(a, b, G), out = seg(0, .35), orb = seg(.28, .66), ext = seg(.55, .88), open = seg(.8, 1);
-      for (const { d, g, inn, sp, petals } of guns) {
+      for (const { d, g, inn, sp, petals, cuff, piles } of guns) {
         const f = lerp(.31, d * PI / 4, orb), w = lerp(.525, .6, orb), n = out < 1 ? GN : w * Math.sin(f), z = d * (out < 1 ? lerp(.215, .5, out) : w * Math.cos(f)), q = pt(1.46, n);
         g.position.set(q.x, q.y, z); g.quaternion.setFromAxisAngle(cylAxis, d * (f - .31)); const m = about(C, .8 * ext / R); // slide along the sori, seen from the barrel's own origin
-        inn.position.copy(gunO.clone().applyMatrix4(m).sub(gunO)); inn.quaternion.setFromRotationMatrix(m); sp.scale.x = Math.max(.03, ext);
+        inn.position.copy(gunO.clone().applyMatrix4(m).sub(gunO)); inn.quaternion.setFromRotationMatrix(m); sp.scale.x = Math.max(.03, ext); { const cm = about(C, .36 * ext / R); cuff.position.copy(gunO.clone().applyMatrix4(cm).sub(gunO)); cuff.quaternion.setFromRotationMatrix(cm); }
+        const pm = about(C, 1.02 * p.pile / R); for (const k of piles) { k.position.copy(gunO.clone().applyMatrix4(pm).sub(gunO)); k.quaternion.setFromRotationMatrix(pm); }
         for (const { g: k, z: pz, ax } of petals) { const a = 1.05 * open, h = k.userData.r ??= k.position.clone(); k.quaternion.setFromAxisAngle(new V3(0, -ax.z, ax.y), a); k.position.copy(h).add(new V3(0, 0, pz).sub(new V3(0, 0, pz).applyQuaternion(k.quaternion))); }
       } }
     for (const k of struts) {
@@ -494,7 +539,7 @@ export function buildKatana() {
       k.sl.position.copy(a); k.sl.quaternion.setFromUnitVectors(X, u); k.sp.position.copy(a); k.sp.quaternion.copy(k.sl.quaternion); k.sp.scale.x = L / k.d; k.ro.position.copy(b); k.ro.quaternion.setFromUnitVectors(X, u.negate());
     }
     probe.position.x = p.glow;
-    M.glow.emissiveIntensity = 1.5 + p.aim * .7 + p.glow * 1.6 + (p.gun || 0) * 1.1; M.hot.emissiveIntensity = p.glow * 5;
+    M.glow.emissiveIntensity = 1.5 + p.aim * .7 + p.glow * 1.6 + (p.gun || 0) * 1.1; M.hot.emissiveIntensity = p.glow * 2.6; M.laser.emissiveIntensity = 2.6 + 1.2 * p.laser;
   }
   pose(evaluate('uchigatana', 0));
   return { root, materials: M, pose, tris, struts };

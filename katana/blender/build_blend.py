@@ -1,6 +1,6 @@
 """katana.glb -> katana.blend  (pip install bpy==5.2.6, or: blender -b -P build_blend.py)
 
-Real scale (打刀 = 1.14 m). One empty, CTRL_可変刀, carries two controls: 形態 (menu of 35), 変形 (0-1) and 砲 (0-1, twin barrels, any form).
+Real scale (打刀 = 1.14 m). One empty, CTRL_可変刀, carries three controls: 形態 (menu of 50), 変形 (0-1) and 砲 (0-1, twin barrels, any form).
 Every moving part follows them through one Action constraint, so no Python runs inside the .blend.
 """
 import bpy, bmesh, json, math, os, struct, sys, tempfile
@@ -89,6 +89,7 @@ MATS = {
     'onyx': make_mat('黒球_硝子', (.0012, .0012, .0015), 0, .03, coat=1, vary=0, edge=0)[0],
     'hilt': make_mat('柄_黒樹脂', (.0085, .009, .0105), 0, .36, coat=.25, vary=.03, smudge=.14)[0],
     'glow': make_mat('炉心_青', (0, 0, .015), 0, .4, vary=0, edge=0, emit=(.0, .11, 1))[0],
+    'laser': make_mat('光刃_青', (0, .001, .02), 0, .3, vary=0, edge=0, emit=(.012, .17, 1))[0],
     'hot': make_mat('芯刃_青', (0, .001, .02), 0, .4, vary=0, edge=0, emit=(.012, .2, 1))[0],
 }
 m, t, b, nd, L = make_mat('刀身', (.2, .2, .22), 1, .3, vary=0, edge=.00012)
@@ -153,6 +154,7 @@ def drive(fc, expr, *vs):
         if prop is None: v.type = 'TRANSFORMS'; t = v.targets[0]; t.id = PROBE; t.transform_type = 'LOC_X'; t.transform_space = 'LOCAL_SPACE'
         else: v.targets[0].id = ctrl; v.targets[0].data_path = f'["{prop}"]'
     d.expression = expr
+OWN_GUN = tuple(i + 1 for i, f in enumerate(FORMS) if f['id'] in ('kuiuchi', 'hozuchi'))
 anims = {a['name']: a for a in G['animations']}
 chan = {i: [] for i in objs}; gunrows = {i: [] for i in objs}; CHECK = {}                    # node -> [(frame, loc, euler, scale)]
 for k, form in enumerate(FORMS[1:] + [{'id': 'zgun'}]):
@@ -181,8 +183,9 @@ for i, rows, gun in [(i, w, False) for i, w in chan.items()] + [(i, w, True) for
         fc = bag.fcurves.new(PATHS[j][0], index=PATHS[j][1]); fc.keyframe_points.add(len(A)); co = np.empty(len(A) * 2); co[0::2] = A[:, 0]; co[1::2] = A[:, j + 1]
         fc.keyframe_points.foreach_set('co', co); fc.keyframe_points.foreach_set('interpolation', np.ones(len(A), np.int32)); fc.update()
     c = ob.constraints.new('ACTION'); c.name = '砲' if gun else '変形'; c.action = act; c.action_slot = slot; c.use_eval_time = True; c.frame_start = 0; c.frame_end = N if gun else END; c.owner_space = c.target_space = 'LOCAL'; c.mix_mode = 'AFTER_FULL'
-    if gun: drive(c.driver_add('eval_time'), 'g', ('g', '砲')); continue
+    if gun: drive(c.driver_add('eval_time'), f'g*(f not in {OWN_GUN})', ('g', '砲'), ('f', '形態')); continue      # these forms open the barrels themselves
     drive(c.driver_add('eval_time'), f'((f-2)*{BLOCK} + t*{N})/{END} if f > 1 else 0', ('f', '形態'), ('t', '変形'))
+next(n for n in MATS['laser'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = 9
 PROBE = next(o for o in objs.values() if o.name == 'GlowProbe')
 for k, expr in (('glow', '2.4 + 7*g'), ('hot', '22*g')):          # probe moves 0-0.1 m
     sk = next(n for n in MATS[k].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']; drive(sk.driver_add('default_value'), expr, ('g', None))
@@ -220,7 +223,7 @@ def cam(name, aim, off, lens, roll=0):
     o.location = aim + off; o.rotation_euler = ((-off).to_track_quat('-Z', 'Y').to_matrix().to_4x4() @ Matrix.Rotation(math.radians(roll), 4, 'Z')).to_euler(); STUDIO.objects.link(o); return o
 scene.camera = cam('CAM_全体', (.33, 0, .06), (-.32, -2.75, .28), 72, -9); cam('CAM_機関部', (.13, 0, .0), (-.22, -.72, .2), 70, -9); cam('CAM_切先', (.72, 0, .1), (.3, -.75, .15), 70, -9)
 
-# ---------- demo timeline: all 34 changes in turn, camera framing each form ----------
+# ---------- demo timeline: all 49 changes in turn, camera framing each form ----------
 CAM = bpy.data.objects['CAM_全体']; bpy.context.view_layer.update(); Rm = np.array(CAM.matrix_world.to_3x3()); half = CAM.data.sensor_width / 2 / CAM.data.lens
 def frame_for(p):
     q = p @ Rm; lo, hi = q.min(0), q.max(0); d = max((hi[0] - lo[0]) / 2 * 1.14, (hi[1] - lo[1]) / 2 * 1.25 * 16 / 9) / half

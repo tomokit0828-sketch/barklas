@@ -1,4 +1,4 @@
-"""python render.py OUT.png [form 1-35] [amount 0-1] [camera 全体|機関部|切先] [samples] [percent] [gun 0-1] — still from katana.blend"""
+"""python render.py OUT.png [form 1-50] [amount 0-1] [camera 全体|機関部|切先] [samples] [percent] [gun 0-1] — still from katana.blend"""
 import bpy, os, sys
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 out, form, amt, cam, spp, pct, gun = (a + [None] * 7)[:7]

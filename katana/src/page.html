@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>可変刀モデルビューア</title>
-<meta name="claude:search" content="変形する日本刀の3Dモデルを回して見るビューア。打刀・大太刀・薙刀・戦斧・合体剣・蛇腹剣など三十五形態を切り替え、間合いや押し切る力を論文の式で比べられる。黒鉄クロムと青い発光、回転シリンダーで動く機械刀。Transforming mecha katana 3D model viewer.">
+<meta name="claude:search" content="変形する日本刀の3Dモデルを回して見るビューア。打刀・大太刀・薙刀・戦斧・合体剣・蛇腹剣など五十形態を切り替え、間合いや押し切る力を論文の式で比べられる。黒鉄クロムと青い発光、回転シリンダーで動く機械刀。Transforming mecha katana 3D model viewer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
 <style>
@@ -15,10 +15,10 @@ body{margin:0;overflow:hidden;background:#1b1c20;color:#f1f1ef;font:16px/1.6 "Ze
 header{position:fixed;top:max(18px,env(safe-area-inset-top,0px));left:max(20px,env(safe-area-inset-left,0px));right:20px;pointer-events:none}
 h1{margin:0;font-weight:400;font-size:14px;opacity:.75}
 #big{margin:2px 0 6px;font:700 clamp(40px,8vw,76px)/1.05 "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif}
-#note{margin:0;max-width:26em;text-wrap:balance;word-break:auto-phrase;font-size:15px;text-shadow:0 1px 6px #0009}
-#stats{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;max-width:30em;font-size:13px;text-shadow:0 1px 6px #000c}#stats div{display:flex;gap:6px}#stats dt{opacity:.72}#stats dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}#stats .gain dd{color:#8db8ff}
-#why{pointer-events:auto;padding:0;font-size:13px;opacity:.75;text-decoration:underline;text-underline-offset:4px}#role{margin-left:.6em}
-#refs{max-width:min(560px,calc(100vw - 32px));max-height:80vh;overflow:auto;margin:auto;padding:22px 24px;border:0;border-radius:4px;background:#16181c;color:#f1f1ef;font-size:15px}#refs::backdrop{background:#000a}#refs h2+p{margin-top:0}#refs h2:not(:first-child){margin-top:26px}#refs h2{margin:0 0 8px;font:700 24px/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif}#refs dt{font-weight:700;margin-top:12px}#refs dd{margin:0}#refs cite{display:block;font-style:normal;font-size:13px;opacity:.72}#refs button{background:#0b4fd8;border-radius:4px;padding:0 20px}
+#note{margin:0 0 14px}
+#stats{display:grid;grid-template-columns:auto auto;gap:6px 20px;justify-content:start;margin:0 0 18px;font-size:15px}#stats div{display:contents}#refs #stats dt{opacity:.75;font-weight:400;margin:0}#refs #stats dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}#stats .gain dd{color:#8db8ff}
+#why{pointer-events:auto;padding:0;font-size:13px;opacity:.75;text-decoration:underline;text-underline-offset:4px}
+#refs{max-width:min(560px,calc(100vw - 32px));max-height:80vh;overflow:auto;margin:auto;padding:22px 24px;border:0;border-radius:4px;background:#16181c;color:#f1f1ef;font-size:15px}#refs::backdrop{background:#000a}#refs h2+p{margin-top:0}#refs h2:not(:first-child){margin-top:26px}#refs h2{margin:0 0 8px;font:700 24px/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif}#refs dt{font-weight:700;margin-top:12px}#refs dd{margin:0}#refs cite{display:block;font-style:normal;font-size:13px;opacity:.72}#refs details{margin:0 0 12px;font-size:14px}#refs summary{cursor:pointer;padding:8px 0}#refs details p{margin:0 0 8px}#refs cite{margin:0 0 4px}#refs button{margin-top:8px;background:#0b4fd8;border-radius:4px;padding:0 20px}
 footer{position:fixed;left:0;right:0;bottom:0;padding:14px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;justify-items:center;pointer-events:none}
 footer>*{pointer-events:auto;width:100%;max-width:760px}
 .modes{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;background:#111214e6;border-radius:4px;overflow:hidden}
@@ -33,29 +33,24 @@ button:hover,.dl:hover{opacity:1}
 :focus-visible{outline:2px solid #fff;outline-offset:-3px}
 label{display:flex;align-items:center;gap:12px;font-size:14px}
 input[type=range]{flex:1;height:32px;accent-color:#2a74ff;margin:0}input:disabled{opacity:.35}
-#clock{min-width:4.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:#8db8ff}
-@media(max-aspect-ratio:4/5){header::before{content:"";position:absolute;z-index:-1;inset:-30px -24px -50px;background:linear-gradient(#05070cee 72%,#05070c00)}}
+@media(max-aspect-ratio:4/5){header::before{content:"";position:absolute;z-index:-1;inset:-30px -24px -40px;background:linear-gradient(#05070ccc 60%,#05070c00)}}
 #load{position:fixed;inset:0;display:grid;place-items:center}
-@media(max-height:480px){#note,#stats,#why{display:none}#big{font-size:34px}footer{gap:2px}}
+@media(max-height:480px){#big{font-size:34px}footer{gap:2px}}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="可変刀の3Dモデル。ドラッグで回転、ピンチまたはホイールで拡大"></canvas>
 <p id="load">鍛造中…</p>
-<header><h1><span>可変刀</span> <span id="no"></span> <span id="role"></span></h1><p id="big">打刀</p><p id="note"></p><dl id="stats"></dl><button id="why" popovertarget="refs">計算の根拠</button></header>
-<div id="refs" popover><h2>計算の根拠</h2>
-<p>数値はすべて打刀の形を1とした比です。このモデル自身の体積と密度から質量分布を出し、論文の式に入れています。実物の試験結果ではありません。青い数字は打刀より有利な項目です。</p>
-<dl><dt>押し切る力</dt><dd>刃に沿う速さと直角の速さの比が大きいほど、切るのに要る力は減る。摩擦項は1と置いた。<cite>Atkins, Xu, Jeronimidis 2004, J. Mater. Sci. 39, 2761</cite></dd>
-<dt>引き斬りの理由</dt><dd>軟らかい固体は、せん断を加えると浅い変形で切れ始める。<cite>Reyssat ほか 2012, Phys. Rev. Lett. 109, 244301</cite></dd>
-<dt>打ち込みの重さ</dt><dd>当たる点での有効質量。手元まわりの慣性を、距離の二乗で割る。<cite>Cross, Nathan 2009, doi 10.1002/jst.88</cite></dd>
-<dt>当たる点</dt><dd>切先から10cmの物打ち。日本刀の衝撃実験と同じ位置。<cite>Daimaruya, Kobayashi 2012, doi 10.24423/engtrans.118.2012</cite></dd></dl>
-<h2>取り入れた設定</h2><p>漫画『GANTZ』の武器設定を参考にした、独自の造形です。架空の効果は上の数値に含めていません。</p>
-<dl><dt>二つの引き金</dt><dd>上でロックオン、下で作動。照準を合わせてから解錠する。</dd><dt>X字に開く外殻</dt><dd>前後二組が冷却のために開き、下のシリンダーが見える。</dd><dt>黒い球</dt><dd>機関部の中心。解錠すると左右に割れて開き、中の炉心が見える。</dd><dt>メーター</dt><dd>スーツのレンズ状の計器を、各部に並べた。</dd><dt>透視モニターと出力ダイヤル</dt><dd>モニターは照準時に立つ。球を囲むダイヤルは炉心の出力に合わせて回る。</dd><dt>伸縮する刀身</dt><dd>野太刀と大太刀。</dd><dt>重力砲</dt><dd>Zガンに倣った双銃身。刀身の両脇に畳まれ、どの形態からでも展開できる。形だけの機構で、上の数値では重さとしてのみ効く。</dd><dt>三本の錨</dt><dd>鎖鎌の柄頭。Yガンに倣い、レーザーの線で柄とつなぐ。</dd></dl>
-<p>「当たる刃」は計算ではなく、一度の動作で使える刃や穂先を数えたものです。</p><button popovertarget="refs" popovertargetaction="hide">閉じる</button></div>
+<header><h1 id="no"></h1><p id="big">打刀</p><button id="why" popovertarget="refs">詳細</button></header>
+<div id="refs" popover><h2 id="dname"></h2><p id="note"></p><dl id="stats"></dl>
+<details><summary>数値の根拠</summary><p>打刀を1とした比。このモデルの形から計算した値で、実測ではありません。青は打刀より有利。刃の数は数えたもの。光刃と重力砲の効果は含みません。</p>
+<p><cite>押し切る力：Atkins, Xu, Jeronimidis 2004, J. Mater. Sci. 39, 2761</cite><cite>引き斬り：Reyssat ほか 2012, Phys. Rev. Lett. 109, 244301</cite><cite>打ち込みの重さ：Cross, Nathan 2009, doi 10.1002/jst.88</cite><cite>当たる点：Daimaruya, Kobayashi 2012, doi 10.24423/engtrans.118.2012</cite></p></details>
+<details><summary>GANTZから取り入れた設定</summary><p>二つの引き金、透視モニター、X字に開く外殻、黒い球、レンズ状のメーター、双銃身、三本の錨とレーザーの線、伸びる刀身。漫画『GANTZ』の武器設定を参考にした独自の造形です。</p></details>
+<button popovertarget="refs" popovertargetaction="hide">閉じる</button></div>
 <footer>
-<label for="scrub">変形<input id="scrub" type="range" min="0" max="1000" value="0"><output id="clock" for="scrub">00:000</output></label>
+<label for="scrub"><input id="scrub" aria-label="変形" type="range" min="0" max="1000" value="0"></label>
 <div class="modes"><button id="prev" aria-label="前の形態">‹</button><div id="forms"></div><button id="next" aria-label="次の形態">›</button></div>
-<div class="tools"><button data-view="side">全体</button><button data-view="hub">機関部</button><button data-view="tip">切先</button><button id="gun">重力砲</button><button id="spin">回転</button><button id="play">連続変形</button><!--DL--><a class="dl" href="katana.glb" download>GLB</a><!--/DL--></div>
+<div class="tools"><button data-view="side">全体</button><button data-view="hub">機関部</button><button data-view="tip">切先</button><button id="gun">砲</button><button id="spin" aria-label="自動で回す"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5M14.5 2v4h-4"/></svg></button><button id="play" aria-label="全形態を続けて見る"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg></button><!--DL--><a class="dl" href="katana.glb" download>GLB</a><!--/DL--></div>
 </footer>
 <!--SCRIPT-->
 </body>
