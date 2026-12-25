@@ -3,6 +3,8 @@
 // pt() bends that space onto one circle, so every sliding part travels exactly along the sori (curvature).
 // 1 unit = 10 cm.
 import * as THREE from 'three';
+import { FORMS, MODES, evaluate } from './forms.js';
+export { FORMS, MODES, evaluate };
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = 24, SEAM = 4.9, TOP = 0.26, HUB = 0.45, FOLD_N = TOP + 0.05;
@@ -149,7 +151,7 @@ function tube(points, r, seg = 40) { return finish(new THREE.TubeGeometry(new TH
 const edgeN = s => lerp(-.30, -.25, clamp((s - 1.5) / 6.3));
 const YOKOTE = 7.85, TIP = 8.65;
 const bEdge = s => s < 6.85 ? .02 : .02 + (TOP - .02) * Math.pow(clamp((s - 6.85) / .8), 1.7);     // inner edge of the spine blade
-const shear = s => .75 * (1 - smooth(SEAM + .2, SEAM + 1.1, Math.max(s, SEAM)));                       // diagonal seam
+const shear = s => .75 * (1 - smooth(6.62, 7.3, s));                       // diagonal seam
 function sectionA(s) {
   const t = clamp((s - YOKOTE) / (TIP - YOKOTE)), top = s < 7.62 ? bEdge(s) - .02 : TOP;
   const e = lerp(edgeN(s), TOP, 1 - Math.pow(1 - t * t, .85)), sh = Math.min(lerp(-.05, .12, smooth(6.8, 7.8, s)) + .14 * t, top - .012 * (1 - t));
@@ -174,11 +176,11 @@ function tipB(a, b) {
   return loft(stations(a, b, .04).map(s => { const e = bEdge(s), t = (e - .02) / (TOP - .02), m = Math.min(e + .08 * (1 - t), TOP), th = .05 * (1 - t); const f = (n, z, v) => ({ p: pt(s, n, z), u: (s - 1.4) / 7.3, v }); return [f(e, 0, 0), f(m, th, .5), f(TOP, th * .9, 1), f(TOP, -th * .9, 1), f(m, -th, .5)]; }), .25);
 }
 // Faceted white armour half-shell tapering to a spear point. side = ±1
-function armour(side, a, b, k, lift) {
+function armour(side, a, b, k, lift, inner) {
   return loft(stations(a, b, .1).map(s => {
     const t = (s - a) / (b - a), f = 1 - Math.pow(t, 1.5), mid = lerp(-.13, -.055, t), w = f * k, pinch = lerp(.82, 1, smooth(0, .12, t));
     const lo = mid - .125 * w * pinch, hi = mid + .135 * w * pinch, zt = lerp(.055, .05, t);
-    return [[lo, .03], [lo, zt * .8 + lift], [lerp(lo, hi, .38), zt + .075 * f + lift], [hi, zt + .018 * f + lift], [hi, .03]].map(([n, z]) => ({ p: pt(s, n, z * side), u: s, v: n }));
+    return [[lo, inner], [lo, zt * .8 + lift], [lerp(lo, hi, .38), zt + .075 * f + lift], [hi, zt + .018 * f + lift], [hi, inner]].map(([n, z]) => ({ p: pt(s, n, z * side), u: s, v: n }));
   }), .15);
 }
 
@@ -217,24 +219,28 @@ export function buildKatana() {
   // node whose origin sits on a joint; geometry is still authored in sword space
   const joint = (name, parent, s, n) => { const g = node(name, parent), q = pt(s, n); g.userData.o = q; g.position.copy(q); return g; };
 
-  const A1 = node('BladeA_Base'), A2 = node('BladeA_Tip'), B = node('BladeB'), B2 = node('BladeB_Tip', B), tang = node('BladeB_Tang', B), railA = node('Rail_A'), railB = node('Rail_B', B), postB = node('Posts_Base', B), postT = node('Posts_Tip', B2);
-  const E1 = node('Energy_Base', A1), E2 = node('Energy_Tip', A2), rec = node('Receiver'), drum = joint('Drum', root, HUB, 0), grip = joint('Grip', root, HUB, 0);
+  const A1 = node('BladeA_Base'), A2 = node('BladeA_Tip'), B = node('BladeB'), B2 = node('BladeB_Tip', B), A3 = node('BladeA_Seg3', A2), A4 = node('BladeA_Seg4', A3), pole1 = node('Pole_1'), pole2 = node('Pole_2'), wire = node('String'), probe = node('GlowProbe'), tang = node('BladeB_Tang', B), railA = node('Rail_A'), railB = node('Rail_B', B), postB = node('Posts_Base', B), postT = node('Posts_Tip', B2);
+  const E1 = node('Energy_Base', A1), E2 = node('Energy_Tip', A2), E3 = node('Energy_Seg3', A3), E4 = node('Energy_Seg4', A4), rec = node('Receiver'), hook = joint('Hook', root, 1.0, -.36), drum = joint('Drum', root, HUB, 0), grip = joint('Grip', root, HUB, 0), pomN = node('Pommel');
   const shL = node('Armour_L', A1), shR = node('Armour_R', A1);
 
   /* A: the cutting blade */
   add(A1, 'blade', bladeA(1.45, SEAM - .006));
-  add(A2, 'blade', bladeA(SEAM + .006, TIP));
+  const CUT = [5.75, 6.6], gapS = .005;
+  add(A2, 'blade', bladeA(SEAM + .006, CUT[0] - gapS)); add(A3, 'blade', bladeA(CUT[0] + gapS, CUT[1] - gapS)); add(A4, 'blade', bladeA(CUT[1] + gapS, TIP));
+  // core links hidden inside the neighbouring segment until the blade comes apart
+  const link = c => [plate([[c - .62, -.165], [c - .62, -.115], [c + .12, -.115], [c + .12, -.165]], -.011, .011, .003)];
+  add(A3, 'hot', link(CUT[0])); add(A4, 'hot', link(CUT[1]));
   const rail = [[2.75, -.15], [2.85, -.05], [SEAM + .2, -.05], [SEAM + .3, -.15]];
   add(railA, 'graphite', plate(rail, -.027, .027, .006, [0, 1, 2, 3, 4].map(i => slot(2.98 + i * .38, 3.24 + i * .38, -.1, .045))));
   add(railA, 'steel', plate([[2.8, -.055], [2.8, -.02], [SEAM + .2, -.02], [SEAM + .2, -.055]], -.03, .03, .006));
   add(railA, 'hot', energyWedge(2.85, SEAM + .05), plate([[2.9, -.125], [2.9, -.075], [SEAM, -.075], [SEAM, -.125]], -.012, .012, 0));
   const sheet = (a, b) => plate([[a, -.13], [a, .014], [b, .014], [b, -.13]], -.013, .013, 0);
-  add(E1, 'glow', sheet(1.5, SEAM - .06)); add(E2, 'glow', sheet(SEAM + .06, 6.8));
+  add(E1, 'glow', sheet(1.5, SEAM - .06)); add(E2, 'glow', sheet(SEAM + .06, CUT[0] - .02)); add(E3, 'glow', sheet(CUT[0] + .02, CUT[1] - .02)); add(E4, 'glow', sheet(CUT[1] + .02, 6.8));
 
   /* white armour over a red under-layer */
   for (const [g, d] of [[shL, 1], [shR, -1]]) {
-    add(g, 'white', armour(d, 1.76, 4.0, 1, 0));
-    add(g, 'red', armour(d, 1.8, 4.32, 1.1, -.014));
+    add(g, 'white', armour(d, 1.76, 4.0, 1, 0, .042));
+    add(g, 'red', armour(d, 1.8, 4.32, 1.1, -.014, .03));
     const z = (a, b) => d > 0 ? [a, b] : [-b, -a];
     add(g, 'black', plate([[2.02, -.1], [2.1, -.065], [2.75, -.06], [2.68, -.095]], ...z(.09, .134), .004));
   }
@@ -255,6 +261,7 @@ export function buildKatana() {
   posts(postB, [3.45, 4.45]); posts(postT, [5.15, 5.9, 6.6]);
   // telescoping rail
   add(railB, 'steel', plate([[2.9, .1], [2.9, .24], [SEAM + .1, .24], [SEAM + .1, .1]], -.022, .022, .005, [0, 1, 2, 3, 4].map(i => slot(3.0 + i * .38, 3.28 + i * .38, .17, .05))));
+  add(railB, 'steel', plate([[SEAM - .12, .2], [SEAM - .08, FOLD_N + .04], [SEAM + .06, FOLD_N + .04], [SEAM + .1, .2]], -.024, .024, .005), disc(SEAM, FOLD_N, .04, -.05, .05));
   // fold hinge
   add(B, 'graphite', plate([[4.45, .14], [4.62, .3], [4.8, FOLD_N + .07], [4.97, FOLD_N + .05], [4.97, FOLD_N - .04], [4.86, .22], [4.86, .14]], -.074, .074, .012));
   add(B2, 'graphite', plate([[5.3, .15], [5.16, .3], [5.02, FOLD_N + .07], [4.84, FOLD_N + .04], [4.84, FOLD_N - .03], [4.95, .2], [4.95, .15]], -.04, .04, .008));
@@ -281,7 +288,7 @@ export function buildKatana() {
   add(rec, 'steel', screws([[1.02, -.28], [1.3, .1, .016]], .166));
   add(rec, 'graphite', plate([[.5, .33], [.56, .43], [.98, .45], [1.1, .37], [1.0, .3]], -.06, .06, .012)); // spine housing
   add(rec, 'red', plate([[.5, .4], [.38, .56], [.43, .58], [.66, .43]], -.028, .028, .006));             // release lever
-  add(rec, 'black', plate([[.86, -.38], [1.16, -.35], [1.13, -.46], [.97, -.6], [.7, -.73], [.56, -.75], [.74, -.62], [.86, -.5]], -.05, .05, .014)); // finger hook
+  add(hook, 'black', plate([[.86, -.38], [1.16, -.35], [1.13, -.46], [.97, -.6], [.7, -.73], [.56, -.75], [.74, -.62], [.86, -.5]], -.05, .05, .014)); // finger hook
   for (const z of [.055, -.055]) {
     const P = [pt(1.12, -.33, z), pt(1.2, -.43, z), pt(1.42, -.45, z), pt(1.6, -.4, z), pt(1.66, -.3, z * .9)];
     add(rec, 'black', tube(P, .026)); const c = new THREE.CatmullRomCurve3(P);
@@ -321,11 +328,17 @@ export function buildKatana() {
   add(grip, 'graphite', gripTube(-.25, -.05, .032)); add(grip, 'steel', gripTube(-.27, -.235, .04), gripTube(-2.2, -2.165, .04));
   add(grip, 'red', both([[-1.32, -.02], [-1.26, .028], [-.98, .028], [-.92, -.02]], .1, .134, .012)); // menuki
   const pom = [[-2.18, .2], [-2.18, -.19], [-2.5, -.2], [-2.7, -.3], [-2.98, -.4], [-2.86, -.22], [-2.93, .04], [-2.8, .2]];
-  add(grip, 'black', plate(pom, -.125, .125, .02, [circle(-2.79, .08, .036)]));
+  // telescoping haft, stored inside the grip
+  const rod = (a, b, r) => loft(stations(a, b, .12).map(s => Array.from({ length: 16 }, (_, i) => ({ p: pt(s, r * Math.cos(i / 8 * PI), r * Math.sin(i / 8 * PI)), u: s, v: i / 16 }))), .6);
+  add(pole1, 'graphite', rod(-2.2, -.12, .088)); add(pole1, 'steel', rod(-2.2, -2.1, .096), rod(-.3, -.24, .096)); add(pole1, 'red', rod(-2.08, -2.03, .094));
+  add(pole2, 'steel', rod(-2.3, -.16, .07)); add(pole2, 'black', [0, 1, 2, 3, 4, 5].map(i => rod(-2.05 + i * .3, -1.85 + i * .3, .076)));
+  { const g = new THREE.BoxGeometry(1, .022, .022); add(wire, 'hot', finish(g)); }
+  add(pomN, 'black', plate(pom, -.125, .125, .02, [circle(-2.79, .08, .036)]));
   const pf = [[-2.24, .16], [-2.24, -.15], [-2.48, -.16], [-2.62, -.05], [-2.62, .16]];
-  add(grip, 'steel', both(pf, .12, .145, .006, [offset(pf, -.024)])); add(grip, 'graphite', [0, 1, 2, 3].flatMap(i => both([[-2.55, -.09 + i * .06], [-2.55, -.055 + i * .06], [-2.29, -.055 + i * .06], [-2.29, -.09 + i * .06]], .11, .14, .008)));
-  add(grip, 'red', both([[-2.68, -.27], [-2.62, -.21], [-2.76, -.23], [-2.86, -.3]], .11, .134, .006));
+  add(pomN, 'steel', both(pf, .12, .145, .006, [offset(pf, -.024)])); add(pomN, 'graphite', [0, 1, 2, 3].flatMap(i => both([[-2.55, -.09 + i * .06], [-2.55, -.055 + i * .06], [-2.29, -.055 + i * .06], [-2.29, -.09 + i * .06]], .11, .14, .008)));
+  add(pomN, 'red', both([[-2.68, -.27], [-2.62, -.21], [-2.76, -.23], [-2.86, -.3]], .11, .134, .006));
 
+  for (const g of [pole1, pole2, pomN]) { grip.add(g); g.userData.o = pt(HUB, 0); }
   /* merge per node + material */
   let tris = 0;
   for (const g of buckets) {
@@ -338,44 +351,48 @@ export function buildKatana() {
 
   /* ---------- rig ---------- */
   const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), about = (q, a) => new THREE.Matrix4().makeTranslation(q.x, q.y, 0).multiply(m1.makeRotationZ(a)).multiply(m2.makeTranslation(-q.x, -q.y, 0));
-  const C = new V3(0, R, 0), P = pt(SEAM, FOLD_N), up4 = pt(4.5, 1).sub(pt(4.5, 0)), hubB = pt(2.4, .17);
-  const slideM = d => about(C, d / R), set = (g, m) => m.decompose(g.position, g.quaternion, g.scale);
+  const C = new V3(0, R, 0), P = pt(SEAM, FOLD_N), up4 = pt(4.5, 1).sub(pt(4.5, 0)), hubB = pt(2.4, .17), hub = pt(HUB, 0);
+  const Cg = C.clone().sub(hub), slideM = d => about(C, d / R), slideG = d => about(Cg, d / R), set = (g, m) => m.decompose(g.position, g.quaternion, g.scale);
+  const fanP = pt(1.6, .05), segP = CUT.map(c => pt(c - .5, -.14)), shP = pt(1.95, -.06), axisB = pt(2.41, .17).sub(hubB).normalize();
+  const M4 = () => new THREE.Matrix4(), T3 = (x, y, z) => M4().makeTranslation(x, y, z), around = (q, m) => T3(q.x, q.y, q.z).multiply(m).multiply(T3(-q.x, -q.y, -q.z));
+  const tipA = pt(TIP, TOP), tipB2 = pt(7.65, TOP), poleEnd = pt(-2.2, 0).sub(hub), pomTop = pt(-2.25, 0).sub(hub);
   function pose(p) {
-    const tipM = slideM(p.slide).multiply(about(P, p.fold));
-    set(A2, tipM); set(B2, tipM);
+    set(A2, slideM(p.slide).multiply(about(P, p.fold))); set(B2, slideM(p.slide).multiply(about(P, p.foldB)));
+    [A3, A4].forEach((g, i) => set(g, slideM(p.seg).multiply(about(segP[i], p.curl))));
     const rm = slideM(p.slide - p.stow * .42); set(railA, rm); set(railB, rm);
     postB.position.copy(up4).multiplyScalar(p.posts * .125); postT.position.copy(postB.position);
-    const bm = new THREE.Matrix4().makeTranslation(up4.x * p.lift + p.bx, up4.y * p.lift + p.by, 0).multiply(about(hubB, p.br)); set(B, bm);
-    const e = Math.min(p.lift, .125); E1.position.copy(up4).multiplyScalar(e); E2.position.copy(up4).multiplyScalar(e);
-    set(shL, slideM(p.shell * .42)); set(shR, slideM(p.shell * .42)); shL.position.z = p.shell * .05; shR.position.z = -p.shell * .05;
+    const free = M4().makeRotationZ(p.br).multiply(M4().makeRotationY(p.yaw)).multiply(M4().makeRotationAxis(axisB, p.roll));
+    set(B, T3(up4.x * p.lift + p.bx, up4.y * p.lift + p.by + p.hop, p.bz).multiply(around(hubB, free)).multiply(slideM(p.bslide)).multiply(about(fanP, p.bfan)));
+    const e = Math.min(p.lift, .125); for (const g of [E1, E2, E3, E4]) g.position.copy(up4).multiplyScalar(e);
+    const z = p.shell * .05 + p.sz;
+    set(shL, slideM(p.shell * .42 + p.sfwd).multiply(about(shP, p.srot))); set(shR, slideM(p.shell * .42 + p.sfwd).multiply(about(shP, -p.srotR))); shL.position.z = z; shR.position.z = -z;
     set(tang, slideM(-p.tang));
-    drum.rotation.z = p.drum; grip.rotation.z = p.grip;
+    drum.rotation.z = p.drum; hook.rotation.z = p.hook * 1.35;
+    grip.rotation.z = p.grip; grip.position.set(hub.x - p.gout, hub.y, 0);
+    set(pole1, slideG(-1.8 * p.pole)); set(pole2, slideG(-3.7 * p.pole)); set(pomN, slideG(-3.7 * p.pole));
+    if (p.pom) { pomN.position.x -= 1.5 * p.pom; pomN.position.y -= 2.3 * p.pom; }
     for (const q of ['L', 'R']) { wings['WingUp_' + q].rotation.z = p.wing; wings['WingLow_' + q].rotation.z = -p.wingLow; wings['FinUp_' + q].rotation.z = p.fin; wings['FinLow_' + q].rotation.z = -p.fin; }
+    // energy string: tip to tip (弓) or grip to pommel (鎖鎌)
+    if (p.str > 0) {
+      root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), at = (g, v) => v.clone().applyMatrix4(g.matrixWorld).applyMatrix4(inv);
+      const a = p.bow ? at(A4, tipA) : at(grip, poleEnd), b = p.bow ? at(B2, tipB2) : at(pomN, pomTop), d = b.clone().sub(a);
+      wire.position.copy(a).add(b).multiplyScalar(.5); wire.rotation.set(0, 0, Math.atan(d.y / d.x)); wire.scale.set(d.length() * p.str, 1, 1);
+    } else { wire.position.set(3, -.12, 0); wire.rotation.set(0, 0, 0); wire.scale.set(.01, .1, .1); }
+    probe.position.x = p.glow;
     M.glow.emissiveIntensity = 1.05 + p.glow * .45; M.hot.emissiveIntensity = p.glow * 1.6;
   }
   pose(evaluate('uchigatana', 0));
   return { root, materials: M, pose, tris };
 }
 
-/* ---------- transformation timelines (t: 0 = 打刀, 1 = fully transformed) ---------- */
-const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-const snap = x => 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2); // slight overshoot, latches home
-export const MODES = ['uchigatana', 'odachi', 'nito', 'oriba'];
-export function evaluate(mode, t) {
-  const w = (a, b, f = ease) => f(clamp((t - a) / (b - a)));
-  const p = { slide: 0, lift: 0, shell: 0, wing: 0, wingLow: 0, fold: 0, grip: 0, bx: 0, by: 0, br: 0, tang: 0, fin: 0, drum: 0, glow: 0, stow: 0, posts: 0 };
-  if (mode === 'odachi') Object.assign(p, { drum: w(0, .3) * 2 * PI / 3, wing: w(.1, .42, snap) * 1.95, wingLow: w(.14, .46, snap) * 1.95, shell: w(.22, .5, snap), lift: w(.32, .55, snap) * .13, slide: w(.5, 1, snap) * 1.85, glow: w(.25, .9) });
-  if (mode === 'nito') Object.assign(p, { drum: -w(0, .3) * 2 * PI / 3, wing: w(.08, .3, snap) * 1.95, wingLow: w(.12, .34, snap) * 1.95, by: w(.26, .7) * 1.5, bx: w(.45, .92) * -.7, br: w(.4, .92) * .13, tang: w(.62, .92, snap) * .95, fin: w(.74, 1, snap) * 1.75, posts: w(.5, .8), glow: w(.2, .7) * .6 });
-  if (mode === 'oriba') Object.assign(p, { drum: w(0, .4) * 4 * PI / 3, grip: w(.12, .5, snap) * .6, wingLow: w(.2, .5, snap) * 2.1, stow: w(.1, .36), fold: w(.38, 1) * 2.86, glow: w(.3, 1) * .5 });
-  return p;
-}
 export function clips(rig, fps = 30, dur = 2.6) {
   const out = [], nodes = []; rig.root.traverse(o => { if (o.isGroup && o !== rig.root) nodes.push(o); });
   for (const mode of MODES.slice(1)) {
-    const N = Math.round(dur * fps), times = [], tr = nodes.map(() => [[], []]);
-    for (let i = 0; i <= N; i++) { times.push(i / fps); rig.pose(evaluate(mode, i / N)); nodes.forEach((n, k) => { tr[k][0].push(...n.position.toArray()); tr[k][1].push(...n.quaternion.toArray()); }); }
+    const N = Math.round(dur * fps), times = [], tr = nodes.map(() => [[], [], []]);
+    for (let i = 0; i <= N; i++) { times.push(i / fps); rig.pose(evaluate(mode, i / N)); nodes.forEach((n, k) => { tr[k][0].push(...n.position.toArray()); tr[k][1].push(...n.quaternion.toArray()); tr[k][2].push(...n.scale.toArray()); }); }
     const moves = (a, w) => a.some((v, i) => Math.abs(v - a[i % w]) > 1e-5), tracks = [];
     nodes.forEach((n, k) => { if (moves(tr[k][0], 3)) tracks.push(new THREE.VectorKeyframeTrack(n.name + '.position', times, tr[k][0])); if (moves(tr[k][1], 4)) tracks.push(new THREE.QuaternionKeyframeTrack(n.name + '.quaternion', times, tr[k][1])); });
+    nodes.forEach((n, k) => { if (n.name === 'String' && moves(tr[k][2], 3)) tracks.push(new THREE.VectorKeyframeTrack('String.scale', times, tr[k][2])); });
     out.push(new THREE.AnimationClip(mode, -1, tracks));
   }
   rig.pose(evaluate('uchigatana', 0)); return out;

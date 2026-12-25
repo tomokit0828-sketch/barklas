@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>可変刀モデルビューア</title>
-<meta name="claude:search" content="変形する日本刀の3Dモデルを回して見るビューア。打刀・大太刀・二刀・折刃の四形態をボタンで切り替え、スライダーで変形途中を止めて確認できる。黒灰の刀身、白い装甲、赤い発光の機械刀。Transforming mecha katana 3D model viewer.">
+<meta name="claude:search" content="変形する日本刀の3Dモデルを回して見るビューア。打刀・大太刀・二刀・大鎌・弓・蛇腹剣など三十五形態を切り替え、スライダーで変形途中を止めて確認できる。黒灰の刀身、白い装甲、赤い発光の機械刀。Transforming mecha katana 3D model viewer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
 <style>
@@ -17,9 +17,10 @@ h1{margin:0;font-weight:400;font-size:14px;opacity:.75}
 #big{margin:2px 0 6px;font:700 clamp(40px,8vw,76px)/1.05 "Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif}
 #note{margin:0;max-width:26em;text-wrap:balance;word-break:auto-phrase;font-size:15px;text-shadow:0 1px 6px #0009}
 footer{position:fixed;left:0;right:0;bottom:0;padding:14px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:10px;justify-items:center;pointer-events:none}
-footer>*{pointer-events:auto;width:100%;max-width:640px}
-.modes{display:grid;grid-template-columns:repeat(4,1fr);background:#111214e6;border-radius:4px;overflow:hidden}
+footer>*{pointer-events:auto;width:100%;max-width:760px}
+.modes{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;background:#111214e6;border-radius:4px;overflow:hidden}
 button,.dl{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 10px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+#forms{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}#forms button{flex:none;min-width:84px;padding:0 14px;scroll-snap-align:center}
 .modes button{min-height:52px;font:700 18px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif}
 .modes button[aria-pressed=true]{background:#c1121b;color:#fff}
 .tools{display:flex;justify-content:center;flex-wrap:wrap;font-size:14px}
@@ -35,10 +36,10 @@ input[type=range]{flex:1;height:32px;accent-color:#d8141f;margin:0}input:disable
 <body>
 <canvas id="view" aria-label="可変刀の3Dモデル。ドラッグで回転、ピンチまたはホイールで拡大"></canvas>
 <p id="load">鍛造中…</p>
-<header><h1>可変刀</h1><p id="big">打刀</p><p id="note"></p></header>
+<header><h1 id="no">可変刀</h1><p id="big">打刀</p><p id="note"></p></header>
 <footer>
 <label for="scrub">変形<input id="scrub" type="range" min="0" max="1000" value="0"></label>
-<div class="modes"><button data-mode="uchigatana">打刀</button><button data-mode="odachi">大太刀</button><button data-mode="nito">二刀</button><button data-mode="oriba">折刃</button></div>
+<div class="modes"><button id="prev" aria-label="前の形態">‹</button><div id="forms"></div><button id="next" aria-label="次の形態">›</button></div>
 <div class="tools"><button data-view="side">全体</button><button data-view="hub">機関部</button><button data-view="tip">切先</button><button id="spin">回転</button><button id="play">連続変形</button><!--DL--><a class="dl" href="katana.glb" download>GLB</a><!--/DL--></div>
 </footer>
 <!--SCRIPT-->

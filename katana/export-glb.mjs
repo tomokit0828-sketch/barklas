@@ -5,4 +5,4 @@ const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-un
 await p.addInitScript(() => { window.__glb = true; window.__manual = true; });
 await p.goto('file://' + resolve('index.html'), { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.exportGLB, null, { timeout: 120000 });
 const s = await p.evaluate(async () => { const u = await exportGLB(); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); });
-writeFileSync('katana.glb', Buffer.from(s, 'base64')); console.log('katana.glb', (s.length * .75 / 1024 | 0) + ' KB'); await b.close();
+writeFileSync('katana.glb', Buffer.from(s, 'base64')); writeFileSync('blender/forms.json', JSON.stringify(await p.evaluate(() => katana.forms), null, 1)); console.log('katana.glb', (s.length * .75 / 1024 | 0) + ' KB'); await b.close();

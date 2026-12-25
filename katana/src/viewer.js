@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildKatana, evaluate, clips, MODES } from './model.js';
+import { buildKatana, evaluate, clips, MODES, FORMS } from './model.js';
 
 const $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
@@ -37,21 +37,36 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .34, .4, .62);
 const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace(/float v = [^;]+;/, 'float v = texel.r - 1.6 * max( texel.g, texel.b );');
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
-/* framing: per-mode centre and half-extent in sword space */
-const FRAME = { uchigatana: [2.85, .15, 6.1], odachi: [3.75, .3, 7.1], nito: [2.75, .8, 6.1], oriba: [1.35, -.45, 4.6] };
+/* framing: silhouette of every finished form, measured from its parts */
+// curved parts: use real vertices, thinned
+const cloud = []; rig.root.traverse(o => { if (o.isMesh && !o.name.startsWith('String')) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
+const hulls = {};
+function hull(id) { return hulls[id] ??= (() => { rig.pose(evaluate(id, 1)); tilt.updateMatrixWorld(true); const inv = rig.root.matrixWorld.clone().invert(), v = new THREE.Vector3(); const out = cloud.map(([o, q]) => { v.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); return [v.x, v.y]; }); rig.pose(evaluate(mode, t)); return out; })(); }
 let mode = 'uchigatana', want = 'uchigatana', t = 0, goal = 0, view = 'side', W = 1, H = 1, playing = false, hold = 0;
 const target = new THREE.Vector3(), eye = new THREE.Vector3();
 function frame() {
-  const [x, y, r] = FRAME[want], portrait = W / H < .8, ang = portrait ? 1.13 : .16; tilt.rotation.z = ang;
+  const portrait = W / H < .8, ang = portrait ? 1.13 : .16; tilt.rotation.z = ang;
   const p = v => v.applyAxisAngle(new THREE.Vector3(0, 0, 1), ang), tan = Math.tan(camera.fov * Math.PI / 360);
-  if (view === 'side') { const ew = r * Math.abs(Math.cos(ang)) + .9, eh = r * Math.abs(Math.sin(ang)) + 1.5; const d = Math.max(ew / (tan * W / H), eh / tan * (portrait ? 1.3 : 1.12)); p(target.set(x, y, 0)); target.y -= portrait ? eh * .03 : eh * .06; eye.set(target.x - d * .16, target.y + d * .1, d * .98); }
+  if (view === 'side') {
+    const c = Math.cos(ang), n = Math.sin(ang); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const [x, y] of hull(want)) { const u = x * c - y * n, v = x * n + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+    // free area between the header and the controls
+    const top = (portrait ? 150 : 40) / H, bot = (portrait ? 190 : 185) / H, free = 1 - top - bot, d = 1.04 * Math.max((x1 - x0 + .8) / (2 * tan * W / H), (y1 - y0 + .5) / (2 * tan * free));
+    target.set((x0 + x1) / 2, (y0 + y1) / 2 - (bot - top) * d * tan, 0); eye.set(target.x - d * .16, target.y + d * .1, d * .98);
+  }
   if (view === 'hub') { p(target.set(.95, 0, 0)); const d = 1.75 / tan / Math.min(1, W / H); eye.set(target.x - d * .35, target.y + d * .22, d * .9); }
-  if (view === 'tip') { p(target.set(want === 'odachi' ? 9.2 : want === 'oriba' ? 4.6 : 7.3, want === 'odachi' ? 1.9 : 1.1, 0)); const d = 1.7 / tan / Math.min(1, W / H); eye.set(target.x + d * .4, target.y + d * .2, d * .88); }
+  if (view === 'tip') { p(target.set(tipAt().x - 1, tipAt().y - .15, 0)); const d = 1.7 / tan / Math.min(1, W / H); eye.set(target.x + d * .4, target.y + d * .2, d * .88); }
 }
+function tipAt() { rig.pose(evaluate(want, 1)); const o = rig.root.getObjectByName('BladeA_Seg4'); tilt.updateMatrixWorld(true); const v = rig.root.worldToLocal(o.localToWorld(new THREE.Vector3(8.4, 1.8, 0))); rig.pose(evaluate(mode, t)); return v; }
 let fly = 1; const move = () => { frame(); fly = 0; };
-const NAMES = { uchigatana: ['打刀', '刃と棟が噛み合った基本形。隙間に赤い炉心だけが覗く。'], odachi: ['大太刀', '鍔羽と装甲が開き、刀身が反りに沿って伸びる。露出した芯が刃になる。'], nito: ['二刀', '棟が離れて一振りの脇差になる。内蔵の茎が伸びて柄を継ぐ。'], oriba: ['折刃', '継ぎ目の蝶番で切先側を畳み、柄を折った短い構え。'] };
-function ui() { const [n, d] = NAMES[want]; $('big').textContent = n; $('note').textContent = d; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); }
-function go(m, instant) { want = m; goal = m === 'uchigatana' ? 0 : 1; if (instant) { mode = m; t = goal; } ui(); move(); }
+const BY = Object.fromEntries(FORMS.map(f => [f.id, f]));
+$('forms').innerHTML = FORMS.map(f => `<button data-mode="${f.id}">${f.name}</button>`).join('');
+function ui() { const f = BY[want]; $('no').textContent = `可変刀　${f.no} / ${FORMS.length}`; $('big').textContent = f.name; $('note').textContent = f.note; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); }
+const reveal = () => { const s = $('forms'), b = s.querySelector('[aria-pressed=true]'); s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' }); };
+const hop = k => { playing = false; go(MODES[(MODES.indexOf(want) + k + MODES.length) % MODES.length]); };
+$('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
+addEventListener('keydown', e => { if (e.target.id !== 'scrub' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) hop(e.key === 'ArrowLeft' ? -1 : 1); });
+function go(m, instant) { want = m; goal = m === 'uchigatana' ? 0 : 1; if (instant) { mode = m; t = goal; } ui(); reveal(); move(); }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { playing = false; go(b.dataset.mode); });
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; ui(); move(); });
 $('scrub').oninput = e => { playing = false; if (mode !== want) mode = want; t = goal = e.target.value / 1000; ui(); };
@@ -63,7 +78,7 @@ addEventListener('resize', size);
 
 let last = 0;
 function step(dt) {
-  if (playing && t === goal && mode === want && (hold += dt) > 1.3) { hold = 0; go(want === 'uchigatana' ? MODES[1 + (step.k = ((step.k ?? -1) + 1) % 3)] : 'uchigatana'); }
+  if (playing && t === goal && mode === want && (hold += dt) > 1.3) { hold = 0; go(want === 'uchigatana' ? MODES[1 + (step.k = ((step.k ?? -1) + 1) % (MODES.length - 1))] : 'uchigatana'); }
   if (mode !== want) { if (want === 'uchigatana' || t > 0) { t = Math.max(0, t - dt / (calm ? .01 : 1.7)); if (!t) mode = want; } else mode = want; }
   else if (t !== goal) t = goal > t ? Math.min(goal, t + dt / (calm ? .01 : 2.6)) : Math.max(goal, t - dt / 1.7);
   rig.pose(evaluate(mode, t)); $('scrub').value = t * 1000;
@@ -72,5 +87,5 @@ function step(dt) {
 }
 renderer.setAnimationLoop(ms => { if (window.__manual) return; const dt = Math.min(.05, (ms - last) / 1000); last = ms; step(dt); });
 size(); ui(); $('load')?.remove();
-window.katana = { rig, step, go, camera, controls, scene, THREE, setView: v => { view = v; ui(); frame(); camera.position.copy(eye); controls.target.copy(target); }, pose: (m, x) => { want = mode = m; t = goal = x; ui(); frame(); camera.position.copy(eye); controls.target.copy(target); fly = 1; }, clips: () => clips(rig) };
+window.katana = { forms: FORMS.map(({ id, name, note }) => ({ id, name, note })), rig, step, go, camera, controls, scene, THREE, setView: v => { view = v; ui(); frame(); camera.position.copy(eye); controls.target.copy(target); }, pose: (m, x) => { want = mode = m; t = goal = x; ui(); frame(); camera.position.copy(eye); controls.target.copy(target); fly = 1; }, clips: () => clips(rig) };
 if (window.__glb) import('three/addons/exporters/GLTFExporter.js').then(({ GLTFExporter }) => { window.exportGLB = async () => { const c = clips(rig); const M = rig.materials; M.glow.emissiveIntensity = 2.4; M.hot.emissiveIntensity = 3.4; return new Uint8Array(await new GLTFExporter().parseAsync(rig.root, { binary: true, animations: c })); }; });
