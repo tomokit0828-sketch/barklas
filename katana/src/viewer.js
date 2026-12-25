@@ -34,7 +34,7 @@ const rig = buildKatana(), tilt = new THREE.Group(); tilt.add(rig.root); const m
 // the core really lights the metal round it
 const glowRig = new THREE.Group(), lamps = [[.45, 0, .62], [.45, 0, -.62], [1.1, -.55, .3], [3.2, -.1, .5], [3.2, -.1, -.5], [5.6, .1, .45]].map(([a, n, z]) => { const l = new THREE.PointLight(0x1f6dff, 1, 3.2, 1.8); l.position.copy(pt(a, n, z)); glowRig.add(l); return l; }); tilt.add(glowRig);
 function show() {
-  const p = evaluate(mode, t); p.gun = Math.max(p.gun, gun); rig.pose(p);
+  const p = evaluate(mode, t); p.gun = Math.max(p.gun, gun); p.flow = p.charge === 1 && !calm ? flow : 0; rig.pose(p);
   lamps.forEach((l, i) => { l.intensity = (i < 3 ? .22 + .3 * p.aim + .5 * p.gun : .08) + p.glow * (i < 3 ? .2 : .9); });
 }
 const controls = new OrbitControls(camera, $('view')); controls.enableDamping = true; controls.enablePan = true; controls.minDistance = 3; controls.maxDistance = 70; controls.autoRotateSpeed = 1.1;
@@ -52,7 +52,7 @@ const hulls = {};
 function hull(id) { return hulls[id] ??= (() => { rig.pose(evaluate(id, 1)); tilt.updateMatrixWorld(true); const inv = rig.root.matrixWorld.clone().invert(), v = new THREE.Vector3(); const out = cloud.map(([o, q]) => { v.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); return [v.x, v.y]; }); show(); return out; })(); }
 const ROLE = { 斬: '引き斬り', 刺: '刺突', 重: '打ち込み', 連: '二連' }, x2 = v => v.toFixed(2) + '倍';
 function stats(id) { const k = mech(id); show(); return [['間合い', x2(k.reach), k.reach > 1.05], ['打ち込みの重さ', x2(k.me), k.me > 1.05], ...('斬連'.includes(BY[id].role) ? [['押し切る力', x2(k.force), k.force < .95]] : []), ['振りの慣性', x2(k.inertia), k.inertia < .9], ['当たる刃', String(k.edges), k.edges > 1]]; }
-let gun = 0, gunWant = 0, mode = 'uchigatana', want = 'uchigatana', t = 0, goal = 0, view = 'side', W = 1, H = 1, playing = false, hold = 0;
+let flow = 0, gun = 0, gunWant = 0, mode = 'uchigatana', want = 'uchigatana', t = 0, goal = 0, view = 'side', W = 1, H = 1, playing = false, hold = 0;
 const target = new THREE.Vector3(), eye = new THREE.Vector3();
 function frame() {
   const portrait = W / H < .8, ang = portrait ? 1.13 : .16; tilt.rotation.z = ang;
@@ -92,7 +92,7 @@ function step(dt) {
   if (mode !== want) { if (want === 'uchigatana' || t > 0) { t = Math.max(0, t - dt / (calm ? .01 : 1.7)); if (!t) mode = want; } else mode = want; }
   else if (t !== goal) t = goal > t ? Math.min(goal, t + dt / (calm ? .01 : 2.6)) : Math.max(goal, t - dt / 1.7);
   gun = calm ? gunWant : gunWant > gun ? Math.min(1, gun + dt / 1.6) : Math.max(0, gun - dt / 1.2);
-  show(); $('scrub').value = t * 1000;
+  flow = t === 1 || gun ? flow + dt * .45 : 0; show(); $('scrub').value = t * 1000;
   if (fly < 1) { fly = Math.min(1, fly + dt / 1.6); const k = 1 - Math.pow(1 - fly, 3); camera.position.lerp(eye, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); controls.target.lerp(target, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); }
   controls.update(dt); composer.render();
 }

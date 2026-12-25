@@ -86,6 +86,7 @@ MATS = {
     'white': make_mat('黒クロム鍍金', (.105, .115, .135), 1, .1, vary=.03, smudge=.09)[0],
     'red': make_mat('焼戻し青鋼', (.024, .031, .048), 1, .17, wear=(.3, .33, .38), vary=.04, smudge=.1)[0],
     'copper': make_mat('梨地ニッケル', (.2, .22, .25), 1, .3, vary=.07, smudge=.08)[0],
+    'lacquer': make_mat('黒漆_外殻', (.0022, .0026, .0034), 0, .16, coat=1, vary=.02, edge=0, smudge=.05)[0],
     'onyx': make_mat('黒球_硝子', (.0012, .0012, .0015), 0, .03, coat=1, vary=0, edge=0)[0],
     'hilt': make_mat('柄_黒樹脂', (.0085, .009, .0105), 0, .36, coat=.25, vary=.03, smudge=.14)[0],
     'glow': make_mat('炉心_青', (0, 0, .015), 0, .4, vary=0, edge=0, emit=(.0, .11, 1))[0],
@@ -151,11 +152,23 @@ def drive(fc, expr, *vs):
     d = fc.driver; d.type = 'SCRIPTED'
     for name, prop in vs:
         v = d.variables.new(); v.name = name
-        if prop is None: v.type = 'TRANSFORMS'; t = v.targets[0]; t.id = PROBE; t.transform_type = 'LOC_X'; t.transform_space = 'LOCAL_SPACE'
+        if prop in (None, 'charge'): v.type = 'TRANSFORMS'; t = v.targets[0]; t.id = PROBE; t.transform_type = 'LOC_Z' if prop else 'LOC_X'; t.transform_space = 'LOCAL_SPACE'
         else: v.targets[0].id = ctrl; v.targets[0].data_path = f'["{prop}"]'
     d.expression = expr
-OWN_GUN = tuple(i + 1 for i, f in enumerate(FORMS) if f['id'] in ('kuiuchi', 'hozuchi'))
+def is_any(l):      # plain expressions only, so they run with auto-execute off; a driver holds 255 characters, so runs are written as ranges
+    runs = []
+    for i in l:
+        if runs and runs[-1][1] == i - 1: runs[-1][1] = i
+        else: runs.append([i, i])
+    return '(' + ' or '.join(f'f=={x}' if x == y else f'{x - 1}<f<{y + 1}' for x, y in runs) + ')'
+OWN_GUN = is_any(i + 1 for i, f in enumerate(FORMS) if f['id'] in ('kuiuchi', 'hozuchi'))
+def shell_driver(ob):
+    # The shells and the sphere open for a change as well as for the barrels. Take off what the change has already opened.
+    a, b = ((.08, .9) if ob.name.startswith('CoverRear') else (.05, .93))
+    held = is_any(i + 1 for i, f in enumerate(FORMS) if f['id'] in HELD)
+    e = f'0 if {OWN_GUN} else min(g,.35)*(1-(0 if f<2 else min(max((t-{a})/.08,0),1)-(0 if {held} else min(max((t-{b})/.07,0),1))))'; assert len(e) < 256, len(e); return e
 anims = {a['name']: a for a in G['animations']}
+COVER = next(i for i, o in objs.items() if o.name == 'Sphere_L'); HELD = set()
 chan = {i: [] for i in objs}; gunrows = {i: [] for i in objs}; CHECK = {}                    # node -> [(frame, loc, euler, scale)]
 for k, form in enumerate(FORMS[1:] + [{'id': 'zgun'}]):
     gun = form['id'] == 'zgun'
@@ -173,6 +186,7 @@ for k, form in enumerate(FORMS[1:] + [{'id': 'zgun'}]):
             pose = trs(at('translation', f / N, n.get('translation', (0, 0, 0))), at('rotation', f / N, n.get('rotation', (0, 0, 0, 1))), at('scale', f / N, n.get('scale', (1, 1, 1))))
             loc, rot, sc = (inv @ pose).decompose(); prev = rot.to_euler('XYZ', prev)
             (gunrows if gun else chan)[i].append((f if gun else k * BLOCK + f, *loc, *prev, *sc))
+            if i == COVER and not gun and f == N and loc.length > 1e-4: HELD.add(form['id'])                # still open when the change is over
             if f in (23, N): CHECK.setdefault(('砲' if gun else k + 2, f), {})[i] = pose
 PATHS = [('location', j) for j in range(3)] + [('rotation_euler', j) for j in range(3)] + [('scale', j) for j in range(3)]
 for i, rows, gun in [(i, w, False) for i, w in chan.items()] + [(i, w, True) for i, w in gunrows.items()]:
@@ -183,10 +197,15 @@ for i, rows, gun in [(i, w, False) for i, w in chan.items()] + [(i, w, True) for
         fc = bag.fcurves.new(PATHS[j][0], index=PATHS[j][1]); fc.keyframe_points.add(len(A)); co = np.empty(len(A) * 2); co[0::2] = A[:, 0]; co[1::2] = A[:, j + 1]
         fc.keyframe_points.foreach_set('co', co); fc.keyframe_points.foreach_set('interpolation', np.ones(len(A), np.int32)); fc.update()
     c = ob.constraints.new('ACTION'); c.name = '砲' if gun else '変形'; c.action = act; c.action_slot = slot; c.use_eval_time = True; c.frame_start = 0; c.frame_end = N if gun else END; c.owner_space = c.target_space = 'LOCAL'; c.mix_mode = 'AFTER_FULL'
-    if gun: drive(c.driver_add('eval_time'), f'g*(f not in {OWN_GUN})', ('g', '砲'), ('f', '形態')); continue      # these forms open the barrels themselves
+    if gun and ob.name.startswith(('Cover', 'Sphere')): drive(c.driver_add('eval_time'), shell_driver(ob), ('g', '砲'), ('f', '形態'), ('t', '変形')); continue
+    if gun: drive(c.driver_add('eval_time'), f'0 if {OWN_GUN} else g', ('g', '砲'), ('f', '形態')); continue      # these forms open the barrels themselves
     drive(c.driver_add('eval_time'), f'((f-2)*{BLOCK} + t*{N})/{END} if f > 1 else 0', ('f', '形態'), ('t', '変形'))
-next(n for n in MATS['laser'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value = 9
 PROBE = next(o for o in objs.values() if o.name == 'GlowProbe')
+# charge: light stands on the edge as far as the front has come; uv.x is the distance along the sword
+nt = MATS['laser'].node_tree; uvn, sep, ramp = nt.nodes.new('ShaderNodeUVMap'), nt.nodes.new('ShaderNodeSeparateXYZ'), nt.nodes.new('ShaderNodeMapRange'); uvn.uv_map = 'UVMap'; ramp.label = '充填'; ramp.interpolation_type = 'SMOOTHSTEP'
+nt.links.new(uvn.outputs[0], sep.inputs[0]); nt.links.new(sep.outputs[0], ramp.inputs['Value']); ramp.inputs['To Min'].default_value, ramp.inputs['To Max'].default_value = 9, 2.2
+drive(ramp.inputs['From Min'].driver_add('default_value'), '.85 + 78*g', ('g', 'charge')); drive(ramp.inputs['From Max'].driver_add('default_value'), '1.3 + 78*g', ('g', 'charge'))
+nt.links.new(ramp.outputs['Result'], next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'])
 for k, expr in (('glow', '2.4 + 7*g'), ('hot', '22*g')):          # probe moves 0-0.1 m
     sk = next(n for n in MATS[k].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']; drive(sk.driver_add('default_value'), expr, ('g', None))
 
@@ -203,7 +222,14 @@ for (form, f), poses in CHECK.items():
         worst = max(worst, (max(abs(got[r][c] - pose[r][c]) for r in range(4) for c in range(4)), f"{form if form == '砲' else FORMS[form - 1]['name']}/{objs[i].name}/{f}"))
     if f == N and form != '砲': BOX[form] = box(dg)
 print('RIG', len(CHECK), 'poses, worst matrix error', worst); assert worst[0] < 1e-3
+# barrels out in every form: the shells must stand exactly as open as they do with the barrels alone
+SHELL = [o for o in objs.values() if o.name.startswith(('Cover', 'Sphere_')) and o.type != 'MESH' or o.name.startswith(('Cover', 'Sphere_')) and o.constraints]
+def shells(f, t, g):
+    ctrl['形態'], ctrl['変形'], ctrl['砲'] = f, float(t), float(g); ctrl.update_tag(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); return [np.array(o.parent.evaluated_get(dg).matrix_world.inverted() @ o.evaluated_get(dg).matrix_world) for o in SHELL]
+ref = shells(1, 0, 1); bad = max((max(np.abs(a - b).max() for a, b in zip(ref, shells(f, t, 1))), f, t) for f in range(1, len(FORMS) + 1) for t in (0, .5, 1) if not (FORMS[f - 1]['id'] in ('kuiuchi', 'hozuchi') and t < 1))
+print('SHELL', len(SHELL), 'parts, held by', len(HELD), 'forms, worst', bad); assert bad[0] < 2e-3
 gl = next(n for n in MATS['glow'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']
+dg = pose_to(2, 1); print('CHARGE', [(t, round(next(n for n in MATS['laser'].evaluated_get(pose_to(2, t)).node_tree.nodes if n.type == 'MAP_RANGE').inputs['From Min'].default_value, 2)) for t in (0, .4, 1)], 'uv', max(d.uv[0] for o in objs.values() if o.type == 'MESH' and o.name.startswith('LaserEdge_5') for d in o.data.uv_layers[0].data))
 dg = pose_to(2, 1); print('GLOW 大太刀', round(next(n for n in MATS['glow'].evaluated_get(dg).node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value, 3))
 BOX[1] = box(pose_to(1, 0))
 

@@ -7,7 +7,7 @@
 //  strike 10 cm from the tip, the 物打ち used by Daimaruya & Kobayashi 2012 in their impact tests.
 import * as THREE from 'three';
 import { evaluate, FORMS } from './forms.js';
-const V = THREE.Vector3, M_FRICTION = 1, rho = { hilt: .2, onyx: .3, glow: .3, hot: .3, laser: 0 }; // relative to steel
+const V = THREE.Vector3, M_FRICTION = 1, rho = { hilt: .2, onyx: .3, lacquer: .5, glow: .3, hot: .3, laser: 0 }; // relative to steel
 export const cutForce = x => (1 + M_FRICTION * Math.sqrt(1 + x * x)) / (1 + x * x) / (1 + M_FRICTION);
 
 // mass, first and second moments of each closed mesh, from signed tetrahedra

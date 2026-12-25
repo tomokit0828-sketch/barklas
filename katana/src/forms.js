@@ -9,8 +9,17 @@ const WIN = {
   bx: [.36, .86], br: [.36, .86], yaw: [.36, .86], roll: [.36, .86], slide: [.3, .66, snap], sfwd: [.28, .6], srot: [.42, .85, snap], shell: [.2, .5, snap],
   fold: [.6, 1], foldB: [.6, 1], seg: [.45, .8], curl: [.55, 1], pole: [.45, .95, snap], tang: [.62, .92, snap], fin: [.74, 1, snap], pom: [.5, .95], fan2: [.6, .95, snap],
   fang: [.72, .96, snap], iris: [.3, .62, snap], spike: [.55, .95, snap], gun: [.14, .74], pile: [.76, 1, snap],
+  wide: [.46, .78, snap], wing: [.55, .95, snap], bloom: [.3, .6, snap], sweep: [.5, .92, snap],
 };
 const T = 2 * PI / 3, pole = { drum: T, pole: 1 }, half = { drum: T, pole: .46 };
+// Blades every form brings out on top of its own change, by what it is for.
+// wide: the edge moves out and the blade grows broader. wing: ten blades rise from the spine. bloom: crescents open round the sphere. sweep: blades fan out from under the armour.
+function extra(id, role, p) {
+  const folded = Math.abs(p.fold || 0) > 2, x = { 斬: { wing: 1, wide: 1, sweep: .45 }, 刺: { bloom: 1, wing: .5, sweep: .22 }, 重: { wide: 1, bloom: 1, sweep: .8 }, 連: { bloom: 1, wing: .8, sweep: 1 } }[role];
+  if (p.fang) { delete x.wide; x.bloom = 1; }                       // the teeth need the edge where it is
+  if (folded) { delete x.wing; x.bloom = 1; x.wide = 1; }           // the point lies over the spine
+  return x;
+}
 // Every form states what it is for. role: 斬 slice, 刺 thrust, 重 mass, 連 two edges at once.
 // Slice/push, effective mass, percussion centre: see mechanics.js. No joint moves unless the form needs it.
 export const FORMS = [
@@ -65,7 +74,7 @@ export const FORMS = [
   ['nokonimai', '連', '鋸二枚刃', '平行な二枚の刃に歯を起こし、傷口を二筋に裂く。', { drum: T, lift: .36, bslide: .5, fang: 1, glow: 1 }],
   ['rokujin', '連', '六刃薙刀', '両端の刃に鍔の四枚を加え、持ち手のほか全周に刃を置く。', { ...pole, hop: 2.6, bx: -9.94, by: .92, br: PI - .414, tang: .3, iris: 1, glow: .7 }],
   ['sandan', '連', '三段薙刀', '切先、鍔、石突の三か所に刃を出す。どの距離でも当たる。', { ...pole, fold: .3, iris: 1, spike: 1, glow: .7 }],
-].sort((a, b) => '斬刺重連'.indexOf(a[1]) - '斬刺重連'.indexOf(b[1])).map(([id, role, name, note, p, w], i) => ({ id, role, name, note, p, w: w || {}, no: i + 1 }));
+].map(([id, role, name, note, p, w]) => [id, role, name, note, id === 'uchigatana' ? p : { ...extra(id, role, p), ...p }, w]).sort((a, b) => '斬刺重連'.indexOf(a[1]) - '斬刺重連'.indexOf(b[1])).map(([id, role, name, note, p, w], i) => ({ id, role, name, note, p, w: w || {}, no: i + 1 }));
 export const MODES = FORMS.map(f => f.id);
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f])), ZERO = Object.fromEntries(Object.keys(WIN).map(k => [k, 0]));
 export function evaluate(id, t) {
@@ -78,6 +87,8 @@ export function evaluate(id, t) {
   // interlock: upper trigger locks on -> lower trigger acts -> shells vent, bolts out -> parts travel -> bolts home
   const on = (a, b) => ease(clamp((t - a) / (b - a))), locks = id !== 'uchigatana';
   out.vent = locks ? on(.06, .5) : 0; out.laser = locks ? .45 + .55 * on(.1, .4) : .45;
+  // cables plug in first, then the charge fills the blade from the hilt to the point
+  out.plug = locks ? on(.02, .2) : 0; out.plugP = f.p.pom ? 0 : out.plug; out.charge = locks ? clamp((t - .14) / .56) : 0;
   out.aim = locks ? on(0, .05) : 0; out.unlock2 = locks ? on(.08, .16) - (f.p.fold || f.p.seg ? 0 : on(.9, .97)) : 0;
   out.unlock = locks ? on(.05, .13) - (f.p.fold || f.p.seg ? 0 : on(.93, 1)) : 0; out.lever = locks ? on(.04, .09) - on(.13, .26) : 0; out.ring = locks ? on(.07, .22) : 0;
   out.cyl = locks ? [0, 1, 2, 3].reduce((n, i) => n + on(.08 + i * .21, .2 + i * .21), 0) : 0; // indexed, one chamber at a time
