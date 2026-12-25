@@ -1,6 +1,6 @@
 """katana.glb -> katana.blend  (pip install bpy==5.2.6, or: blender -b -P build_blend.py)
 
-Real scale (打刀 = 1.14 m). One empty, CTRL_可変刀, carries two controls: 形態 (menu of 35) and 変形 (0-1).
+Real scale (打刀 = 1.14 m). One empty, CTRL_可変刀, carries two controls: 形態 (menu of 35), 変形 (0-1) and 砲 (0-1, twin barrels, any form).
 Every moving part follows them through one Action constraint, so no Python runs inside the .blend.
 """
 import bpy, bmesh, json, math, os, struct, sys, tempfile
@@ -41,7 +41,7 @@ def image(tex, name, data):
     i = bpy.data.images.load(p); i.name = name; i.pack(); i.filepath = ''
     if data: i.colorspace_settings.name = 'Non-Color'
     return i
-def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, edge=.0004, emit=None, smudge=0):
+def make_mat(name, color, metal, rough, coat=0, wear=None, vary=.08, edge=.0004, emit=None, smudge=0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     m.diffuse_color = (*color, 1); m.metallic = metal; m.roughness = rough
     t = m.node_tree; L = t.links.new; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); I = b.inputs
@@ -68,13 +68,6 @@ def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, 
     nrm = None
     if edge:                                      # Cycles rounds every hard edge at render time
         bv = nd('Bevel', -700, -520, samples=6); bv.inputs['Radius'].default_value = edge; nrm = bv.outputs[0]
-    if bump == 'same':
-        vo = nd('TexVoronoi', -700, -760); vo.inputs['Scale'].default_value = 520; L(co.outputs['Object'], vo.inputs['Vector'])
-        bp = nd('Bump', -300, -560, invert=True); bp.inputs['Strength'].default_value = .8; bp.inputs['Distance'].default_value = .0008; L(vo.outputs['Distance'], bp.inputs['Height']); L(nrm, bp.inputs['Normal']); nrm = bp.outputs[0]
-    if bump == 'ito':
-        mp2 = nd('Mapping', -900, -760); mp2.inputs['Scale'].default_value = (60, 6, 1); L(co.outputs['UV'], mp2.inputs[0])
-        wv = nd('TexWave', -700, -760, bands_direction='DIAGONAL'); wv.inputs['Scale'].default_value = 1; L(mp2.outputs[0], wv.inputs['Vector'])
-        bp = nd('Bump', -300, -560); bp.inputs['Strength'].default_value = .55; bp.inputs['Distance'].default_value = .0004; L(wv.outputs[0], bp.inputs['Height']); L(nrm, bp.inputs['Normal']); nrm = bp.outputs[0]
     if nrm: L(nrm, I['Normal'])
     if wear:                                      # bright worn edges: bevelled normal vs true normal
         ge = nd('NewGeometry', -900, 300); wb = nd('Bevel', -900, 460, samples=6); wb.inputs['Radius'].default_value = .0009
@@ -94,8 +87,7 @@ MATS = {
     'red': make_mat('焼戻し青鋼', (.024, .031, .048), 1, .17, wear=(.3, .33, .38), vary=.04, smudge=.1)[0],
     'copper': make_mat('梨地ニッケル', (.2, .22, .25), 1, .3, vary=.07, smudge=.08)[0],
     'onyx': make_mat('黒球_硝子', (.0012, .0012, .0015), 0, .03, coat=1, vary=0, edge=0)[0],
-    'same': make_mat('鮫皮_鋼', (.27, .29, .32), 1, .28, bump='same', vary=0)[0],
-    'ito': make_mat('柄糸', (.012, .012, .015), 0, .78, bump='ito', vary=0)[0],
+    'hilt': make_mat('柄_黒樹脂', (.0085, .009, .0105), 0, .36, coat=.25, vary=.03, smudge=.14)[0],
     'glow': make_mat('炉心_青', (0, 0, .015), 0, .4, vary=0, edge=0, emit=(.0, .11, 1))[0],
     'hot': make_mat('芯刃_青', (0, .001, .02), 0, .4, vary=0, edge=0, emit=(.012, .2, 1))[0],
 }
@@ -149,7 +141,8 @@ def walk(i, par):
 walk(rootI, ctrl)
 
 # ---------- rig: 形態 + 変形 -> one Action constraint per part ----------
-ctrl['形態'] = 1; ctrl['変形'] = 0.0
+ctrl['形態'] = 1; ctrl['変形'] = 0.0; ctrl['砲'] = 0.0
+ctrl.id_properties_ui('砲').update(min=0, max=1, soft_min=0, soft_max=1, default=0, description='重力砲の展開。どの形態でも使える')
 ctrl.id_properties_ui('形態').update(min=1, max=len(FORMS), default=1, description='変形先の形態', items=[(f['id'], f"{i + 1:02d} {f['name']}", f['note'], '', i + 1) for i, f in enumerate(FORMS)])
 ctrl.id_properties_ui('変形').update(min=0, max=1, soft_min=0, soft_max=1, default=0, description='0 = 打刀、1 = 選んだ形態')
 END = BLOCK * (len(FORMS) - 2) + N
@@ -161,8 +154,9 @@ def drive(fc, expr, *vs):
         else: v.targets[0].id = ctrl; v.targets[0].data_path = f'["{prop}"]'
     d.expression = expr
 anims = {a['name']: a for a in G['animations']}
-chan = {i: [] for i in objs}; CHECK = {}                    # node -> [(frame, loc, euler, scale)]
-for k, form in enumerate(FORMS[1:]):
+chan = {i: [] for i in objs}; gunrows = {i: [] for i in objs}; CHECK = {}                    # node -> [(frame, loc, euler, scale)]
+for k, form in enumerate(FORMS[1:] + [{'id': 'zgun'}]):
+    gun = form['id'] == 'zgun'
     an, tracks = anims[form['id']], {}
     for ch in an['channels']:
         sm = an['samplers'][ch['sampler']]; tracks.setdefault(ch['target']['node'], {})[ch['target']['path']] = (acc(sm['input']).ravel(), acc(sm['output']))
@@ -176,24 +170,26 @@ for k, form in enumerate(FORMS[1:]):
         for f in range(N + 1):
             pose = trs(at('translation', f / N, n.get('translation', (0, 0, 0))), at('rotation', f / N, n.get('rotation', (0, 0, 0, 1))), at('scale', f / N, n.get('scale', (1, 1, 1))))
             loc, rot, sc = (inv @ pose).decompose(); prev = rot.to_euler('XYZ', prev)
-            chan[i].append((k * BLOCK + f, *loc, *prev, *sc))
-            if f in (23, N): CHECK.setdefault((k + 2, f), {})[i] = pose
+            (gunrows if gun else chan)[i].append((f if gun else k * BLOCK + f, *loc, *prev, *sc))
+            if f in (23, N): CHECK.setdefault(('砲' if gun else k + 2, f), {})[i] = pose
 PATHS = [('location', j) for j in range(3)] + [('rotation_euler', j) for j in range(3)] + [('scale', j) for j in range(3)]
-for i, rows in chan.items():
+for i, rows, gun in [(i, w, False) for i, w in chan.items()] + [(i, w, True) for i, w in gunrows.items()]:
     A, ob = np.array(rows), objs[i]; used = [j for j in range(9) if np.ptp(A[:, j + 1]) > 1e-6]
     if not used: continue
-    act = bpy.data.actions.new('変形_' + ob.name); act.use_fake_user = True; slot = act.slots.new('OBJECT', ob.name); bag = act.layers.new('Layer').strips.new(type='KEYFRAME').channelbag(slot, ensure=True)
+    act = bpy.data.actions.new(('砲_' if gun else '変形_') + ob.name); act.use_fake_user = True; slot = act.slots.new('OBJECT', ob.name); bag = act.layers.new('Layer').strips.new(type='KEYFRAME').channelbag(slot, ensure=True)
     for j in used:
         fc = bag.fcurves.new(PATHS[j][0], index=PATHS[j][1]); fc.keyframe_points.add(len(A)); co = np.empty(len(A) * 2); co[0::2] = A[:, 0]; co[1::2] = A[:, j + 1]
         fc.keyframe_points.foreach_set('co', co); fc.keyframe_points.foreach_set('interpolation', np.ones(len(A), np.int32)); fc.update()
-    c = ob.constraints.new('ACTION'); c.name = '変形'; c.action = act; c.action_slot = slot; c.use_eval_time = True; c.frame_start = 0; c.frame_end = END; c.owner_space = c.target_space = 'LOCAL'; c.mix_mode = 'AFTER_FULL'
+    c = ob.constraints.new('ACTION'); c.name = '砲' if gun else '変形'; c.action = act; c.action_slot = slot; c.use_eval_time = True; c.frame_start = 0; c.frame_end = N if gun else END; c.owner_space = c.target_space = 'LOCAL'; c.mix_mode = 'AFTER_FULL'
+    if gun: drive(c.driver_add('eval_time'), 'g', ('g', '砲')); continue
     drive(c.driver_add('eval_time'), f'((f-2)*{BLOCK} + t*{N})/{END} if f > 1 else 0', ('f', '形態'), ('t', '変形'))
 PROBE = next(o for o in objs.values() if o.name == 'GlowProbe')
 for k, expr in (('glow', '2.4 + 7*g'), ('hot', '22*g')):          # probe moves 0-0.1 m
     sk = next(n for n in MATS[k].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']; drive(sk.driver_add('default_value'), expr, ('g', None))
 
 # ---------- verify every form against the GLB, and measure it for the camera ----------
-def pose_to(form, t): ctrl['形態'] = form; ctrl['変形'] = float(t); ctrl.update_tag(); bpy.context.view_layer.update(); return bpy.context.evaluated_depsgraph_get()
+def pose_to(form, t):
+    ctrl['形態'], ctrl['変形'], ctrl['砲'] = (1, 0.0, float(t)) if form == '砲' else (form, float(t), 0.0); ctrl.update_tag(); bpy.context.view_layer.update(); return bpy.context.evaluated_depsgraph_get()
 worst, BOX = (0, ''), {}
 cloud = [(o, np.c_[(lambda v: v.reshape(-1, 3)[::23])(np.array([x for q in o.data.vertices for x in q.co])), np.ones((len(o.data.vertices) + 22) // 23)]) for o in objs.values() if o.type == 'MESH']
 def box(dg): p = np.concatenate([(v @ np.array(o.evaluated_get(dg).matrix_world).T)[:, :3] for o, v in cloud]); return p
@@ -201,8 +197,8 @@ for (form, f), poses in CHECK.items():
     dg = pose_to(form, f / N)
     for i, pose in poses.items():
         got = objs[i].parent.evaluated_get(dg).matrix_world.inverted() @ objs[i].evaluated_get(dg).matrix_world
-        worst = max(worst, (max(abs(got[r][c] - pose[r][c]) for r in range(4) for c in range(4)), f"{FORMS[form - 1]['name']}/{objs[i].name}/{f}"))
-    if f == N: BOX[form] = box(dg)
+        worst = max(worst, (max(abs(got[r][c] - pose[r][c]) for r in range(4) for c in range(4)), f"{form if form == '砲' else FORMS[form - 1]['name']}/{objs[i].name}/{f}"))
+    if f == N and form != '砲': BOX[form] = box(dg)
 print('RIG', len(CHECK), 'poses, worst matrix error', worst); assert worst[0] < 1e-3
 gl = next(n for n in MATS['glow'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']
 dg = pose_to(2, 1); print('GLOW 大太刀', round(next(n for n in MATS['glow'].evaluated_get(dg).node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value, 3))

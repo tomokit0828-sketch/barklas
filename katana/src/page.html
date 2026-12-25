@@ -27,6 +27,7 @@ button,.dl{font:inherit;color:inherit;background:none;border:0;min-height:44px;p
 .modes button{min-height:52px;font:700 18px/1 "Shippori Mincho B1","Hiragino Mincho ProN",serif}
 .modes button[aria-pressed=true]{background:#0b4fd8;color:#fff}
 .tools{display:flex;justify-content:center;flex-wrap:wrap;font-size:14px}
+@media(max-width:480px){.tools button,.dl{padding:0 7px;font-size:13px}}
 .tools button,.dl{opacity:.7}.tools button[aria-pressed=true]{opacity:1;text-decoration:underline;text-decoration-color:#3b86ff;text-decoration-thickness:2px;text-underline-offset:7px}
 button:hover,.dl:hover{opacity:1}
 :focus-visible{outline:2px solid #fff;outline-offset:-3px}
@@ -49,12 +50,12 @@ input[type=range]{flex:1;height:32px;accent-color:#2a74ff;margin:0}input:disable
 <dt>打ち込みの重さ</dt><dd>当たる点での有効質量。手元まわりの慣性を、距離の二乗で割る。<cite>Cross, Nathan 2009, doi 10.1002/jst.88</cite></dd>
 <dt>当たる点</dt><dd>切先から10cmの物打ち。日本刀の衝撃実験と同じ位置。<cite>Daimaruya, Kobayashi 2012, doi 10.24423/engtrans.118.2012</cite></dd></dl>
 <h2>取り入れた設定</h2><p>漫画『GANTZ』の武器設定を参考にした、独自の造形です。架空の効果は上の数値に含めていません。</p>
-<dl><dt>二つの引き金</dt><dd>上でロックオン、下で作動。照準を合わせてから解錠する。</dd><dt>X字に開く外殻</dt><dd>前後二組が冷却のために開き、下のシリンダーが見える。</dd><dt>黒い球</dt><dd>機関部の中心。解錠すると左右に割れて開き、中の炉心が見える。</dd><dt>メーター</dt><dd>スーツのレンズ状の計器を、各部に並べた。</dd><dt>透視モニターと出力ダイヤル</dt><dd>モニターは照準時に立つ。球を囲むダイヤルは炉心の出力に合わせて回る。</dd><dt>伸縮する刀身</dt><dd>野太刀と大太刀。</dd><dt>三本の錨</dt><dd>鎖鎌の柄頭。</dd></dl>
+<dl><dt>二つの引き金</dt><dd>上でロックオン、下で作動。照準を合わせてから解錠する。</dd><dt>X字に開く外殻</dt><dd>前後二組が冷却のために開き、下のシリンダーが見える。</dd><dt>黒い球</dt><dd>機関部の中心。解錠すると左右に割れて開き、中の炉心が見える。</dd><dt>メーター</dt><dd>スーツのレンズ状の計器を、各部に並べた。</dd><dt>透視モニターと出力ダイヤル</dt><dd>モニターは照準時に立つ。球を囲むダイヤルは炉心の出力に合わせて回る。</dd><dt>伸縮する刀身</dt><dd>野太刀と大太刀。</dd><dt>重力砲</dt><dd>Zガンに倣った双銃身。刀身の両脇に畳まれ、どの形態からでも展開できる。形だけの機構で、上の数値では重さとしてのみ効く。</dd><dt>三本の錨</dt><dd>鎖鎌の柄頭。Yガンに倣い、レーザーの線で柄とつなぐ。</dd></dl>
 <p>「当たる刃」は計算ではなく、一度の動作で使える刃や穂先を数えたものです。</p><button popovertarget="refs" popovertargetaction="hide">閉じる</button></div>
 <footer>
 <label for="scrub">変形<input id="scrub" type="range" min="0" max="1000" value="0"><output id="clock" for="scrub">00:000</output></label>
 <div class="modes"><button id="prev" aria-label="前の形態">‹</button><div id="forms"></div><button id="next" aria-label="次の形態">›</button></div>
-<div class="tools"><button data-view="side">全体</button><button data-view="hub">機関部</button><button data-view="tip">切先</button><button id="spin">回転</button><button id="play">連続変形</button><!--DL--><a class="dl" href="katana.glb" download>GLB</a><!--/DL--></div>
+<div class="tools"><button data-view="side">全体</button><button data-view="hub">機関部</button><button data-view="tip">切先</button><button id="gun">重力砲</button><button id="spin">回転</button><button id="play">連続変形</button><!--DL--><a class="dl" href="katana.glb" download>GLB</a><!--/DL--></div>
 </footer>
 <!--SCRIPT-->
 </body>
