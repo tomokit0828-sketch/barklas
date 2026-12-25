@@ -4,12 +4,12 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { buildKatana, evaluate, clips, MODES, FORMS, pt, edgeN } from './model.js';
+import { buildKatana, evaluate, clips, sent, TRANSFER, MODES, FORMS, pt, edgeN } from './model.js';
 import { mechanics, gains } from './mechanics.js';
 
 const $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = .92;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .5, 120);
 
@@ -24,28 +24,44 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .5,
 { // backdrop
   const c = document.createElement('canvas'); c.width = 512; c.height = 512; const g = c.getContext('2d'), d = g.createRadialGradient(256, 250, 10, 256, 256, 370);
   d.addColorStop(0, '#7b7f86'); d.addColorStop(.5, '#43464c'); d.addColorStop(1, '#1d1f24'); g.fillStyle = d; g.fillRect(0, 0, 512, 512);
-  scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace; scene.backgroundIntensity = .95;
+  scene.background = new THREE.CanvasTexture(c); scene.background.colorSpace = THREE.SRGBColorSpace; scene.backgroundIntensity = .5;
 }
 const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-4, 9, 8); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .01;
 Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 }); scene.add(key);
 const rim = new THREE.DirectionalLight(0xdce8ff, 1.4); rim.position.set(5, 2, -8); scene.add(rim);
 
 const rig = buildKatana(), tilt = new THREE.Group(); tilt.add(rig.root); const mech = mechanics(rig, pt, edgeN); scene.add(tilt);
+// the core really lights the metal round it
+const glowRig = new THREE.Group(), lamps = [[.45, 0, .62], [.45, 0, -.62], [1.1, -.55, .3], [3.2, -.1, .5], [3.2, -.1, -.5], [5.6, .1, .45]].map(([a, n, z]) => { const l = new THREE.PointLight(0x1f6dff, 1, 3.2, 1.8); l.position.copy(pt(a, n, z)); glowRig.add(l); return l; }); tilt.add(glowRig);
+/* transfer: a laser line wipes the spine blade away, then draws it again where it is needed */
+const scan = { uInv: { value: new THREE.Matrix4() }, uCut: { value: 99 } }, spine = rig.root.getObjectByName('BladeB'), own = {};
+if (!window.__glb) spine.traverse(o => { if (!o.isMesh) return; o.material = own[o.material.name] ??= (() => { const src = o.material, m = src.clone(), was = src.onBeforeCompile; m.userData.src = src;
+  m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); Object.assign(sh.uniforms, scan); sh.vertexShader = 'uniform mat4 uInv; varying float vCut;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vCut = (uInv * modelMatrix * vec4(transformed, 1.)).x;');
+    sh.fragmentShader = 'uniform float uCut; varying float vCut;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (vCut > uCut) discard;').replace('#include <opaque_fragment>', 'outgoingLight += vec3(.05, .5, 4.) * smoothstep(.16, 0., uCut - vCut);\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => 'cut' + src.name; m.side = THREE.DoubleSide; return m; })(); });
+const laser = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(.1, .9, 6), toneMapped: false }); for (const [w, h, d] of [[.012, 1.5, .012], [.012, .012, 1.1]]) laser.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); } if (!window.__glb) spine.add(laser);
+function show() {
+  const p = evaluate(mode, t, true), [a, b, c] = TRANSFER, on = sent(mode) && t > a && t < c, k = t < b ? 1 - (t - a) / (b - a) : (t - b) / (c - b), lo = t < b ? .9 : .9 - p.tang, hi = 7.9 + p.slide;
+  rig.pose(p); scan.uCut.value = on ? lo + (hi - lo) * k : 99; laser.visible = on; if (on) laser.position.set(scan.uCut.value, pt(scan.uCut.value, .15).y, 0); else laser.position.set(3, 0, 0);
+  spine.updateWorldMatrix(true, false); scan.uInv.value.copy(spine.matrixWorld).invert();
+  for (const m of Object.values(own)) if (m.emissiveIntensity !== undefined) m.emissiveIntensity = m.userData.src.emissiveIntensity;
+  lamps.forEach((l, i) => { l.intensity = (i < 3 ? .22 + .3 * p.aim : .08) + p.glow * (i < 3 ? .2 : .9); });
+}
 const controls = new OrbitControls(camera, $('view')); controls.enableDamping = true; controls.enablePan = true; controls.minDistance = 3; controls.maxDistance = 70; controls.autoRotateSpeed = 1.1;
 
 const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }), composer = new EffectComposer(renderer, rt);
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .3, .35, .4);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .42, .42, .5);
 // Bloom only what is bluer than any reflection can be, so chrome never glows.
 const hp = bloom.materialHighPassFilter; hp.fragmentShader = hp.fragmentShader.replace(/float v = [^;]+;/, 'float v = texel.b - 2.6 * max( texel.r, texel.g );');
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
 /* framing: silhouette of every finished form, measured from its parts */
 // curved parts: use real vertices, thinned
-const cloud = []; rig.root.traverse(o => { if (o.isMesh) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
+const cloud = []; rig.root.traverse(o => { if (o.isMesh && o.parent !== laser) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
 const hulls = {};
-function hull(id) { return hulls[id] ??= (() => { rig.pose(evaluate(id, 1)); tilt.updateMatrixWorld(true); const inv = rig.root.matrixWorld.clone().invert(), v = new THREE.Vector3(); const out = cloud.map(([o, q]) => { v.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); return [v.x, v.y]; }); rig.pose(evaluate(mode, t)); return out; })(); }
+function hull(id) { return hulls[id] ??= (() => { rig.pose(evaluate(id, 1)); tilt.updateMatrixWorld(true); const inv = rig.root.matrixWorld.clone().invert(), v = new THREE.Vector3(); const out = cloud.map(([o, q]) => { v.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); return [v.x, v.y]; }); show(); return out; })(); }
 const ROLE = { 斬: '引き斬り', 刺: '刺突', 重: '打ち込み', 連: '二連' }, x2 = v => v.toFixed(2) + '倍';
-function stats(id) { const k = mech(id); rig.pose(evaluate(mode, t)); return [['間合い', x2(k.reach), k.reach > 1.05], ['打ち込みの重さ', x2(k.me), k.me > 1.05], ...('斬連'.includes(BY[id].role) ? [['押し切る力', x2(k.force), k.force < .95]] : []), ['振りの慣性', x2(k.inertia), k.inertia < .9], ['当たる刃', String(k.edges), k.edges > 1]]; }
+function stats(id) { const k = mech(id); show(); return [['間合い', x2(k.reach), k.reach > 1.05], ['打ち込みの重さ', x2(k.me), k.me > 1.05], ...('斬連'.includes(BY[id].role) ? [['押し切る力', x2(k.force), k.force < .95]] : []), ['振りの慣性', x2(k.inertia), k.inertia < .9], ['当たる刃', String(k.edges), k.edges > 1]]; }
 let mode = 'uchigatana', want = 'uchigatana', t = 0, goal = 0, view = 'side', W = 1, H = 1, playing = false, hold = 0;
 const target = new THREE.Vector3(), eye = new THREE.Vector3();
 function frame() {
@@ -61,7 +77,7 @@ function frame() {
   if (view === 'hub') { p(target.set(.95, 0, 0)); const d = 1.75 / tan / Math.min(1, W / H); eye.set(target.x - d * .35, target.y + d * .22, d * .9); }
   if (view === 'tip') { p(target.set(tipAt().x - 1, tipAt().y - .15, 0)); const d = 1.7 / tan / Math.min(1, W / H); eye.set(target.x + d * .4, target.y + d * .2, d * .88); }
 }
-function tipAt() { rig.pose(evaluate(want, 1)); const o = rig.root.getObjectByName('BladeA_Seg5'); tilt.updateMatrixWorld(true); const v = rig.root.worldToLocal(o.localToWorld(new THREE.Vector3(8.4, 1.8, 0))); rig.pose(evaluate(mode, t)); return v; }
+function tipAt() { rig.pose(evaluate(want, 1)); const o = rig.root.getObjectByName('BladeA_Seg5'); tilt.updateMatrixWorld(true); const v = rig.root.worldToLocal(o.localToWorld(new THREE.Vector3(8.4, 1.8, 0))); show(); return v; }
 let fly = 1; const move = () => { frame(); fly = 0; };
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f]));
 $('forms').innerHTML = FORMS.map(f => `<button data-mode="${f.id}">${f.name}</button>`).join('');
@@ -85,7 +101,7 @@ function step(dt) {
   if (playing && t === goal && mode === want && (hold += dt) > 1.3) { hold = 0; go(want === 'uchigatana' ? MODES[1 + (step.k = ((step.k ?? -1) + 1) % (MODES.length - 1))] : 'uchigatana'); }
   if (mode !== want) { if (want === 'uchigatana' || t > 0) { t = Math.max(0, t - dt / (calm ? .01 : 1.7)); if (!t) mode = want; } else mode = want; }
   else if (t !== goal) t = goal > t ? Math.min(goal, t + dt / (calm ? .01 : 2.6)) : Math.max(goal, t - dt / 1.7);
-  rig.pose(evaluate(mode, t)); $('scrub').value = t * 1000;
+  show(); $('scrub').value = t * 1000; { const ms = Math.round((want === 'uchigatana' ? t * 1.7 : (mode === want ? 1 - t : 1) * 2.6) * 1000); $('clock').textContent = `${String(ms / 1000 | 0).padStart(2, '0')}:${String(ms % 1000).padStart(3, '0')}`; }
   if (fly < 1) { fly = Math.min(1, fly + dt / 1.6); const k = 1 - Math.pow(1 - fly, 3); camera.position.lerp(eye, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); controls.target.lerp(target, calm ? 1 : k * .16 + (fly === 1 ? 1 : 0)); }
   controls.update(dt); composer.render();
 }

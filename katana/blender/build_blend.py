@@ -41,7 +41,7 @@ def image(tex, name, data):
     i = bpy.data.images.load(p); i.name = name; i.pack(); i.filepath = ''
     if data: i.colorspace_settings.name = 'Non-Color'
     return i
-def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, edge=.0004, emit=None):
+def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, edge=.0004, emit=None, smudge=0):
     m = bpy.data.materials.new(name); m.use_nodes = True
     m.diffuse_color = (*color, 1); m.metallic = metal; m.roughness = rough
     t = m.node_tree; L = t.links.new; b = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED'); I = b.inputs
@@ -52,12 +52,19 @@ def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, 
     I['Base Color'].default_value = (*color, 1); I['Metallic'].default_value = metal; I['Roughness'].default_value = rough
     if coat: I['Coat Weight'].default_value = coat; I['Coat Roughness'].default_value = .12
     if emit: I['Emission Color'].default_value = (*emit, 1); I['Emission Strength'].default_value = 1
+    if emit:                                      # light sits inside the lens: the middle runs hotter than the rim
+        lw = nd('LayerWeight', -700, 700); lw.inputs['Blend'].default_value = .5; cr = nd('ValToRGB', -480, 700); e = cr.color_ramp.elements
+        e[0].color = (emit[0], emit[1] * 1.5, emit[2], 1); e[1].color = (emit[0] * .4, emit[1] * .4, emit[2] * .5, 1); L(lw.outputs['Facing'], cr.inputs[0]); L(cr.outputs[0], I['Emission Color'])
     co = nd('TexCoord', -1100, 0)
     if vary:                                      # fine brushed streaks along the sword
         mp = nd('Mapping', -900, -200); mp.inputs['Scale'].default_value = (18, 260, 260); L(co.outputs['Object'], mp.inputs[0])
         nz = nd('TexNoise', -700, -200); nz.inputs['Scale'].default_value = 1; nz.inputs['Detail'].default_value = 5; L(mp.outputs[0], nz.inputs['Vector'])
         mr = nd('MapRange', -480, -200); mr.inputs['To Min'].default_value = rough - vary; mr.inputs['To Max'].default_value = rough + vary; mr.inputs['From Min'].default_value = .3; mr.inputs['From Max'].default_value = .7
         L(nz.outputs[0], mr.inputs['Value']); L(mr.outputs[0], I['Roughness'])
+        if smudge:                                # handling marks: broad soft patches, duller where touched
+            n3 = nd('TexNoise', -700, -360); n3.inputs['Scale'].default_value = 38; n3.inputs['Detail'].default_value = 3; n3.inputs['Distortion'].default_value = .6; L(co.outputs['Object'], n3.inputs['Vector'])
+            r3 = nd('MapRange', -480, -380); r3.inputs['From Min'].default_value = .48; r3.inputs['From Max'].default_value = .72; r3.inputs['To Max'].default_value = smudge; L(n3.outputs[0], r3.inputs['Value'])
+            ad = nd('Math', -260, -260, operation='ADD'); L(mr.outputs[0], ad.inputs[0]); L(r3.outputs[0], ad.inputs[1]); L(ad.outputs[0], I['Roughness'])
     nrm = None
     if edge:                                      # Cycles rounds every hard edge at render time
         bv = nd('Bevel', -700, -520, samples=6); bv.inputs['Radius'].default_value = edge; nrm = bv.outputs[0]
@@ -78,14 +85,15 @@ def make_mat(name, color, metal, rough, coat=0, wear=None, bump=None, vary=.08, 
         mu = nd('Math', -330, 300, operation='MULTIPLY'); L(r1.outputs[0], mu.inputs[0]); L(r2.outputs[0], mu.inputs[1])
         mx = nd('MixRGB', -180, 260); mx.inputs[1].default_value = (*color, 1); mx.inputs[2].default_value = (*wear, 1); L(mu.outputs[0], mx.inputs[0]); L(mx.outputs[0], I['Base Color'])
     return m, t, b, nd, L
-# black-iron chrome throughout; parts separate by depth of tone and polish
+# real finishes, all black-iron in hue; parts separate by tone and polish
 MATS = {
-    'graphite': make_mat('黒鉄', (.1, .108, .12), 1, .2, wear=(.5, .53, .57), vary=.05)[0],
-    'black': make_mat('黒鉄_深', (.022, .024, .028), 1, .24, wear=(.3, .32, .35), vary=.05)[0],
-    'steel': make_mat('クロム', (.48, .5, .53), 1, .07, vary=.02)[0],
-    'white': make_mat('黒鉄クロム', (.19, .205, .23), 1, .07, coat=1, vary=.02)[0],
-    'red': make_mat('黒鉄クロム_青味', (.045, .055, .075), 1, .12, coat=1, vary=.03)[0],
-    'copper': make_mat('クロム_燻し', (.27, .29, .32), 1, .16, vary=.04)[0],
+    'graphite': make_mat('黒染め鍛鋼', (.07, .076, .088), 1, .34, wear=(.5, .53, .57), vary=.08, smudge=.16)[0],
+    'black': make_mat('黒錆_四三酸化鉄', (.014, .0155, .019), 1, .28, wear=(.3, .32, .35), vary=.06, smudge=.14)[0],
+    'steel': make_mat('硬質クロム', (.54, .56, .59), 1, .08, vary=.03, smudge=.07)[0],
+    'white': make_mat('黒クロム鍍金', (.105, .115, .135), 1, .1, vary=.03, smudge=.09)[0],
+    'red': make_mat('焼戻し青鋼', (.024, .031, .048), 1, .17, wear=(.3, .33, .38), vary=.04, smudge=.1)[0],
+    'copper': make_mat('梨地ニッケル', (.2, .22, .25), 1, .3, vary=.07, smudge=.08)[0],
+    'onyx': make_mat('黒球_硝子', (.0012, .0012, .0015), 0, .03, coat=1, vary=0, edge=0)[0],
     'same': make_mat('鮫皮_鋼', (.27, .29, .32), 1, .28, bump='same', vary=0)[0],
     'ito': make_mat('柄糸', (.012, .012, .015), 0, .78, bump='ito', vary=0)[0],
     'glow': make_mat('炉心_青', (0, 0, .015), 0, .4, vary=0, edge=0, emit=(.0, .11, 1))[0],
@@ -181,7 +189,7 @@ for i, rows in chan.items():
     c = ob.constraints.new('ACTION'); c.name = '変形'; c.action = act; c.action_slot = slot; c.use_eval_time = True; c.frame_start = 0; c.frame_end = END; c.owner_space = c.target_space = 'LOCAL'; c.mix_mode = 'AFTER_FULL'
     drive(c.driver_add('eval_time'), f'((f-2)*{BLOCK} + t*{N})/{END} if f > 1 else 0', ('f', '形態'), ('t', '変形'))
 PROBE = next(o for o in objs.values() if o.name == 'GlowProbe')
-for k, expr in (('glow', '1.1 + 6*g'), ('hot', '14*g')):          # probe moves 0-0.1 m
+for k, expr in (('glow', '2.4 + 7*g'), ('hot', '22*g')):          # probe moves 0-0.1 m
     sk = next(n for n in MATS[k].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']; drive(sk.driver_add('default_value'), expr, ('g', None))
 
 # ---------- verify every form against the GLB, and measure it for the camera ----------
@@ -205,10 +213,10 @@ def light(name, loc, aim, size, size_y, power, color=(1, 1, 1)):
     d = bpy.data.lights.new(name, 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y, d.energy, d.color = size, size_y, power, color
     o = bpy.data.objects.new(name, d); o.location = loc; o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); STUDIO.objects.link(o)
 # chrome shows what surrounds it: long strips for the highlights, one broad dim card so the flats are not black
-light('主光', (.0, -.7, 1.3), (.35, 0, .1), 1.8, .14, 20); light('正面', (.4, -2.4, .25), (.4, 0, .1), 3.4, 1.5, 13)
+light('主光', (.0, -.7, 1.3), (.35, 0, .1), 1.8, .14, 20); light('正面', (.4, -2.4, .25), (.4, 0, .1), 3.4, 1.5, 11)
 light('帯_上', (.4, -1.2, .75), (.4, 0, .1), 2.6, .07, 7); light('帯_下', (.45, -1.2, -.8), (.45, 0, .05), 2.6, .1, 6)
 light('左', (-1.4, -.6, .3), (0, 0, 0), .25, 1.4, 9); light('縁光', (.6, .75, .9), (.4, 0, .1), 2.2, .12, 22, (.9, .95, 1)); light('背景光', (.35, .5, -.1), (.35, 1.4, .15), .6, .6, 13)
-bg = bpy.data.materials.new('背景'); bg.use_nodes = True; bb = next(n for n in bg.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bb.inputs['Base Color'].default_value = (.04, .043, .05, 1); bb.inputs['Roughness'].default_value = .9
+bg = bpy.data.materials.new('背景'); bg.use_nodes = True; bb = next(n for n in bg.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); bb.inputs['Base Color'].default_value = (.02, .022, .027, 1); bb.inputs['Roughness'].default_value = .9
 me = bpy.data.meshes.new('背景'); me.from_pydata([(-6, 1.4, -4), (6, 1.4, -4), (6, 1.4, 4), (-6, 1.4, 4)], [], [(0, 1, 2, 3)]); me.materials.append(bg); STUDIO.objects.link(bpy.data.objects.new('背景', me))
 w = bpy.data.worlds.new('World'); scene.world = w; w.use_nodes = True; next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND').inputs[0].default_value = (.02, .021, .024, 1)
 def cam(name, aim, off, lens, roll=0):
@@ -240,7 +248,7 @@ vl = scene.view_layers[0]; vl.use_pass_emit = True
 cg = bpy.data.node_groups.new('炉心ブルーム', 'CompositorNodeTree'); scene.compositing_node_group = cg; cg.interface.new_socket('Image', in_out='OUTPUT', socket_type='NodeSocketColor')
 rl, gr, ad2, go = (cg.nodes.new(k) for k in ('CompositorNodeRLayers', 'CompositorNodeGlare', 'ShaderNodeMix', 'NodeGroupOutput'))
 for i, n in enumerate((rl, gr, ad2, go)): n.location = (i * 260, 0)
-gr.inputs['Type'].default_value = 'Bloom'; gr.inputs['Threshold'].default_value = .1; gr.inputs['Size'].default_value = .45; gr.inputs['Strength'].default_value = 1.6
+gr.inputs['Type'].default_value = 'Bloom'; gr.inputs['Threshold'].default_value = .1; gr.inputs['Size'].default_value = .45; gr.inputs['Strength'].default_value = 1.8
 ad2.data_type = 'RGBA'; ad2.blend_type = 'ADD'; ad2.inputs[0].default_value = .8
 cs = [x for x in ad2.inputs if x.type == 'RGBA']
 cg.links.new(next(o for o in rl.outputs if o.name in ('Emission', 'Emit')), gr.inputs['Image']); cg.links.new(rl.outputs['Image'], cs[0]); cg.links.new(gr.outputs['Glare'], cs[1])
