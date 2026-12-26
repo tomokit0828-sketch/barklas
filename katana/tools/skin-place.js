@@ -18,7 +18,7 @@ export function place(rig) {
   const tan = s => pt(s + .01).sub(pt(s - .01)).normalize(), up = s => pt(s, 1).sub(pt(s, 0)).normalize();
   const flat = (ch, name, a, b, n0, n1, dx, dn, ds = [1, -1]) => { for (const d of ds) range(a, b, dx).forEach((s, i) => range(n0(s), n1(s), dn).forEach(n => drop(ch(s), name, pt(s + (Math.round((n + 1) / dn) % 2 ? dx / 2 : 0), n, d * 1.5), new V(0, 0, -d), tan(s), s))); };
   const round = (ch, name, a, b, dx, k, n = 0, z = 0, r = .6) => range(a, b, dx).forEach((s, i) => { for (let j = 0; j < k; j++) { const q = (j + (kindOf(ch(s)) === 'pad' ? 0 : i % 2 / 2)) / k * 2 * Math.PI, o = up(s).multiplyScalar(Math.cos(q)).add(new V(0, 0, Math.sin(q))); drop(ch(s), name, pt(s, n, z).addScaledVector(o, r), o.negate(), tan(s), s, .008); } });
-  const D = .042, W = .031, e = s => sectionA(s).e, bands = (k, a, b, n) => s => k + Math.min(n - 1, Math.max(0, Math.floor((s - a) / (b - a) * n)));
+  const D = .0385, W = .029, e = s => sectionA(s).e, bands = (k, a, b, n) => s => k + Math.min(n - 1, Math.max(0, Math.floor((s - a) / (b - a) * n)));
   const SEG = [['BladeA_Base', 1.8, 4.88], ['BladeA_Tip', 4.7, 5.48], ['BladeA_Seg3', 5.35, 6.08], ['BladeA_Seg4', 5.95, 6.68], ['BladeA_Seg5', 6.55, 8.45]], A = bands('scaleA', 1.8, 8.4, 8);
   for (const [h, a, b] of SEG) flat(A, h, a, b, s => e(s) + .06, s => sectionA(s).top - .015, D, W);
   flat(bands('scaleB', 2.4, 7.4, 4), 'BladeB', 2.4, 4.85, () => .06, () => .31, D, W); flat(bands('scaleB', 2.4, 7.4, 4), 'BladeB_Tip', 4.95, 7.4, () => .06, () => .25, D, W);

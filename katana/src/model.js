@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { FORMS, MODES, evaluate } from './forms.js';
 export { FORMS, MODES, evaluate };
-import { attachSkin } from './skin.js'; import SKIN_DATA from './skin.json' with { type: 'json' };
+import { BEAMS, PORTS, SPIN, AXIS } from './beams.js'; import { attachSkin } from './skin.js'; import SKIN_DATA from './skin.json' with { type: 'json' };
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = 24, SEAM = 4.9, TOP = 0.26, HUB = 0.45, FOLD_N = TOP + 0.05;
@@ -85,6 +85,7 @@ function materials() {
   m.plate = metal(0x343941, .3, { flatShading: true }); m.spark = new S({ color: 0x000814, emissive: 0x2a8cff, emissiveIntensity: 4, roughness: .3, flatShading: true });
   m.spark.onBeforeCompile = sh => { sh.uniforms.uFront = front; sh.vertexShader = 'varying float vS;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS = uv.x;');
     sh.fragmentShader = 'varying float vS; uniform float uFront;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= mix(1., .3, smoothstep(-.35, .1, vS - uFront));'); };
+  m.beam = new S({ color: 0x000814, emissive: 0x3a96ff, emissiveIntensity: 4.6, roughness: .3 }); m.veil = new S({ color: 0x000510, emissive: 0x0b50ff, emissiveIntensity: .75, roughness: .3, transparent: true, opacity: .42, depthWrite: false });
   for (const k in m) m[k].name = k;
   return m;
 }
@@ -514,14 +515,21 @@ export function buildKatana(skinData = SKIN_DATA) {
   for (const [q, d] of [['L', 1], ['R', -1]]) cable('Cable_' + q, 'plug', rec, [.62, .4, d * .062], [.02, 1, d * .12], [.62, .455, d * .062], [.02, 1, d * .05], [[A2, [5.2, .055, d * .076], [-.25, .2, d]], [d > 0 ? shL : shR, [2.14, -.1, d * .118], [-.35, .9, d * .4]]], 32, .025, [0, .7, d * .12]);
   cable('Cable_Hilt', 'plugP', pomN, [-2.5, .12, .085], [.02, 1, .5], [-2.5, .185, .11], [.02, 1, .5], [[tsuba, [-.2, .345, 0], [-.86, .5, 0]]], 30, .03, [0, .7, .25]);
 
+  // blades of light, two of each: folded to nothing until an emitter throws them
+  const beams = {}, flatP = (x, y, z) => pt(x, y, z);
+  for (const name in BEAMS) beams[name] = [0, 1].map(i => { const g = joint(`Light_${name}_${i}`, root, 0, 0); BEAMS[name][1].forEach((band, k) => { const z = k * .0015;
+    add(g, 'veil', loft(band.map(([a, b]) => [[a, z + .004], [b, z + .004], [b, z - .004], [a, z - .004]].map(([[x, y], w]) => ({ p: flatP(x, y, w), u: x, v: y })))));
+    for (const q of [0, 1]) add(g, 'beam', loft(band.map(e => { const a = e[q], b = e[1 - q], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(.5, .045 / l), c = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; return [[a, 0], [c, .016], [c, -.016]].map(([[x, y], w]) => ({ p: flatP(x, y, z + w), u: x, v: y })); }))); });
+    return g; });
+
   /* merge per node + material */
-  let tris = 0;
+  let tris = 0; const origin = {}, rig = { hide: false };
   for (const g of buckets) {
     for (const [mat, list] of Object.entries(g.userData.b)) {
       const geo = mergeGeometries(list); if (g.userData.o) geo.translate(-g.userData.o.x, -g.userData.o.y, 0);
       const m = new THREE.Mesh(geo, M[mat]); m.name = `${g.name}_${mat}`; m.castShadow = m.receiveShadow = true; g.add(m); tris += geo.attributes.position.count / 3;
     }
-    g.userData = {};
+    if (g.userData.o) origin[g.name] = g.userData.o; g.userData = {};
   }
 
   const skin = attachSkin(root, M, skinData); tris += skin.tris;
@@ -533,6 +541,7 @@ export function buildKatana(skinData = SKIN_DATA) {
   const clawO = claws.map(g => g.position.clone());
   const fanP = pt(1.6, .05), segP = CUT.map(c => pt(c - .5, -.14)), cylAxis = pt(1.2, 0).sub(pt(.98, 0)).normalize(), tAxis = new V3(0, -pt(HUB, 0).y, 0), shP = pt(1.95, -.06), axisB = pt(2.41, .17).sub(hubB).normalize();
   const M4 = () => new THREE.Matrix4(), T3 = (x, y, z) => M4().makeTranslation(x, y, z), around = (q, m) => T3(q.x, q.y, q.z).multiply(m).multiply(T3(-q.x, -q.y, -q.z));
+  const at0 = {}, nodeAt = n => { const g = root.getObjectByName(n), o = new V3(0, 0, 0); if (origin[n]) o.copy(origin[n]); return { g, o }; };
   const tipA = pt(TIP, TOP), tipB2 = pt(7.65, TOP), poleEnd = pt(-2.2, 0).sub(hub), pomTop = pt(-2.25, 0).sub(hub);
   function pose(p) {
     const vis = smooth(0, .3, p.gun || 0), U = p.unlock + (1 - p.unlock) * vis, U2 = p.unlock2 + (1 - p.unlock2) * vis; // the shells stay open as an X, and the sphere on its racks, while the barrels are out
@@ -552,7 +561,7 @@ export function buildKatana(skinData = SKIN_DATA) {
     claws.forEach((g, i) => { const a = 1.9 * Math.min(1, p.pom * 2.5), z = [0, .165, -.165][i], o = clawO[i]; if (!i) g.rotation.z = -a; else { const b = Math.sign(z) * a; g.rotation.y = b; g.position.set(o.x - z * Math.sin(b), o.y, z * (1 - Math.cos(b))); } });
     for (const [g, k, z, o, e] of covers) { const a = -k * 1.78 * (e ? U : U2); g.rotation.x = a; g.position.set(o.x, o.y + z * Math.sin(a), z * (1 - Math.cos(a))); } trig.rotation.z = -p.lever * .22; latch.rotation.z = p.latch * 1.3; guard.rotation.z = -p.hook * 1.1; set(tsuba, around(tAxis, M4().makeRotationX(p.ring * PI / 2)));
     dial.rotation.z = -p.glow * PI * .75; balls.forEach((g, i) => { g.position.z = (i ? -.2 : .2) * U; }); cyl.quaternion.setFromAxisAngle(cylAxis, p.cyl * PI / 3);
-    set(fanL, slideM(p.bfan || p.fan ? p.bslide : 0));
+    set(fanL, slideM(p.bfan || p.fan ? p.bslide : 0)); if (p.bfan) fanL.position.addScaledVector(up4, p.lift);
     set(tang, slideM(-p.tang));
     drum.rotation.z = p.drum; hook.rotation.z = p.hook * 1.35;
     grip.rotation.z = p.grip;
@@ -599,12 +608,16 @@ export function buildKatana(skinData = SKIN_DATA) {
       k.links.forEach((g, i) => { lay(g, L - (i + 1) * pitch, pitch); g.scale.x = pitch / LINK; });
       k.beads.forEach((g, i) => lay(g, go < 1 ? -1 : (L - .22) * ((p.charge * 3 + (p.flow || 0) + i / 3) % 1), .04)); k.plug.position.copy(end); k.plug.quaternion.setFromUnitVectors(X, tb);
     }
+    { const used = new Set, Ry = new THREE.Quaternion; for (const { shape, port, size, turn, flip, k } of p.beams || []) { if (k <= 0) continue; const [i] = [used.has(shape + 0) ? 1 : 0], g = beams[shape][i], [n, s, m, base] = PORTS[port], h = at0[n] ??= nodeAt(n), o = toRoot(h.g, pt(s, m).sub(h.o)), e = toRoot(h.g, pt(s + .1, m).sub(h.o)).sub(o); used.add(shape + i);
+        const a = Math.atan2(e.y, e.x) + base * PI / 180 + (flip ? -turn : turn), sp = SPIN.includes(shape) ? (p.flow || 0) * 3 : 0; g.quaternion.setFromAxisAngle(Z1, a); if (flip) g.quaternion.multiply(Ry.setFromAxisAngle(X, PI)); const u = Math.max(.001, k * size); g.scale.setScalar(u); g.position.copy(o);
+        if (sp) { const c = new V3(AXIS[shape] * u, 0, 0).applyQuaternion(g.quaternion); g.quaternion.multiply(Ry.setFromAxisAngle(Z1, sp)); g.position.add(c).sub(new V3(AXIS[shape] * u, 0, 0).applyQuaternion(g.quaternion)); } }
+      for (const n in beams) beams[n].forEach((g, i) => { const on = used.has(n + i); if (!on) { g.scale.setScalar(.001); g.quaternion.identity(); g.position.copy(pt(0, 0)); } g.visible = on || !rig.hide; }); }
     skin.pose(p.sw, p.gun || 0); own.position.set(p.own || 0, p.unlock, p.unlock2);
     probe.position.x = p.glow; probe.position.y = p.charge; M.laser.front.value = 1.2 + 7.8 * p.charge;
     M.glow.emissiveIntensity = 1.5 + p.aim * .7 + p.glow * 1.6 + (p.gun || 0) * 1.1; M.hot.emissiveIntensity = p.glow * 2.6; M.laser.emissiveIntensity = 2.6 + 1.2 * p.laser;
   }
   pose(evaluate('uchigatana', 0));
-  return { root, materials: M, pose, tris, struts, skin };
+  return Object.assign(rig, { root, materials: M, pose, tris, struts, skin, beams });
 }
 
 // keys that a straight line between their neighbours already gives, within eps, are left out

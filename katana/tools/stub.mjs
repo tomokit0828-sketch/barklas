@@ -1,0 +1,2 @@
+// the textures are drawn on a canvas; off the page nothing needs them
+export const stub = `globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:(t,k)=>k in t?t[k]:(k==='getImageData'||k==='createImageData')?(x,y,w,h)=>({data:new Uint8ClampedArray(4*(w||x||1)*(h||y||1))}):()=>({addColorStop(){}}),set:(t,k,v)=>(t[k]=v,1)})})};import{createRequire as __c}from'module';`;

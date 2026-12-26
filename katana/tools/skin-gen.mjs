@@ -3,8 +3,7 @@
 // node tools/skin-gen.mjs steps check: runs the plates in src/skin.json instead and only reports what they touch; trim also takes those out.
 import { Worker } from 'worker_threads'; import { fileURLToPath } from 'url'; import fs from 'fs'; import { build } from 'esbuild';
 export const here = fileURLToPath(new URL('.', import.meta.url));
-// the textures are drawn on a canvas; off the page nothing needs them
-export const stub = `globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>new Proxy({},{get:(t,k)=>k in t?t[k]:(k==='getImageData'||k==='createImageData')?(x,y,w,h)=>({data:new Uint8ClampedArray(4*(w||x||1)*(h||y||1))}):()=>({addColorStop(){}}),set:(t,k,v)=>(t[k]=v,1)})})};import{createRequire as __c}from'module';`;
+import { stub } from './stub.mjs';
 const steps = +(process.argv[2] || 40), check = !!process.argv[3], trim = process.argv[3] === 'trim', file = here + `.fit-${process.pid}.mjs`;
 await build({ entryPoints: [here + 'skin-fit.js'], bundle: true, platform: 'node', format: 'esm', outfile: file, banner: { js: stub }, logLevel: 'error' });
 const { FORMS } = await import('../src/forms.js'), jobs = FORMS.map(f => f.id), dead = {}; let groups, q = 0, done = 0; const t0 = Date.now();

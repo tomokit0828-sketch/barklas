@@ -6,7 +6,7 @@
 //  cop    centre of percussion, I / (m d) from the hand (Cross 2004, Am. J. Phys. 72:622; Denny 2006, Eur. J. Phys. 27:943)
 //  strike 10 cm from the tip, the 物打ち used by Daimaruya & Kobayashi 2012 in their impact tests.
 import * as THREE from 'three';
-import { evaluate, FORMS } from './forms.js';
+import { evaluate, FORMS } from './forms.js'; import { BEAMS } from './beams.js';
 const V = THREE.Vector3, M_FRICTION = 1, rho = { hilt: .2, onyx: .3, lacquer: .5, glow: .3, hot: .3, laser: 0 }; // relative to steel
 export const cutForce = x => (1 + M_FRICTION * Math.sqrt(1 + x * x)) / (1 + x * x) / (1 + M_FRICTION);
 
@@ -21,7 +21,7 @@ function moments(mesh) {
   return { mesh, m, f, S };
 }
 export function mechanics(rig, pt, edgeN) {
-  const { root } = rig, list = []; root.updateMatrixWorld(true); root.traverse(o => { if (o.isMesh && !o.userData.skin) list.push(moments(o)); });
+  const { root } = rig, list = []; root.updateMatrixWorld(true); root.traverse(o => { if (o.isMesh && !o.userData.skin && !o.parent.name.startsWith('Light_')) list.push(moments(o)); });
   const get = n => root.getObjectByName(n), rest = {}, inv0 = root.matrixWorld.clone().invert();
   for (const n of ['Grip', 'Pole_2', 'BladeA_Base', 'BladeA_Seg5', 'BladeB_Tip']) rest[n] = inv0.clone().multiply(get(n).matrixWorld).invert(); // sword space -> node space, 打刀
   const cache = {}, STRIKE = Object.fromEntries(FORMS.filter(f => f.p.fold > 2).map(f => [f.id, ['BladeA_Base', 4.4]])); // folded forms strike with the lower blade
@@ -44,7 +44,7 @@ export function mechanics(rig, pt, edgeN) {
   };
   // Working edges or points that meet the target in one stroke: a count of what the joints bring out, not a calculation.
   const count = id => { const p = FORMS.find(f => f.id === id).p, folded = Math.abs(p.fold || 0) > 2; let n = 1; if (p.by || p.bx || p.bfan || (p.lift && p.bslide) || ('foldB' in p && p.foldB !== p.fold)) n++;
-    return n + (p.srot && !folded ? 2 : 0) + (p.iris ? 4 : 0) + (p.spike ? 1 : 0) + (p.fang ? 8 : 0) + (p.pile ? (folded ? 1 : 2) : 0) + (p.pom ? 1 : 0); };
+    for (const w of p.lights || []) n += BEAMS[w.split('@')[0]][0]; if (p.wing) n += 10; if (p.sweep) n += 6; return n + (p.srot && !folded ? 2 : 0) + (p.iris ? 4 : 0) + (p.spike ? 1 : 0) + (p.fang ? 8 : 0) + (p.pile ? (folded ? 1 : 2) : 0) + (p.pom ? 1 : 0); };
   return id => cache[id] ??= (() => { const a = raw(id), b = cache.__ ??= raw('uchigatana'); return { reach: a.reach / b.reach, inertia: a.I / b.I, me: a.me / b.me, force: a.force / b.force, slice: a.slice, cop: (a.len - a.cop) * 10, edges: count(id), mass: a.m }; })();
 }
 // What a form gains over the 打刀; an empty list means the transformation is useless.
