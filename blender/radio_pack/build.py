@@ -13,17 +13,18 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures
+import textures, textures_rtfkt, rtfkt_parts
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
 ap.add_argument("--theme", choices=("purple", "olive"), default="purple")
 ap.add_argument("--samples", type=int, default=128)
 ap.add_argument("--scale", type=int, default=100)
-ap.add_argument("--views", default="photo,front,detail,logo,back")
+ap.add_argument("--views", default="photo,hero,front,detail,logo,back")
 ap.add_argument("--no-render", action="store_true")
 args = ap.parse_args()
 OUT = os.path.abspath(args.out)
+RT = args.theme == "purple"             # RTFKT edition; "olive" builds the plain radio pack
 pi, V = math.pi, Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -160,7 +161,7 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
     m.diffuse_color = lin(col)
 
 
-def cloth(name, col, col2, stain, weave=60., rough=.88, depth=.35):
+def cloth(name, col, col2, stain, weave=60., rough=.88, depth=.35, ripstop=None):
     """Waxed canvas: diagonal twill, faded patches, dark stains."""
     col, col2, stain = THEME.get(name, (col, col2, stain))
     m, nt, b = new_mat(name); g = G(nt)
@@ -173,34 +174,45 @@ def cloth(name, col, col2, stain, weave=60., rough=.88, depth=.35):
     st = g.math("MULTIPLY", g.ramp(g.noise(2.6, 9, None, .72), .53, .62), .75)
     c = g.mix(st, c, lin(stain))
     c = g.mix(g.math("MULTIPLY", g.math("SUBTRACT", 1., tw), .22), c, lin(stain))
+    if ripstop:                             # diamond grid threads, as on the Dunk side panels
+        p = g.math("ADD", x, g.math("MULTIPLY", y, .8)); zz = g.math("MULTIPLY", z, .62)
+        l = [g.ramp(g.math("ABSOLUTE", g.math("SINE", g.math("MULTIPLY", g.math(op, p, zz), 5.2))), .02, .075, 1., 0.) for op in ("ADD", "SUBTRACT")]
+        rip = g.math("MAXIMUM", *l); c = g.mix(g.math("MULTIPLY", rip, .8), c, lin(ripstop))
     g.put(b.inputs["Base Color"], c)
     b.inputs["Roughness"].default_value = rough
     b.inputs["Sheen Weight"].default_value = .12
     h = g.math("ADD", g.math("MULTIPLY", tw, .5), g.math("MULTIPLY", g.noise(3, 6), 1.2))
+    if ripstop: h = g.math("ADD", h, g.math("MULTIPLY", rip, .9))
     g.put(b.inputs["Normal"], g.bump(h, depth, .03))
     m.diffuse_color = lin(col)
 
 
-def picture(name, path, strength):
+def picture(name, path, strength, rough=.12, coat=1.):
     m, nt, b = new_mat(name)
     t = nt.nodes.new("ShaderNodeTexImage"); t.location = (-300, 0)
     t.image = bpy.data.images.load(path); t.image.pack()
     nt.links.new(t.outputs[0], b.inputs["Base Color"])
     nt.links.new(t.outputs[0], b.inputs["Emission Color"])
     b.inputs["Emission Strength"].default_value = strength
-    b.inputs["Roughness"].default_value = .12
-    b.inputs["Coat Weight"].default_value = 1.
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Coat Weight"].default_value = coat
     b.inputs["Coat Roughness"].default_value = .06
 
 
-scr_png, lens_png = textures.make(os.path.join(OUT, "textures"), args.theme)
+TEX = os.path.join(OUT, "textures")
+if RT:
+    tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
+    plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
+    picture("Tank_Fluid", tex["tank"], 1.1, .3, .15); picture("Vial_Panel", tex["vial"], 1., .35, .1)
+else:
+    scr_png, lens_png = textures.make(TEX)
 worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", 0., .5, .7, .75, .03)
 worn("Metal_Fin", "6c6b70", "545358", "e0e0e0", .65, .42, .8, .8, .025)
 worn("Metal_Tube", "a2a3a5", "6c6c6f", "d8d8d8", .95, .28, .3, .5, .02)
 worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .6, .4, .85, .4, .035)
 worn("Metal_Box", "66686a", "454749", "cfcfcf", .6, .45, .7, .7, .035)
 worn("Metal_Bright", "b9babb", "8d8e90", "f0f0f0", .95, .28, .5, .3, .02)
-cloth("Canvas", "4f3e39", "40322d", "251d1a")
+cloth("Canvas", "4f3e39", "40322d", "251d1a", ripstop="5b3a94" if RT else None)
 cloth("Canvas_Strap", "45362f", "3a2d28", "1d1613", 70)
 cloth("Leather_Grip", "3a2c26", "2e231f", "1a1412", 0, .6, .8)
 cloth("Leather_Strap", "4e3329", "402a22", "261813", 0, .62, .15)
@@ -218,7 +230,7 @@ plain("Red_Plastic", "d8161c", 0, .32, .4, .12)
 plain("Blue_Plastic", "1c63d6", 0, .32, .4, .12)
 plain("Red_LED", "c81a1a", 0, .15, 1, .25)
 plain("Blue_LED", "2a62c8", 0, .15, 1, .25)
-picture("Screen_Map", scr_png, .22)
+picture("Screen_Map", scr_png, *((1., .4, .1) if RT else (.22,)))
 picture("Lens_Glass", lens_png, .5)
 
 # ------------------------------------------------------------------ geometry
@@ -809,25 +821,31 @@ for i in range(5):
 
 # ================================================================== SIDE EQUIPMENT BOX
 group("Side_Box")
-box("SideBox_Body", (.92, 1.75, 2.75), (2.86, -.12, 3.95), "Metal_Box", .04, 3)
-box("SideBox_Head", (1.0, 1.85, .62), (2.87, -.12, 5.24), "Metal_Box", .03, 3)
-XF[0] = Matrix(((1, 0, 0, 0), (0, 0, -1, -1.045), (0, 1, 0, 0), (0, 0, 0, 1)))
-frame("SideBox_Slot", rrect(.78, .2, .02, 2.88, 5.38), rrect(.64, .075, .01, 2.88, 5.38), -.02, .07, "Metal_Dark", .012)
-prism("SideBox_Slot_Hole", rrect(.66, .1, .01, 2.88, 5.38), -.02, .01, "Black", 0)
-for i, x in enumerate((2.62, 2.92)):
-    lathe(f"SideBox_Knob_{i+1}", [(0, .115), (.07, .11), (.09, .09), (.09, 0)], (x, 5.1, 0), (0, 0, 1), "Black", 28)
-    lathe(f"SideBox_Knob_Cap_{i+1}", [(.08, .05), (.11, .045), (.12, 0)], (x - .02, 5.08, 0), (0, 0, 1), "White_Plastic", 16)
-XF[0] = Matrix.Identity(4)
-for i, z in enumerate((4.55, 3.72, 2.9)):
-    tube(f"Cartridge_{i+1}", [(2.5, -.98, z - .42), (3.25, -.98, z - .42)], .13, "Metal_Box", 20, cap_round=True)
-    lp2 = fillet([(2.36, -1.12, z), (3.42, -1.12, z), (3.42, .85, z), (2.36, .85, z)], .09, 5)
-    ribbon(f"Box_Strap_{i+1}", lp2, (0, 0, 1), .46, .045, "Leather_Strap", bevel=.012)
-    tongue = [(2.4 + .5 * k / 4, -1.165, z) for k in range(5)] + [(2.9 + .23 * math.sin(a), -1.165, z) for a in (pi / 2 * k / 8 for k in range(1, 9))]
-    ribbon(f"Box_Strap_Tongue_{i+1}", tongue, (0, 0, 1), [.44] * 5 + [max(.03, .44 * math.cos(pi / 2 * k / 8)) for k in range(1, 9)], .04, "Leather_Strap", bevel=.008)
-    box(f"Box_Clip_{i+1}", (.09, .07, .56), (3.24, -1.17, z), "Metal_Bright", .015)
-    tube(f"Box_Buckle_{i+1}", fillet([(3.24, -1.15, z + .29), (3.6, -1.0, z + .29), (3.6, -1.0, z - .29), (3.24, -1.15, z - .29)], .07, 4, True), .028, "Metal_Dark", 10, True)
-    ribbon(f"Box_Strap_End_{i+1}", smooth([(3.2, -1.14, z), (3.42, -1.12, z), (3.66, -1.03, z), (3.74, -.86, z), (3.62, -.72, z), (3.42, -.7, z)], 5), (0, 0, 1), .44, .04, "Leather_Strap", bevel=.01)
-box("SideBox_Rail", (.05, .12, 2.4), (3.5, -.3, 3.75), "Metal_Dark", .01)
+if RT:
+    box("VialRack_Back", (.98, .95, 3.0), (2.87, .3, 4.02), "Metal_Box", .04, 3)
+    box("VialRack_Foot", (1.02, 1.5, .1), (2.87, -.45, 2.55), "Metal_Dark", .02)
+    for i, x in enumerate((2.45, 3.29)): tube(f"VialRack_Rail_{i+1}", fillet([(x, -.1, 2.62), (x, -.2, 5.5), (x, .4, 5.5)], .1, 5), .045, "Chrome", 12)
+    XF[0] = Matrix.Identity(4)
+else:
+    box("SideBox_Body", (.92, 1.75, 2.75), (2.86, -.12, 3.95), "Metal_Box", .04, 3)
+    box("SideBox_Head", (1.0, 1.85, .62), (2.87, -.12, 5.24), "Metal_Box", .03, 3)
+    XF[0] = Matrix(((1, 0, 0, 0), (0, 0, -1, -1.045), (0, 1, 0, 0), (0, 0, 0, 1)))
+    frame("SideBox_Slot", rrect(.78, .2, .02, 2.88, 5.38), rrect(.64, .075, .01, 2.88, 5.38), -.02, .07, "Metal_Dark", .012)
+    prism("SideBox_Slot_Hole", rrect(.66, .1, .01, 2.88, 5.38), -.02, .01, "Black", 0)
+    for i, x in enumerate((2.62, 2.92)):
+        lathe(f"SideBox_Knob_{i+1}", [(0, .115), (.07, .11), (.09, .09), (.09, 0)], (x, 5.1, 0), (0, 0, 1), "Black", 28)
+        lathe(f"SideBox_Knob_Cap_{i+1}", [(.08, .05), (.11, .045), (.12, 0)], (x - .02, 5.08, 0), (0, 0, 1), "White_Plastic", 16)
+    XF[0] = Matrix.Identity(4)
+    for i, z in enumerate((4.55, 3.72, 2.9)):
+        tube(f"Cartridge_{i+1}", [(2.5, -.98, z - .42), (3.25, -.98, z - .42)], .13, "Metal_Box", 20, cap_round=True)
+        lp2 = fillet([(2.36, -1.12, z), (3.42, -1.12, z), (3.42, .85, z), (2.36, .85, z)], .09, 5)
+        ribbon(f"Box_Strap_{i+1}", lp2, (0, 0, 1), .46, .045, "Leather_Strap", bevel=.012)
+        tongue = [(2.4 + .5 * k / 4, -1.165, z) for k in range(5)] + [(2.9 + .23 * math.sin(a), -1.165, z) for a in (pi / 2 * k / 8 for k in range(1, 9))]
+        ribbon(f"Box_Strap_Tongue_{i+1}", tongue, (0, 0, 1), [.44] * 5 + [max(.03, .44 * math.cos(pi / 2 * k / 8)) for k in range(1, 9)], .04, "Leather_Strap", bevel=.008)
+        box(f"Box_Clip_{i+1}", (.09, .07, .56), (3.24, -1.17, z), "Metal_Bright", .015)
+        tube(f"Box_Buckle_{i+1}", fillet([(3.24, -1.15, z + .29), (3.6, -1.0, z + .29), (3.6, -1.0, z - .29), (3.24, -1.15, z - .29)], .07, 4, True), .028, "Metal_Dark", 10, True)
+        ribbon(f"Box_Strap_End_{i+1}", smooth([(3.2, -1.14, z), (3.42, -1.12, z), (3.66, -1.03, z), (3.74, -.86, z), (3.62, -.72, z), (3.42, -.7, z)], 5), (0, 0, 1), .44, .04, "Leather_Strap", bevel=.01)
+    box("SideBox_Rail", (.05, .12, 2.4), (3.5, -.3, 3.75), "Metal_Dark", .01)
 
 # ribbon cable to the cylinder
 box("RibbonCable_Plug_Top", (.95, .2, .14), (2.72, -1.02, 2.52), "Black", .02)
@@ -845,7 +863,7 @@ lathe("Cyl_Front_Flange", [(-3.12, .74), (-3.12, 1.22), (-3.08, 1.28), (-2.94, 1
 for i in range(4):
     a = -2.78 + i * .17
     lathe(f"Cyl_Fin_{i+1}", [(a, .9), (a, 1.27 - i * .012), (a + .055, 1.27 - i * .012), (a + .055, .9)], C0, XD, "Metal_Dark", 96, .014, True)
-lathe("Cyl_Sleeve_Left", [(-2.12, .95), (-2.12, 1.14), (-2.06, 1.19), (-1.0, 1.19), (-1.0, .95)], C0, XD, "Metal_Dark", 96, .015, True)
+if not RT: lathe("Cyl_Sleeve_Left", [(-2.12, .95), (-2.12, 1.14), (-2.06, 1.19), (-1.0, 1.19), (-1.0, .95)], C0, XD, "Metal_Dark", 96, .015, True)
 lathe("Lens_Barrel", [(-3.3, .56), (-3.3, .72), (-3.27, .76), (-2.8, .76), (-2.8, .56)], C0, XD, "Metal_Dark", 72, .015, True)
 lathe("Lens_Inner", [(-3.27, .57), (-3.08, .52), (-3.08, .48), (-2.8, .48), (-2.8, .57)], C0, XD, "Black", 64, 0, True)
 vs, fs, uv = [(-3.16, CY, CZ)], [], [(.5, .5)]
@@ -859,14 +877,15 @@ fs = [(0, 1 + k, 1 + (k + 1) % 48) for k in range(48)]
 fs += [(1 + (j - 1) * 48 + k, 1 + (j - 1) * 48 + (k + 1) % 48, 1 + j * 48 + (k + 1) % 48, 1 + j * 48 + k) for j in range(1, 6) for k in range(48)]
 add("Lens_Glass", vs, fs, "Lens_Glass", uv=uv, sharp=180)
 
-lathe("Drum", [(-.86, .95), (-.86, 1.16), (-.8, 1.2), (.32, 1.2), (.34, 1.27), (.41, 1.27), (.43, 1.2), (.43, .95)], C0, XD, "Metal_Dark", 96, .012, True)
-NB = 22
-for i in range(NB):
-    a = 2 * pi * i / NB
-    XF[0] = Matrix.Translation(V(C0)) @ Matrix.Rotation(a, 4, "X") @ Matrix.Translation((-.24, 0, 1.19))
-    frame(f"Drum_Slot_{i+1:02d}", rrect(1.0, .16, .02), rrect(.88, .06, .012), 0, .1, "Metal_Fin", .012)
-    prism(f"Drum_Slot_Hole_{i+1:02d}", rrect(.9, .08, .01), 0, .035, "Black", 0)
-XF[0] = Matrix.Identity(4)
+if not RT:
+    lathe("Drum", [(-.86, .95), (-.86, 1.16), (-.8, 1.2), (.32, 1.2), (.34, 1.27), (.41, 1.27), (.43, 1.2), (.43, .95)], C0, XD, "Metal_Dark", 96, .012, True)
+    NB = 22
+    for i in range(NB):
+        a = 2 * pi * i / NB
+        XF[0] = Matrix.Translation(V(C0)) @ Matrix.Rotation(a, 4, "X") @ Matrix.Translation((-.24, 0, 1.19))
+        frame(f"Drum_Slot_{i+1:02d}", rrect(1.0, .16, .02), rrect(.88, .06, .012), 0, .1, "Metal_Fin", .012)
+        prism(f"Drum_Slot_Hole_{i+1:02d}", rrect(.9, .08, .01), 0, .035, "Black", 0)
+    XF[0] = Matrix.Identity(4)
 lathe("Cyl_Collar", [(1.1, .95), (1.1, 1.2), (1.42, 1.2), (1.46, 1.25), (1.7, 1.25), (1.74, 1.2), (1.74, .95)], C0, XD, "Metal_Dark", 96, .015, True)
 lathe("Cyl_Right", [(1.7, .9), (1.7, 1.12), (2.86, 1.12), (2.9, 1.18), (3.02, 1.18), (3.06, 1.14), (3.06, .98), (2.96, .95), (2.96, 0), (1.7, 0)], C0, XD, "Metal_Box", 96, .015)
 for i, a in enumerate((-1.95, -2.45, 2.0)):       # square studs
@@ -887,6 +906,15 @@ for i, sx in enumerate((-1, 1)):
     for d in (-1, 1): stitches(f"Shoulder_Stitch_{i+1}{'LR'[d > 0]}", [q + V((d * .3, .066, .012)) for q in p[36:int(k * .6)]], .09, .011)
     box(f"Shoulder_Buckle_{i+1}", (.5, .1, .34), p[int(k * .72)], "Metal_Bright", .03,
         rot=(p[int(k * .72) + 1] - p[int(k * .72) - 1]).to_track_quat("Z", "Y").to_matrix())
+
+if RT:
+    rtfkt_parts.setup(globals())
+    CUR[0] = COL["Side_Box"]
+    rtfkt_parts.vial("Vial_VOID", V((2.88, -.72, 2.6)), 2.9)
+    for i, z in enumerate((3.12, 4.62)):
+        ribbon(f"Vial_Strap_{i+1}", fillet([(2.36, -1.0, z), (2.62, -1.1, z), (3.14, -1.1, z), (3.4, -1.0, z), (3.4, .8, z), (2.36, .8, z)], .08, 5, True), (0, 0, 1), .16, .045, "Leather_Strap", closed=True)
+    CUR[0] = COL["Cylinder"]; rtfkt_parts.tank()
+    rtfkt_parts.spine(); rtfkt_parts.hammer()
 
 # ------------------------------------------------------------------ studio
 model = [o for c_ in COL.values() for o in c_.objects]
@@ -913,11 +941,29 @@ light("Key", (-9, -13, 15), (0, 0, 5), (7, 7), 2600)
 light("Fill_Right", (13, -9, 8), (0, 0, 5), (4, 10), 900, (.92, .96, 1))
 light("Rim_Left", (-13, 5, 11), (0, 0, 6), (3, 10), 1300)
 light("Top", (0, 1, 21), (0, 0, 4), (9, 6), 1200)
+if RT:                                   # black glossy floor, circuit-space sky, violet rims
+    bpy.data.objects.remove(cyc); plain("Studio_Floor", "08050e", .1, .33)
+    lathe("Studio_Floor", [(-.02, 0), (-.02, 70)], (0, 0, 0), (0, 0, 1), "Studio_Floor", 96)
+    light("Back_Key", (5, 15, 15), (0, 0, 5), (7, 7), 2400)
+    light("Rim_Violet_L", (-9, 9, 9), (0, 0, 5), (3, 12), 1500, (.55, .2, 1)); light("Rim_Violet_R", (10, 8, 8), (0, 0, 5), (3, 12), 1500, (.6, .25, 1))
 w = bpy.data.worlds.new("World"); scene.world = w
 bg = w.node_tree.nodes.get("Background") or w.node_tree.nodes.new("ShaderNodeBackground")
 wo = next((n for n in w.node_tree.nodes if n.type == "OUTPUT_WORLD"), None) or w.node_tree.nodes.new("ShaderNodeOutputWorld")
 w.node_tree.links.new(bg.outputs[0], wo.inputs[0])
 bg.inputs[0].default_value = (.75, .8, .9, 1); bg.inputs[1].default_value = .18
+if RT:
+    env = w.node_tree.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(tex["sky"]); env.image.pack()
+    # the camera sees the circuit sky; reflections see a neutral banded studio so chrome stays silver
+    nt = w.node_tree; N, L = nt.nodes, nt.links
+    co, sep_, rp = N.new("ShaderNodeTexCoord"), N.new("ShaderNodeSeparateXYZ"), N.new("ShaderNodeValToRGB")
+    L.new(co.outputs["Generated"], sep_.inputs[0]); mr = N.new("ShaderNodeMapRange"); mr.inputs[1].default_value = -1
+    L.new(sep_.outputs[2], mr.inputs[0]); L.new(mr.outputs[0], rp.inputs[0])
+    e = rp.color_ramp.elements; e[0].position, e[0].color = 0, (.02, .015, .04, 1); e[1].position, e[1].color = 1, (.5, .45, .7, 1)
+    for p_, c_ in ((.47, (.03, .02, .06, 1)), (.53, (.75, .72, .95, 1)), (.66, (.10, .07, .2, 1)), (.78, (.9, .88, 1., 1))): e.new(p_).color = c_
+    lp_, bg2, mx = N.new("ShaderNodeLightPath"), N.new("ShaderNodeBackground"), N.new("ShaderNodeMixShader")
+    L.new(rp.outputs[0], bg2.inputs[0]); bg2.inputs[1].default_value = .55
+    L.new(env.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = .8
+    L.new(lp_.outputs["Is Camera Ray"], mx.inputs[0]); L.new(bg2.outputs[0], mx.inputs[1]); L.new(bg.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], wo.inputs[0])
 
 
 def camera(name, loc, target, lens, roll=0., sy=0.):
@@ -928,11 +974,12 @@ def camera(name, loc, target, lens, roll=0., sy=0.):
 
 
 cams = {
-    "photo": (camera("Cam_Photo", (-7.9, -11.9, 9.0), (-.35, 0, 8.0), 19.2, math.radians(1.2)), (1000, 1778)),
+    "photo": (camera("Cam_Photo", (-7.9, -11.9, 9.0), (-.75, 0, 7.9), 17.6 if RT else 19.2, math.radians(1.2)), (1000, 1778)),
     "front": (camera("Cam_Front", (0, -30, 6), (0, 0, 5.2), 62), (1000, 1000)),
     "detail": (camera("Cam_Detail", (-3.2, -9.5, 9.2), (.5, -.9, 7.3), 38), (1500, 1000)),
     "logo": (camera("Cam_Logo", (-2.6, -10.5, 6.4), (-.1, -1, 5.2), 40), (1200, 1200)),
-    "back": (camera("Cam_Back", (11, 7.5, 8.5), (0, 0, 5.6), 24), (1000, 1250)),
+    "hero": (camera("Cam_Hero", (8.2, -16.0, 6.6), (.15, 0, 5.75), 31), (1200, 1500)),
+    "back": (camera("Cam_Back", (7.5, 14.5, 8.5) if RT else (11, 7.5, 8.5), (0, 0, 5.6), 27 if RT else 24), (1000, 1250)),
 }
 scene.camera = cams["photo"][0]
 r = scene.render

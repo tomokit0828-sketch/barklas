@@ -70,16 +70,8 @@ def lens(path, n=512):
     im.save(path)
 
 
-def purple(path):
-    """Recolour a green display to violet, keeping its brightness structure."""
-    r, g, b = Image.open(path).convert("RGB").split()
-    Image.merge("RGB", (g.point(lambda v: int(v * .78)), r.point(lambda v: int(v * .5)),
-                        g.point(lambda v: min(255, int(v * 1.25))))).save(path)
-
-
-def make(folder, theme="purple"):
+def make(folder):
     os.makedirs(folder, exist_ok=True)
     a, b = os.path.join(folder, "screen.png"), os.path.join(folder, "lens.png")
     screen(a); lens(b)
-    if theme == "purple": purple(a); purple(b)
     return a, b
