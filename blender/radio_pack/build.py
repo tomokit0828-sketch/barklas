@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness
+import textures, textures_rtfkt, rtfkt_parts, harness, motion
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -466,7 +466,7 @@ def crumple(p, amp, f=1.3):
     return amp * noise.fractal(V(p) * f, .9, 2., 4)
 
 
-def softbox(name, size, loc, r, mat, bulge=(0, 0, 0), wrinkle=.03, n=30):
+def softbox(name, size, loc, r, mat, bulge=(0, 0, 0), wrinkle=.03, n=30, clear=None):
     """Stuffed, slightly crumpled fabric block."""
     h = V(size) / 2; bm = bmesh.new(); bmesh.ops.create_cube(bm, size=2.)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=n, use_grid_fill=True)
@@ -484,7 +484,11 @@ def softbox(name, size, loc, r, mat, bulge=(0, 0, 0), wrinkle=.03, n=30):
             j, l = (i + 1) % 3, (i + 2) % 3
             p[i] += bulge[i] * k[i] * max(0, 1 - k[j] ** 2) * max(0, 1 - k[l] ** 2)
         p += nn * crumple(p + V(loc), wrinkle)
-        vs.append(p + V(loc))
+        p += V(loc)
+        if clear:                           # mould the fabric around a rotating drum: (y, z, radius)
+            r_ = V((0, p.y - clear[0], p.z - clear[1]))
+            if r_.length < clear[2]: p += r_.normalized() * (clear[2] - r_.length)
+        vs.append(p)
     fs = [[v.index for v in f.verts] for f in bm.faces]; bm.free()
     return add(name, vs, fs, mat, sharp=180)
 
@@ -523,6 +527,8 @@ SX, SY = .34, 2.32
 prism("Display_Mount", rrect(2.36, 1.02, .1, SX - .02, SY - .08), -.01, .05, "Black", .012)
 for i, (x, y) in enumerate(((-.74, .42), (-.74, -.5), (1.08, .42), (1.08, -.5))):
     screw(f"Display_Screw_{i+1}", (SX + x, SY - .06 + y * .85, .04), (0, 0, 1), .055, "Metal_Dark")
+lathe("Display_Hinge", [(-.78, 0), (-.78, .06), (.78, .06), (.78, 0)], (SX, 3.2, .03), (1, 0, 0), "Metal_Bright", 20)
+for i, x in enumerate((-.6, .6)): tube(f"Display_Strut_{i+1}", [(SX + x, 1.72, -.5), (SX + x, 1.72, .1)], .035, "Metal_Bright", 12)
 prism("Display_Housing", rrect(1.5, 1.5, .16, SX, SY), 0, .2, "Metal_Dark", .02)
 frame("Display_Bezel", rrect(1.62, 1.62, .2, SX, SY), rrect(1.32, 1.32, .13, SX, SY), .14, .34, "Metal_Dark", .025)
 N = 28; vs, fs, uv = [], [], []
@@ -637,7 +643,7 @@ for i in range(turns * 14 + 1):
     hx.append((xa + (xb - xa) * t, -1.42 + .125 * math.cos(a), 5.66 - sag + .125 * math.sin(a)))
 tube("Cord_Coil", hx, .046, "Rubber_Soft", 8, cap_round=True)
 tube("Cord_To_Radio", smooth([(-.55, -1.3, 5.66), (-.72, -1.32, 5.6), (-.84, -1.25, 5.72), (-.86, -1.1, 5.9)], 8), .046, "Rubber_Soft", 10)
-tube("Cord_To_Handset", smooth([(1.6, -1.3, 5.66), (1.85, -1.42, 5.66), (2.25, -1.42, 5.55), (2.65, -1.25, 5.52), (2.85, -1.05, 5.65)], 8), .046, "Rubber_Soft", 10)
+tube("Cord_To_Handset", smooth([(1.6, -1.3, 5.66), (1.85, -1.42, 5.66), (2.25, -1.42, 5.7), (2.65, -1.25, 5.74), (2.85, -1.05, 5.74)], 8), .046, "Rubber_Soft", 10)
 
 # ================================================================== FRAME
 group("Frame")
@@ -647,6 +653,7 @@ tube("Frame_Tube", fillet([(TL, FY, TB), (TL, FY, 9.36), (-1.2, FY, 9.36), (-.6,
                           .55, 10, True), .15, "Metal_Tube", 24, True)
 hnd = fillet([(-1.25, FY, 9.36), (-.88, .85, 10.02), (1.36, .85, 10.02), (1.62, FY, 9.36)], .3, 10)
 tube("Handle_Tube", hnd, .105, "Metal_Tube", 20)
+for i, x in enumerate((-1.25, 1.62)): lathe(f"Handle_Pivot_{i+1}", [(-.17, 0), (-.17, .2), (.17, .2), (.17, 0)], (x, FY, 9.36), (1, 0, 0), "Metal_Bright", 28, .015)
 lathe("Handle_Grip", [(0, .11), (0, .155), (.03, .17), (1.57, .17), (1.6, .155), (1.6, .11)], (-.56, .85, 10.02), (1, 0, 0), "Leather_Grip", 32, .01)
 for i, (x, z) in enumerate(((TL, 7.95), (TL, 6.0), (TL, 1.15), (TR, 7.95), (TR, 6.0), (TR, 1.15))):
     big = i in (0, 3)
@@ -662,7 +669,9 @@ group("Antenna")
 AX, AY = -2.76, .1
 lathe("Antenna_Base", [(6.35, 0), (6.35, .1), (6.42, .13), (6.42, .17), (6.6, .19), (6.95, .19), (6.97, .175), (9.35, .175), (9.4, .19), (9.44, .19), (9.85, .1), (9.86, .07)],
       (AX, AY, 0), (0, 0, 1), "Rubber", 32)
-lathe("Antenna_Rod", [(9.8, .082), (15.6, .058), (15.6, 0)], (AX, AY, 0), (0, 0, 1), "Rubber", 20)
+# telescopic rod: each tube slides into the one below it
+for nme, a, b, r_ in (("Lower", 9.7, 11.85, .084), ("Middle", 11.65, 13.8, .066), ("Upper", 13.6, 15.6, .05)):
+    lathe(f"Antenna_{nme}", [(a, 0), (a, r_ - .006), (b - .06, r_ - .006), (b - .05, r_), (b, r_), (b, 0)], (AX, AY, 0), (0, 0, 1), "Rubber", 20)
 lathe("Antenna_Tip", [(15.5, 0), (15.5, .08), (15.54, .1), (16.4, .1), (16.45, .085), (16.45, 0)], (AX, AY, 0), (0, 0, 1), "Rubber", 24)
 for i, z in enumerate((7.0, 8.45)):
     pts = [(AX + .19 * math.cos(a), AY + .19 * math.sin(a), z) for a in [(.35 + (2 * pi - .7) * k / 28) for k in range(29)]]
@@ -676,7 +685,7 @@ tube("Radio_Cable", smooth([(-1.75, -1.0, 5.82), (-1.7, -1.08, 5.66), (-1.5, -1.
 # ================================================================== MAIN BAG
 group("Bag")
 BW = 2.35                                    # half width
-softbox("Bag_Body", (2 * BW, 2.2, 3.3), (0, -.08, 3.72), .42, "Canvas", (.05, .14, .06), .035)
+softbox("Bag_Body", (2 * BW, 2.2, 3.3), (0, -.08, 3.72), .42, "Canvas", (.05, .14, .06), .035, clear=(-.04, 1.28, 1.33))
 prof = fillet([(0, .85, 5.46), (0, -1.27, 5.46), (0, -1.27, 3.05)], .5, 12)
 PL = [0.]
 for a, b in zip(prof, prof[1:]): PL.append(PL[-1] + (b - a).length)
@@ -852,7 +861,7 @@ box("RibbonCable_Plug_Top", (.95, .2, .14), (2.72, -1.02, 2.52), "Black", .02)
 box("RibbonCable_Plug_Low", (.95, .16, .12), (2.55, -1.12, 1.98), "Metal_Dark", .015, rot=Matrix.Rotation(-.5, 3, "X"))
 for k in range(16):
     d = (k - 7.5) * .055
-    tube(f"RibbonCable_{k+1:02d}", smooth([(2.72 + d, -1.05, 2.5), (2.8 + d, -1.38, 2.6), (2.88 + d, -1.68, 2.46), (2.82 + d, -1.72, 2.18), (2.66 + d, -1.42, 1.98), (2.55 + d, -1.14, 1.98)], 7),
+    tube(f"RibbonCable_{k+1:02d}", smooth([(2.72 + d, -1.05, 2.5), (2.8 + d, -1.38, 2.49), (2.88 + d, -1.68, 2.46), (2.82 + d, -1.72, 2.18), (2.66 + d, -1.42, 1.98), (2.55 + d, -1.14, 1.98)], 7),
          .031, "Rubber_Soft", 8)
 
 # ================================================================== CYLINDER
@@ -907,12 +916,15 @@ if RT:
     CUR[0] = COL["Side_Box"]
     rtfkt_parts.vial("Vial_VOID", V((2.88, -.72, 2.6)), 2.9)
     for i, z in enumerate((3.12, 4.62)):
-        ribbon(f"Vial_Strap_{i+1}", fillet([(2.36, -1.0, z), (2.62, -1.1, z), (3.14, -1.1, z), (3.4, -1.0, z), (3.4, .8, z), (2.36, .8, z)], .08, 5, True), (0, 0, 1), .16, .045, "Leather_Strap", closed=True)
-    CUR[0] = COL["Cylinder"]; rtfkt_parts.tank()
+        ribbon(f"Vial_Strap_{i+1}", fillet([(2.43, -1.06, z), (2.55, -1.19, z), (3.21, -1.19, z), (3.4, -1.06, z), (3.4, -.24, z), (2.43, -.24, z)], .08, 5, True), (0, 0, 1), .16, .045, "Leather_Strap", closed=True)
+    for i, z in enumerate((3.12, 4.62)):     # drawer runners, hidden in the rack until the vial slides out
+        for j, x in enumerate((2.55, 3.21)): tube(f"Vial_Slide_{i * 2 + j + 1}", [(x, -.26, z), (x, .7, z)], .035, "Chrome", 12)
+    CUR[0] = COL["Cylinder"]; CANS = rtfkt_parts.tank()
     rtfkt_parts.spine(); rtfkt_parts.hammer()
 
 # ------------------------------------------------------------------ studio
 model = [o for c_ in COL.values() for o in c_.objects]
+if RT: print("JOINTS", motion.build(PANEL, rtfkt_parts.PIVOTS, scene, globals()))
 group("Studio")
 
 
@@ -977,6 +989,7 @@ cams = {
     "back": (camera("Cam_Back", (7.5, 14.5, 8.5) if RT else (11, 7.5, 8.5), (0, 0, 5.6), 27 if RT else 24), (1000, 1250)),
 }
 scene.camera = cams["photo"][0]
+OPEN = ("photo", "hero", "detail")            # stills shown deployed; the rest use the compact wearing pose
 r = scene.render
 r.engine = "CYCLES"; scene.cycles.samples = args.samples; scene.cycles.use_denoising = True
 scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"
@@ -999,6 +1012,7 @@ if not args.no_render:
     os.makedirs(os.path.join(OUT, "renders"), exist_ok=True)
     for n in args.views.split(","):
         cam, res = cams[n]
+        if RT: scene.frame_set(motion.DEPLOYED if n in OPEN else 1)
         scene.camera = cam; r.resolution_x, r.resolution_y = res
         r.filepath = os.path.join(OUT, "renders", n + ".png")
         bpy.ops.render.render(write_still=True)

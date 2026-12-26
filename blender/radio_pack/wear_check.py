@@ -6,9 +6,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness as H
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1])); out = os.path.abspath(sys.argv[2])
 bpy.ops.preferences.addon_enable(module="cycles")
-sc = bpy.context.scene; dg = bpy.context.evaluated_depsgraph_get(); P = {}
+sc = bpy.context.scene; sc.frame_set(int(os.environ.get("FRAME", 1))); dg = bpy.context.evaluated_depsgraph_get(); P = {}
 for c in bpy.data.collections:
-    if c.name == "Studio": continue
+    if c.name in ("Studio", "Joints"): continue
     for o in c.objects:
         e = o.evaluated_get(dg); me = e.to_mesh(); P[o.name] = [H.local(o.matrix_world @ v.co) for v in me.vertices]; e.to_mesh_clear()
 grp = lambda *k: [p for n, v in P.items() if n.startswith(k) for p in v]
@@ -36,6 +36,7 @@ for abd in (0, 6):
             arm = [("cap", sh, q[0], 4.0), ("cap", q[0], q[1], 3.2)]
             best = min([best] + [(round(min(H.sd(p, arm) for p in v[::3]), 1), n) for n, v in P.items() if not n.startswith(skip)])
         print(f"arm back {ang} deg, out {abd} deg: clearance", best)
+if os.environ.get("FRAME"): sys.exit()
 # ---- render
 m = bpy.data.materials.new("Mannequin"); b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
 b.inputs["Base Color"].default_value = (.5, .48, .5, 1); b.inputs["Roughness"].default_value = .75

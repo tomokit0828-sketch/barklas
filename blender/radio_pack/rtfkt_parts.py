@@ -3,6 +3,7 @@ import json, math, os
 from mathutils import Matrix, Vector as V
 from mathutils.geometry import delaunay_2d_cdt
 pi = math.pi
+PIVOTS = []                 # (blade id, side, hinge point, fold-back yaw) for motion.py
 # logo bolt with every point rounded to a ~2 mm radius
 BLADE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "blade_outline.json")))
 
@@ -96,14 +97,17 @@ def tank():
     add("Tank_Fluid", vs, fs, "Tank_Fluid", uv=uv, sharp=180)
     o, X = (0, CY, CZ), (1, 0, 0)
     for nme, a, s in (("Left", x0 - .06, 1), ("Right", x1 + .06, -1)):
+        XF[0] = Matrix.Identity(4)
         lathe(f"Tank_Cap_{nme}", [(a - s * .1, 1.0), (a - s * .1, 1.24), (a - s * .06, 1.27), (a + s * .08, 1.27), (a + s * .12, 1.22), (a + s * .12, 1.0)], o, X, "Paint_Body", 96, .014, True)
         for k in range(26):                     # crenellated teeth
             XF[0] = Matrix.Translation(V((a + s * .2, CY, CZ))) @ Matrix.Rotation(2 * pi * k / 26, 4, "X")
             box(f"Tank_Tooth_{nme}_{k+1:02d}", (.2, .15, .09), (0, 0, 1.17), "Paint_Body", .014)
     XF[0] = Matrix.Identity(4)
     # canisters clustered on the right end, as on the clone capsule
+    lathe("Canister_Hub", [(-.1, 0), (-.1, .84), (-.04, .88), (.04, .88), (.08, .8), (.08, 0)], (3.03, CY, CZ), (1, 0, 0), "Metal_Dark", 48, .015)
+    cans = []
     for i, (a, L, r, tilt) in enumerate(((.5, .85, .25, .30), (1.9, .7, .22, .34), (3.3, .8, .25, .3), (4.6, .62, .2, .36), (5.6, .72, .2, .32))):
-        rad = V((0, math.cos(a), math.sin(a))); ax = (V((1, 0, 0)) + rad * tilt).normalized(); p = V((2.9, CY, CZ)) + rad * .56
+        rad = V((0, math.cos(a), math.sin(a))); ax = (V((1, 0, 0)) + rad * tilt).normalized(); p = V((2.9, CY, CZ)) + rad * .56; cans.append((p, ax))
         lathe(f"Canister_{i+1}", [(0, r * .8), (.12, r * .8), (.14, r * 1.12), (.26, r * 1.12), (.28, r), (L - .12, r), (L - .1, r * 1.08), (L - .02, r * 1.08), (L, r * .95), (L, r * .72), (L - .06, r * .68), (L - .06, 0)],
               p, ax, "Metal_Dark" if i % 2 else "Paint_Body", 36, .01)
         lathe(f"Canister_Glow_{i+1}", [(L - .055, r * .66), (L - .045, 0)], p, ax, "Glow", 28)
@@ -113,6 +117,7 @@ def tank():
         P = [c + V((1.85, 0, 0)) + n * 1.05, c + V((1.95, 0, 0)) + n * 1.36, c + V((2.35, 0, 0)) + n * 1.5, c + V((2.8, 0, 0)) + n * 1.38, c + V((2.92, 0, 0)) + n * 1.12]
         tube(f"Tank_Hose_{i+1}", smooth(P, 10), .075, "Hose_Violet" if i else "Rubber", 14)
         for j in (1, 3): lathe(f"Tank_Hose_Ring_{i+1}{'AB'[j > 1]}", [(-.05, .078), (-.05, .1), (.05, .1), (.05, .078)], P[j], P[j + 1 if j < 4 else j] - P[j - 1], "Chrome", 20, 0, True)
+    return cans
 
 
 # ------------------------------------------------------------ chrome spine and blades
@@ -141,7 +146,7 @@ def spine():
         size = 2.4 - .25 * i
         for s in (-1, 1):
             L = "LR"[s > 0]; rail = TL if s < 0 else TR
-            root = V((rail, FY - .04, z)); F = Matrix.Rotation(-s * math.radians(28), 4, "Z"); o = F.to_3x3() @ V((s, 0, 0))
+            root = V((rail, FY - .04, z)); PIVOTS.append((f"{i+1}{L}", s, root + Matrix.Rotation(-s * math.radians(28), 3, "Z") @ V((s * .32, 0, 0)), 28)); F = Matrix.Rotation(-s * math.radians(28), 4, "Z"); o = F.to_3x3() @ V((s, 0, 0))
             lathe(f"Blade_Clamp_{i+1}{L}", [(-.16, .15), (-.16, .22), (.16, .22), (.16, .15)], (rail, FY, z), (0, 0, 1), "Metal_Dark", 30, .012)
             lathe(f"Blade_Joint_{i+1}{L}", [(-.14, 0), (-.14, .13), (-.08, .16), (.08, .16), (.14, .13), (.14, 0)], root + o * .32, o.cross(V((0, 0, 1))), "Chrome", 28, .01)
             tube(f"Blade_Arm_{i+1}{L}", [root + o * .1, root + o * .32, root + o * .46 + V((0, 0, .12))], [.09, .1, .07], "Metal_Dark", 14)
@@ -157,10 +162,10 @@ def spine():
 def hammer():
     group("Forge_Hammer")
     x, y, Z = 3.02, .45, 10.35
-    lathe("Hammer_Holster", [(5.62, .13), (5.62, .2), (5.7, .24), (6.6, .24), (6.68, .2), (6.68, .13)], (x, y, 0), (0, 0, 1), "Leather_Strap", 32, .01, True)
+    lathe("Hammer_Holster", [(5.62, .15), (5.62, .2), (5.7, .24), (6.6, .24), (6.68, .2), (6.68, .15)], (x, y, 0), (0, 0, 1), "Leather_Strap", 32, .01, True)
     for i, z in enumerate((6.0, 8.3)):
-        lathe(f"Hammer_Clip_{i+1}", [(-.1, .125), (-.1, .19), (.1, .19), (.1, .125)], (x, y, z), (0, 0, 1), "Metal_Bright", 28, .01, True)
-        box(f"Hammer_Clip_Arm_{i+1}", (.46, .1, .14), (x - .33, y, z), "Metal_Dark", .015)
+        lathe(f"Hammer_Clip_{i+1}", [(-.1, .15), (-.1, .2), (.1, .2), (.1, .15)], (x, y, z), (0, 0, 1), "Metal_Bright", 28, .01, True)
+        box(f"Hammer_Clip_Arm_{i+1}", (.36, .1, .14), (x - .37, y, z), "Metal_Dark", .015)
     lathe("Hammer_Handle", [(5.4, 0), (5.4, .1), (5.5, .13), (6.9, .11), (7.0, .13), (7.1, .11), (9.0, .1), (9.05, .15), (9.2, .15), (9.25, .11), (9.4, .11), (9.45, .2), (9.68, .26), (9.72, .22), (9.8, .22)], (x, y, 0), (0, 0, 1), "Metal_Dark", 32)
     lathe("Hammer_Grip", [(7.25, .1), (7.25, .14), (8.0, .145), (8.05, .13), (8.05, .1)], (x, y, 0), (0, 0, 1), "Leather_Grip", 28, 0, True)
     prism("Hammer_Head", rrect(1.05, 1.15, .22, x, Z), y - .42, y + .42, "Paint_Body", .05, "y", 3)

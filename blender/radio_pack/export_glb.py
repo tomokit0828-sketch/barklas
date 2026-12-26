@@ -1,6 +1,8 @@
-"""Bake the procedural materials to one PBR atlas and write a GLB (metres, Y-up).
+"""Bake the procedural materials to one PBR atlas and write an animated GLB (metres, Y-up).
 
   python export_glb.py radio_pack.blend radio_pack.glb [atlas_px]
+
+Parts are merged per joint, so every JNT_* node stays movable and carries its animation clips.
 """
 import os, sys
 import bpy
@@ -10,9 +12,8 @@ src, dst = map(os.path.abspath, sys.argv[1:3])
 SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
 bpy.ops.wm.open_mainfile(filepath=src)
 bpy.ops.preferences.addon_enable(module="cycles")
-sc = bpy.context.scene
+sc = bpy.context.scene; sc.frame_set(1)
 for o in list(bpy.data.collections["Studio"].objects): bpy.data.objects.remove(o)
-objs = [o for o in sc.objects if o.type == "MESH"]
 
 
 def pick(sel):
@@ -21,34 +22,50 @@ def pick(sel):
     bpy.context.view_layer.objects.active = sel[0]
 
 
+objs = [o for o in sc.objects if o.type == "MESH"]
 pick(objs); bpy.ops.object.convert(target="MESH")
 objs = [o for o in sc.objects if o.type == "MESH"]
 is_proc = lambda m: any(n.type == "ATTRIBUTE" for n in m.node_tree.nodes)
-A = [o for o in objs if is_proc(o.data.materials[0])]
-B = [o for o in objs if o not in A]
-pick(A); bpy.ops.object.join(); A = bpy.context.object; A.name = A.data.name = "RadioPack_Textured"
-for o in B:                      # joining drops UVs unless every part has the layer
-    if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")
-pick(B); bpy.ops.object.join(); B = bpy.context.object; B.name = B.data.name = "RadioPack_Details"
+groups = {}                                 # (joint, textured?) -> parts
+for o in objs:
+    groups.setdefault((o.parent.name if o.parent else "", is_proc(o.data.materials[0])), []).append(o)
+    if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")      # joining drops UVs unless every part has them
+    w = o.matrix_world.copy(); o.parent = None; o.matrix_world = w
+A, final = [], []
+for (jn, proc), g in groups.items():
+    pick(g)
+    if len(g) > 1: bpy.ops.object.join()
+    o = bpy.context.object; o.name = o.data.name = (jn[4:] if jn else "Body") + ("" if proc else "_Details")
+    final.append((o, jn))
+    if proc: A.append(o)
 
-pick([A])
-while A.data.uv_layers: A.data.uv_layers.remove(A.data.uv_layers[0])
-A.data.uv_layers.new(name="UVMap")
+for o in A:                                 # fresh UVs, packed together into one atlas
+    while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
+    o.data.uv_layers.new(name="UVMap")
+pick(A)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0006, area_weight=.3)
 bpy.ops.object.mode_set(mode="OBJECT")
+uv = [c for o in A for l in o.data.uv_layers.active.data for c in l.uv]
+print("UV range", min(uv), max(uv), "objects", len(A))
+
+# bake on one merged copy (far faster than object by object); it shares the packed UVs
+copies = []
+for o in A:
+    c = o.copy(); c.data = o.data.copy(); sc.collection.objects.link(c); copies.append(c)
+    o.hide_render = True
+pick(copies); bpy.ops.object.join(); baker = bpy.context.object
 
 img = {}
 for k in ("color", "orm", "normal"):
     im = bpy.data.images.new("RadioPack_" + k, SIZE, SIZE)
     im.colorspace_settings.name = "sRGB" if k == "color" else "Non-Color"
     img[k] = im
-sc.render.engine = "CYCLES"; sc.cycles.use_denoising = False
+sc.render.engine = "CYCLES"; sc.cycles.use_denoising = False; sc.render.use_persistent_data = True
 sc.render.bake.margin = 6
 
-mats = [m for m in A.data.materials]
 setup = []
-for m in mats:
+for m in {m for o in A for m in o.data.materials}:
     nt = m.node_tree; N, L = nt.nodes, nt.links
     b = next(n for n in N if n.type == "BSDF_PRINCIPLED"); out = next(n for n in N if n.type == "OUTPUT_MATERIAL")
     em = N.new("ShaderNodeEmission"); tex = N.new("ShaderNodeTexImage"); N.active = tex
@@ -69,6 +86,8 @@ for k, samples in (("color", 8), ("orm", 8), ("normal", 4)):
     bpy.ops.object.bake(type="NORMAL" if k == "normal" else "EMIT")
     img[k].pack(); print("baked", k, flush=True)
 
+bpy.data.objects.remove(baker)
+for o in A: o.hide_render = False
 m = bpy.data.materials.new("RadioPack_Atlas"); nt = m.node_tree; N, L = nt.nodes, nt.links; N.clear()
 out, b = N.new("ShaderNodeOutputMaterial"), N.new("ShaderNodeBsdfPrincipled"); L.new(b.outputs[0], out.inputs[0])
 t = {}
@@ -77,13 +96,23 @@ sep, nm = N.new("ShaderNodeSeparateColor"), N.new("ShaderNodeNormalMap")
 L.new(t["color"].outputs[0], b.inputs["Base Color"]); L.new(t["orm"].outputs[0], sep.inputs[0])
 L.new(sep.outputs[1], b.inputs["Roughness"]); L.new(sep.outputs[2], b.inputs["Metallic"])
 L.new(t["normal"].outputs[0], nm.inputs["Color"]); L.new(nm.outputs[0], b.inputs["Normal"])
-A.data.materials.clear(); A.data.materials.append(m)
-A.data.polygons.foreach_set("material_index", [0] * len(A.data.polygons))
+for o in A:
+    o.data.materials.clear(); o.data.materials.append(m)
+    o.data.polygons.foreach_set("material_index", [0] * len(o.data.polygons))
 
-for o in (A, B):
-    o.data.transform(Matrix.Scale(sc.unit_settings.scale_length, 4) @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
+# rebuild the joint hierarchy under one root that converts to metres
+root = bpy.data.objects.new("RadioPack", None); sc.collection.objects.link(root)
+for e in [e for e in sc.objects if e.type == "EMPTY" and e is not root and e.parent is None]: e.parent = root
+bpy.context.view_layer.update()
+for o, jn in final:
     if "rest" in o.data.attributes: o.data.attributes.remove(o.data.attributes["rest"])
-pick([A, B])
+    j = bpy.data.objects[jn] if jn else root
+    o.data.transform(j.matrix_world.inverted() @ o.matrix_world); o.parent = j
+    o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = Matrix.Identity(4)
+root.scale = [sc.unit_settings.scale_length] * 3
+bpy.context.view_layer.update()
+pick([root] + [o for o in sc.objects if o is not root and o.type in ("MESH", "EMPTY")])
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_apply=False,
-                          export_image_format="JPEG", export_image_quality=88)
+                          export_image_format="JPEG", export_image_quality=88,
+                          export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=2)
 print("GLB", round(os.path.getsize(dst) / 1e6, 1), "MB")
