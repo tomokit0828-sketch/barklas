@@ -13,6 +13,9 @@ SIZE = int(sys.argv[3]) if len(sys.argv) > 3 else 4096
 bpy.ops.wm.open_mainfile(filepath=src)
 bpy.ops.preferences.addon_enable(module="cycles")
 sc = bpy.context.scene; sc.frame_set(1)
+for o in sc.objects:
+    if o.animation_data:
+        for t in o.animation_data.nla_tracks: t.mute = False          # the Walk clip is muted in the .blend
 for o in list(bpy.data.collections["Studio"].objects): bpy.data.objects.remove(o)
 
 
@@ -88,6 +91,10 @@ for k, samples in (("color", 8), ("orm", 8), ("normal", 4)):
 
 bpy.data.objects.remove(baker)
 for o in A: o.hide_render = False
+mb = bpy.data.materials.get("Membrane")     # plain alpha blending shows in every viewer; transmission does not
+if mb:
+    b = next(n for n in mb.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Transmission Weight"].default_value = 0; b.inputs["IOR"].default_value = 1.5; b.inputs["Alpha"].default_value = .34
 m = bpy.data.materials.new("RadioPack_Atlas"); nt = m.node_tree; N, L = nt.nodes, nt.links; N.clear()
 out, b = N.new("ShaderNodeOutputMaterial"), N.new("ShaderNodeBsdfPrincipled"); L.new(b.outputs[0], out.inputs[0])
 t = {}

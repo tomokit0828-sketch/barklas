@@ -1,4 +1,4 @@
-"""Wearable harness fitted to a 170 cm body.
+"""Wearable harness fitted to a 170 cm body. Dimensions follow published load-carriage studies (see ERGONOMICS.md).
 
 Body space is centimetres: x = sideways, y = forwards from the back pads, z = up from the shoulder top.
 """
@@ -69,17 +69,22 @@ def build(g):
     sternum = []
     for s in (-1, 1):
         L = "LR"[s > 0]
-        G = smooth([(s * 8.5, -2.5, -7.2), (s * 8.6, .8, -5), (s * 9, 5, 0), (s * 9.2, 10.8, 1.5), (s * 9.5, 17, -1.5), (s * 10, 21, -7), (s * 10.5, 23, -14), (s * 12, 22, -21), (s * 14.5, 17.5, -27)], 7)
+        G = smooth([(s * 9.5, -2.5, -7.2), (s * 9.7, .8, -5), (s * 10.1, 5, 0), (s * 10.3, 10.8, 1.5), (s * 10.5, 17, -1.5), (s * 10.7, 20.5, -7), (s * 11.3, 21, -13.5), (s * 12.6, 18.7, -20.5)], 7)
         P = drape(G, 1.0, 12)
-        k = len(P); w = [6.6 if i < k * .8 else 6.6 - 3 * (i / (k - 1) - .8) / .2 for i in range(k)]
-        strap(f"Shoulder_Pad_{L}", P, w, 1.5, "Canvas", 0, 2.7)
+        k = len(P); w = [8.3 if i < k * .8 else 8.3 - 4.3 * (i / (k - 1) - .8) / .2 for i in range(k)]     # 8 cm: lowest shoulder pressure
+        strap(f"Shoulder_Pad_{L}", P, w, 1.5, "Canvas", 0, 3.3)
         strap(f"Shoulder_Webbing_{L}", P[3:], 2.6, .3, "Canvas_Strap", .9)
         e = P[-1]
-        Q = drape(smooth([tuple(e), (s * 16.3, 11.5, -31), (s * 17, 5, -35), (s * 20.2, -.2, -39), (s * 21.7, -5.2, -42)], 8), .6, 6)
+        Q = drape(smooth([tuple(e), tuple(e.lerp(V((s * 16.6, 7.7, -39.5)), .5) + V((s * 1.2, 0, 0))), (s * 16.6, 7.7, -39.5)], 12), .6, 4)   # meets the belt just behind the body midline
         strap(f"Shoulder_Lower_{L}", Q, 2.4, .3, "Canvas_Strap", .1)
         buckle(f"Shoulder_Adjuster_{L}", P[-2], grad(P[-2]), P[-1] - P[-3], 3.4, 4.0, "Metal_Dark")
+        # lateral stay: carries pack weight from the frame rail straight to the hip belt
+        R_ = smooth([(s * 21.6, -4.1, -15), (s * 19.8, -3.2, -22), (s * 17.3, 1.2, -32), (s * 16.8, 6.4, -40.2)], 10)
+        tube(f"Stay_Rod_{L}", [world(q) for q in R_], .055, "Chrome" if "Chrome" in g["MAT"] else "Metal_Bright", 14)
+        lathe(f"Stay_Clamp_{L}", [(-.13, .15), (-.13, .21), (.13, .21), (.13, .15)], world((s * 21.6, -4.1, -15)), (0, 0, 1), "Metal_Dark", 28, .012)
+        lathe(f"Stay_Pivot_{L}", [(-.1, 0), (-.1, .15), (-.06, .19), (.06, .19), (.1, .15), (.1, 0)], world((s * 17, 6.8, -40.4)), (1, 0, 0), "Metal_Bright", 30, .012)
         # load lifter: shoulder crest to the upper crossbar
-        i = min(range(k), key=lambda q: abs(P[q].y - 9)); a = P[i] + grad(P[i]) * 1.0; b = local((CX + s * 1.25, 1.27, 8.62))
+        i = min(range(k), key=lambda q: abs(P[q].y - 9)); a = P[i] + grad(P[i]) * 1.0; b = local((CX + s * 1.25, 1.5, 8.62))
         ribbon(f"Load_Lifter_{L}", [world(a.lerp(b, t / 6)) for t in range(7)], (1, 0, 0), 2.0 / CM, .3 / CM, "Canvas_Strap", bevel=.006)
         i = min(range(k), key=lambda q: abs(P[q].z + 13) + (99 if P[q].y < 12 else 0)); sternum.append(P[i] + grad(P[i]) * 1.1)
     a, b = sternum
@@ -91,11 +96,11 @@ def build(g):
     flat = lambda p: V((p.x / 16.5 ** 2, (p.y - MID) / 10.8 ** 2, 0)).normalized()      # belt stands upright
     for i in range(61):
         a = math.radians(-128 + 256 * i / 60); G.append(V((18.5 * math.sin(a), MID + 12.5 * math.cos(a), z - 1.5 * math.cos(a))))
-    G = [V((-20.5, -1.5, z))] + G + [V((20.5, -1.5, z))]
+    G = [V((-21, -2.5, z))] + G + [V((21, -2.5, z))]
     P = drape(G, 1.7, 14, (.14, .86)); k = len(P); c = k // 3
-    w = lambda i: 8.5 if i < c - 6 else 8.5 - 4 * (i - c + 6) / 6
+    w = lambda i: 10. if i < c - 6 else 10 - 5.5 * (i - c + 6) / 6
     A, B = P[:c + 1], P[k - c - 1:]
-    strap("Hip_Pad_L", A, [w(i) for i in range(len(A))], 1.7, "Canvas", 0, 1.9, flat)
-    strap("Hip_Pad_R", B, [w(len(B) - 1 - i) for i in range(len(B))], 1.7, "Canvas", 0, 1.9, flat)
+    strap("Hip_Pad_L", A, [w(i) for i in range(len(A))], 1.7, "Canvas", 0, 2.1, flat)
+    strap("Hip_Pad_R", B, [w(len(B) - 1 - i) for i in range(len(B))], 1.7, "Canvas", 0, 2.1, flat)
     strap("Hip_Webbing", P[4:-4], 3.6, .3, "Canvas_Strap", 1.0, 0, flat)
     m = k // 2; buckle("Hip_Buckle", P[m] + flat(P[m]) * 1.0, flat(P[m]), V((1, 0, 0)), 8.0, 5.2, "Paint_Body")

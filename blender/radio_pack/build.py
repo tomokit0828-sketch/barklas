@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, motion
+import textures, textures_rtfkt, rtfkt_parts, harness, membrane, motion
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -203,6 +203,9 @@ TEX = os.path.join(OUT, "textures")
 if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
+    plain("Bone", "9c22ff", 0, .42, .2, .9); plain("Hub", "a77bff", 0, .35, .4); plain("Carbon", "0d0b12", .3, .38, .6)
+    plain("Membrane", "d9cbff", 0, .22, .8); b_ = next(n for n in bpy.data.materials["Membrane"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b_.inputs["Transmission Weight"].default_value = .92; b_.inputs["IOR"].default_value = 1.25
     picture("Tank_Fluid", tex["tank"], 1.1, .3, .15); picture("Vial_Panel", tex["vial"], 1., .35, .1)
 else:
     scr_png, lens_png = textures.make(TEX)
@@ -647,8 +650,8 @@ tube("Cord_To_Handset", smooth([(1.6, -1.3, 5.66), (1.85, -1.42, 5.66), (2.25, -
 
 # ================================================================== FRAME
 group("Frame")
-FY = 1.22
-TL, TR, TB = -2.98, 2.78, .55
+FY = 1.45
+TL, TR, TB = -2.98, 2.78, .02
 tube("Frame_Tube", fillet([(TL, FY, TB), (TL, FY, 9.36), (-1.2, FY, 9.36), (-.6, FY, 9.14), (.95, FY, 9.14), (1.35, FY, 9.36), (TR, FY, 9.36), (TR, FY, TB)],
                           .55, 10, True), .15, "Metal_Tube", 24, True)
 hnd = fillet([(-1.25, FY, 9.36), (-.88, .85, 10.02), (1.36, .85, 10.02), (1.62, FY, 9.36)], .3, 10)
@@ -660,7 +663,7 @@ for i, (x, z) in enumerate(((TL, 7.95), (TL, 6.0), (TL, 1.15), (TR, 7.95), (TR, 
     lathe(f"Frame_Collar_{i+1}", [(-.3 if big else -.1, .15), (-.3 if big else -.1, .185), (.3 if big else .1, .185), (.3 if big else .1, .15)],
           (x, FY, z), (0, 0, 1), "Metal_Bright" if big else "Canvas_Strap", 28, .01)
     sx = 1 if x < 0 else -1
-    if z > 5: box(f"Frame_Bracket_{i+1}", (.5, .06, .24), (x + sx * .32, FY - .24, z), "Metal_Dark", .015)
+    if z > 5: box(f"Frame_Bracket_{i+1}", (.5, .06, .24), (x + sx * .32, .98, z), "Metal_Dark", .015)
 for i, z in enumerate((2.6, 5.6, 8.6)):
     tube(f"Frame_Crossbar_{i+1}", [(TL, FY, z), (TR, FY, z)], .09, "Metal_Tube", 16)
 
@@ -685,7 +688,7 @@ tube("Radio_Cable", smooth([(-1.75, -1.0, 5.82), (-1.7, -1.08, 5.66), (-1.5, -1.
 # ================================================================== MAIN BAG
 group("Bag")
 BW = 2.35                                    # half width
-softbox("Bag_Body", (2 * BW, 2.2, 3.3), (0, -.08, 3.72), .42, "Canvas", (.05, .14, .06), .035, clear=(-.04, 1.28, 1.33))
+softbox("Bag_Body", (2 * BW, 2.0, 3.3), (0, -.18, 3.72), .42, "Canvas", (.05, .14, .06), .035, clear=(-.04, 1.28, 1.33))
 prof = fillet([(0, .85, 5.46), (0, -1.27, 5.46), (0, -1.27, 3.05)], .5, 12)
 PL = [0.]
 for a, b in zip(prof, prof[1:]): PL.append(PL[-1] + (b - a).length)
@@ -750,6 +753,10 @@ for i, x0 in enumerate(SXS):
 
 # printed between the two straps, following the flap's bulge and creases
 logo("Logo_Bag", lambda u, v, t: flap(-.175 + u * 1.42, FL - 1.33 - v * 1.42, .046 + .016 * t), "Print_White")
+
+if RT:                                       # the RTFKT edition swaps the canvas flap for the membrane cover
+    for o in [o for o in COL["Bag"].objects if o.name.startswith(("Bag_Flap", "Flap_", "Logo_Bag"))]: bpy.data.objects.remove(o)
+    membrane.build(globals())
 
 # wide belts that carry the cylinder
 CZ, CY, CR = 1.28, -.04, 1.28
@@ -907,8 +914,8 @@ for i, a in enumerate((-1.95, -2.45, 2.0)):       # square studs
 group("Back_Harness")
 # padded back panel, split down the middle so nothing hard can touch the wearer's spine
 for i, z in enumerate((2.2, 3.5, 4.8, 6.1, 7.4)):
-    for L, x in (("L", -1.765), ("R", 1.565)):
-        softbox(f"Back_Pad_{i+1}{L}", (2.33, .6, 1.22), (x, 1.62, z), .2, "Canvas_Strap", (0, .09, 0), .03, 14)
+    for L, x in (("L", -1.8), ("R", 1.6)):       # 11 cm air channel over the spine, 2.6 cm vents between rows
+        softbox(f"Back_Pad_{i+1}{L}", (1.9, .52, .96), (x, 1.66, z), .2, "Canvas_Strap", (0, .09, 0), .03, 14)
 harness.build(globals())
 
 if RT:
@@ -918,9 +925,26 @@ if RT:
     for i, z in enumerate((3.12, 4.62)):
         ribbon(f"Vial_Strap_{i+1}", fillet([(2.43, -1.06, z), (2.55, -1.19, z), (3.21, -1.19, z), (3.4, -1.06, z), (3.4, -.24, z), (2.43, -.24, z)], .08, 5, True), (0, 0, 1), .16, .045, "Leather_Strap", closed=True)
     for i, z in enumerate((3.12, 4.62)):     # drawer runners, hidden in the rack until the vial slides out
-        for j, x in enumerate((2.55, 3.21)): tube(f"Vial_Slide_{i * 2 + j + 1}", [(x, -.26, z), (x, .7, z)], .035, "Chrome", 12)
+        for j, x in enumerate((2.55, 3.17)): tube(f"Vial_Slide_{i * 2 + j + 1}", [(x, -.26, z), (x, .7, z)], .035, "Chrome", 12)
     CUR[0] = COL["Cylinder"]; CANS = rtfkt_parts.tank()
-    rtfkt_parts.spine(); rtfkt_parts.hammer()
+    rtfkt_parts.spine()
+    # sprung load carriage: the whole payload rides on two guide rods and hangs from long elastic cords
+    group("Suspension")
+    for L, s in (("L", -1), ("R", 1)):
+        x = -.1 + s * 2.2
+        tube(f"Guide_Rod_{L}", [(x, 1.2, 2.55), (x, 1.2, 8.65)], .05, "Chrome", 16)
+        for j, z in enumerate((2.6, 8.6)): box(f"Guide_Block_{L}{j+1}", (.3, .34, .22), (x, 1.32, z), "Metal_Dark", .03)
+        for j, z in enumerate((3.5, 7.7)):
+            lathe(f"Slider_Bearing_{L}{j+1}", [(-.2, .055), (-.2, .12), (.2, .12), (.2, .055)], (x, 1.2, z), (0, 0, 1), "Metal_Bright", 24, .01)
+            box(f"Slider_Plate_{L}{j+1}", (.5, .06, .3), (x, 1.03, z), "Metal_Dark", .015)
+        for j, d in enumerate((-.24, .24)):
+            tube(f"Elastic_Cord_{L}{j+1}", [(x + d, 1.2, 3.52), (x + d, 1.2, 8.5)], .036, "Hose_Violet", 12)
+            lathe(f"Cord_Anchor_{L}{j+1}", [(-.06, 0), (-.06, .07), (.06, .07), (.06, 0)], (x + d, 1.2, 8.54), (0, 0, 1), "Metal_Bright", 20, .01)
+        c = -.1 + s * 1.2                      # hot-swap battery: the densest item sits high and against the back
+        box(f"Power_Cell_{L}", (1.15, .2, 2.5), (c, 1.07, 7.35), "Paint_Body", .05, 3)
+        box(f"Power_Cell_Latch_{L}", (.4, .05, .12), (c, 1.19, 8.42), "Metal_Bright", .012)
+    lathe("Suspension_Lock_Hub", [(-.1, 0), (-.1, .13), (.1, .13), (.1, 0)], (2.3, 1.36, 4.7), (0, 1, 0), "Metal_Bright", 24, .012)
+    box("Suspension_Lock_Lever", (.1, .1, .62), (2.3, 1.5, 4.96), "Paint_Body", .03)
 
 # ------------------------------------------------------------------ studio
 model = [o for c_ in COL.values() for o in c_.objects]

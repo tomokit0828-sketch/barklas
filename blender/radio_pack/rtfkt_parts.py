@@ -135,7 +135,7 @@ def spine():
         if i < n - 1: lathe(f"Spine_Disc_{i+1}", [(-.09, r * .72), (-.09, r * .82), (.09, r * .82), (.09, r * .72)], (sx, sy, z - .36), (0, 0, 1), "Black", 32, .01, True)
     for s in (-1, 1):
         L = "LR"[s > 0]
-        P = [(sx + s * (.41 + .035 * math.sin(k * 1.9)), sy - .05 + .04 * math.cos(k * 1.9), 8.2 - k * .42) for k in range(16)]
+        P = [(sx + s * (.53 + .02 * math.sin(k * 1.9)), sy + .05 + .04 * math.cos(k * 1.9), 8.2 - k * .42) for k in range(16)]
         tube(f"Spine_Hose_{L}", smooth(P, 6), .06, "Hose_Violet" if s > 0 else "Rubber", 12)
     tip = [(1.62, .2)]
     for i in range(5):
@@ -156,24 +156,3 @@ def spine():
             if i < 2:
                 P = [root + o * .2 + V((0, 0, -.12)), root + o * .34 + V((0, 0, -.4)), root + o * .3 + V((0, 0, -.95)), root + o * .2 + V((0, 0, -1.28))]
                 tube(f"Blade_Hose_{i+1}{L}", smooth(P, 8), .05, "Hose_Violet" if i % 2 else "Rubber", 12)
-
-
-# ------------------------------------------------------------ forging hammer
-def hammer():
-    group("Forge_Hammer")
-    x, y, Z = 3.02, .45, 10.35
-    lathe("Hammer_Holster", [(5.62, .15), (5.62, .2), (5.7, .24), (6.6, .24), (6.68, .2), (6.68, .15)], (x, y, 0), (0, 0, 1), "Leather_Strap", 32, .01, True)
-    for i, z in enumerate((6.0, 8.3)):
-        lathe(f"Hammer_Clip_{i+1}", [(-.1, .15), (-.1, .2), (.1, .2), (.1, .15)], (x, y, z), (0, 0, 1), "Metal_Bright", 28, .01, True)
-        box(f"Hammer_Clip_Arm_{i+1}", (.36, .1, .14), (x - .37, y, z), "Metal_Dark", .015)
-    lathe("Hammer_Handle", [(5.4, 0), (5.4, .1), (5.5, .13), (6.9, .11), (7.0, .13), (7.1, .11), (9.0, .1), (9.05, .15), (9.2, .15), (9.25, .11), (9.4, .11), (9.45, .2), (9.68, .26), (9.72, .22), (9.8, .22)], (x, y, 0), (0, 0, 1), "Metal_Dark", 32)
-    lathe("Hammer_Grip", [(7.25, .1), (7.25, .14), (8.0, .145), (8.05, .13), (8.05, .1)], (x, y, 0), (0, 0, 1), "Leather_Grip", 28, 0, True)
-    prism("Hammer_Head", rrect(1.05, 1.15, .22, x, Z), y - .42, y + .42, "Paint_Body", .05, "y", 3)
-    prism("Hammer_Neck", rrect(1.5, .72, .05, x, Z), y - .3, y + .3, "Metal_Dark", .03, "y")
-    lathe("Hammer_Face", [(.72, .2), (.72, .56), (.78, .62), (.98, .62), (1.02, .58), (1.02, 0)], (x, y, Z), (1, 0, 0), "Chrome", 8, .02)
-    for i, (a, r) in enumerate(((-.66, .52), (-.8, .45), (-.94, .37))):
-        lathe(f"Hammer_Heel_{i+1}", [(a - .05, 0), (a - .05, r), (a + .05, r + .03), (a + .05, 0)], (x, y, Z), (1, 0, 0), "Chrome" if i % 2 == 0 else "Metal_Dark", 8, .012)
-    for nme, s in (("Front", -1), ("Back", 1)):
-        lathe(f"Hammer_Emblem_{nme}", [(.4, .36), (.46, .36), (.46, .31), (.435, .31), (.435, 0)], (x, y, Z), (0, s, 0), "Metal_Dark", 48, .008)
-        M = Matrix.Translation(V((x, y + s * .45, Z))) @ Matrix(((-s, 0, 0, 0), (0, 0, s, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-        bolt(f"Hammer_Bolt_{nme}", M, .56, .05, "Glow")

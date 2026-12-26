@@ -1,9 +1,10 @@
 """Joints and animation. Every joint is an empty named JNT_*; parts are parented to it, so it can also be posed by hand.
 
-Three clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same joint:
-  Deploy    wings, antenna, display, vial drawer, lens, hammer, fins, handset
-  Idle      tank rings, canister carousel and pumps, spine ripple, drill tip, lens iris   (seamless loop)
-  Controls  keys, rockers, toggles, square buttons, carry handle
+Four clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same joint:
+  Deploy    wings, antenna, display, vial drawer, lens, fins, handset
+  Idle      tank rings, canister carousel and pumps, spine ripple, drill tip, lens iris, membrane cells   (seamless loop)
+  Walk      sprung load carriage at 5.6 km/h, 15 steps in 8 s (muted in the .blend: unmute the Walk tracks to see it)
+  Controls  keys, rockers, toggles, square buttons, carry handle, quick-release hub
 Frame 1 is the compact pose used for wearing; frame DEPLOYED is fully open.
 """
 import math, re
@@ -12,13 +13,23 @@ from mathutils import Euler, Matrix, Vector as V
 
 FPS, END, DEPLOYED = 30, 241, 120
 R = math.radians
+SWAY = .55                   # payload travel relative to the frame, half amplitude (4.1 cm)
 JOINTS = {}
+
+
+FIXED = ("Frame", "Back_Harness", "Mech_Spine")            # worn by the user; everything else is sprung payload
+
+
+def payload(o):
+    c = o.users_collection[0].name
+    return o.name.startswith(("Slider", "Power_Cell", "Frame_Bracket")) or c not in FIXED + ("Suspension",)
 
 
 def joint(name, pattern, pivot, clip, keys, rot=None, parent=None, size=.25, linear=False):
     """keys: [(frame, (x, y, z) slide, (rx, ry, rz) degrees)] in the joint's own axes (`rot` = 3x3 orientation)."""
     objs = [o for o in bpy.data.objects if o.type == "MESH" and re.fullmatch(pattern, o.name)]
     if not objs: return None
+    if not parent and "Suspension" in JOINTS and payload(objs[0]): parent = "Suspension"
     bpy.context.view_layer.update()
     B = Matrix.Translation(pivot) @ (rot.to_4x4() if rot else Matrix.Identity(4))
     # an outer, fixed mount keeps the animated channels clean (all zero = as modelled)
@@ -42,7 +53,8 @@ def bake_keys():
         lin = all(k[2][i] in (0, 360, 720, -360, -720) for k in keys for i in range(3)) and any(abs(k[2][i]) >= 360 for k in keys for i in range(3))
         bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR" if lin else "BEZIER"
         use_l = any(any(k[1]) for k in keys); use_r = any(any(k[2]) for k in keys)
-        for f, l, r in keys:
+        for f, l, r, *sc in keys:
+            if sc: e.scale = (1, 1, sc[0]); e.keyframe_insert("scale", frame=f)
             e.location = l; e.rotation_euler = [R(a) for a in r]
             if use_l: e.keyframe_insert("location", frame=f)
             if use_r: e.keyframe_insert("rotation_euler", frame=f)
@@ -50,6 +62,7 @@ def bake_keys():
         ad.action = None
         tr = ad.nla_tracks.new(); tr.name = clip; st = tr.strips.new(clip, 1, act)
         if st.action_slot is None: st.action_slot = slot
+        if clip == "Walk": tr.mute = True; e.location = e.rotation_euler = (0, 0, 0); e.scale = (1, 1, 1)
     bpy.context.preferences.edit.keyframe_new_interpolation_type = "BEZIER"
 
 
@@ -61,6 +74,11 @@ def out_back(a, b, c, d, loc=O, rot=O):
     return [(1, O, O), (a, O, O), (b, loc, rot), (c, loc, rot), (d, O, O), (END, O, O)]
 
 
+def shut(keys, rot):
+    """closed pose differs from the modelled one: the part folds flat for wearing"""
+    return [(f, l, rot if r == O and l == O else r) for f, l, r in keys]
+
+
 def build(PANEL, parts, scene, hard):
     """`parts` = module constants (blade roots etc.), `hard` = build.py helpers for the extra hinge hardware."""
     global COL, POSES
@@ -69,12 +87,24 @@ def build(PANEL, parts, scene, hard):
     P3 = PANEL.to_3x3(); pp = lambda x, y, z=0.: PANEL @ V((x, y, z))
     CY, CZ = hard["CY"], hard["CZ"]
 
+    # ---------------------------------------------------------------- Walk (relative travel from ergonomics.py)
+    wave = [(f, SWAY * math.sin(2 * math.pi * (f - 1) / 16)) for f in range(1, END + 1, 4)]
+    joint("Suspension", r"Slider_.*", (-.1, 1.2, 5.6), "Walk", [(f, (0, 0, h), O) for f, h in wave])
+    for L in "LR":
+        for j in "12":
+            o = bpy.data.objects[f"Elastic_Cord_{L}{j}"]; top, low = 8.5, 3.52
+            joint(f"Cord_{L}{j}", o.name, (o.location.x, 1.2, top), "Walk", [(f, O, O, (top - low - h) / (top - low)) for f, h in wave])
+    joint("Suspension_Lock", r"Suspension_Lock_Lever", (2.3, 1.5, 4.7), "Walk", [(1, O, (0, 90, 0)), (END, O, (0, 90, 0))])
     # ---------------------------------------------------------------- Deploy
     for i, (L, s, piv, yaw) in enumerate(parts):
-        n = i // 2; a = 10 + n * 8
+        n = i // 2; op = (0, s * (24 - 9 * n), s * yaw)
+        if n == 0:                              # top pair waits for the handset to clear, drops, then swings out
+            up, dn = (0, -s * 55, -s * 70), (0, -s * 8, -s * 70)
+            ks = [(1, O, up), (66, O, up), (80, O, dn), (100, O, op), (136, O, op), (152, O, dn), (165, O, up), (END, O, up)]
+        else: ks = shut(out_back(26 - n * 8, 62 - n * 8, 168 + n * 6, 200 + n * 6, rot=op), (0, -s * 20, -s * 62))
         # swing off the frame, then fan out: axes are world-vertical yaw and the blade's own hinge
         joint(f"Blade_{L}", rf"Blade_(Joint_)?{L}", piv, "Deploy",
-              out_back(a, a + 38, 168 - n * 6, 206 - n * 4, rot=(0, s * (24 - 9 * n), s * yaw)), Matrix.Rotation(-s * R(yaw), 3, "Z"))
+              ks, Matrix.Rotation(-s * R(yaw), 3, "Z"))
     # antenna: retracted at frame 1, three nested tubes
     for k, (nme, d) in enumerate((("Lower", 1.9), ("Middle", 3.8), ("Upper", 5.5))):
         dn = (0, 0, -d)
@@ -83,11 +113,9 @@ def build(PANEL, parts, scene, hard):
     joint("Display_Tilt", r"Display_(Housing|Bezel|Screen|Hood|Hinge|Strut_\d)", pp(.34, 3.2, .0), "Deploy", out_back(30, 62, 172, 204, rot=(-13, 0, 0)), P3)
     for i in range(5):
         joint(f"Fin_{i+1}", rf"Heatsink_Fin_{i+1}", pp(-2.4 + i * .275, 1.6), "Deploy", out_back(24 + i * 6, 44 + i * 6, 150 + i * 6, 172 + i * 6, loc=(0, 0, .17)), P3)
-    joint("Vial_Drawer", r"Vial_Strap_\d|Vial_Slide_\d", (2.88, -.72, 2.6), "Deploy", out_back(48, 82, 166, 200, loc=(0, -.8, .035)))
+    joint("Vial_Drawer", r"Vial_Strap_\d|Vial_Slide_\d", (2.88, -.72, 2.6), "Deploy", out_back(48, 82, 166, 200, loc=(.03, -.8, .035)))
     joint("Vial_Spin", r"Vial_VOID.*", (2.88, -.72, 4.0), "Deploy", [(1, O, O), (82, O, O), (124, O, (0, 0, 360)), (END, O, (0, 0, 360))], parent="Vial_Drawer")
     joint("Lens_Zoom", r"Lens_(Barrel|Inner)", (-3.1, CY, CZ), "Deploy", out_back(36, 70, 160, 192, loc=(-.26, 0, 0)))
-    joint("Hammer", r"Hammer_(Handle|Grip|Head|Neck|Face|Heel_\d|Emblem_.*|Bolt_.*)", (3.02, .45, 9.6), "Deploy",
-          [(1, O, O), (52, O, O), (84, (0, 0, .95), O), (128, (0, 0, .95), (0, 0, 360)), (160, (0, 0, .95), (0, 0, 360)), (196, O, (0, 0, 360)), (END, O, (0, 0, 360))])
     joint("Handset", r"Handset_(Body|Earpiece|Mouthpiece)", (2.8, -.98, 5.92), "Deploy", [(1, O, O), (50, O, O), (66, (.04, -.3, .12), O), (90, (.14, -.3, .12), (0, 10, 0)), (150, (.14, -.3, .12), (0, 10, 0)), (172, (.04, -.3, .12), O), (188, O, O), (END, O, O)])
 
     # ---------------------------------------------------------------- Idle (start == end)
@@ -102,17 +130,23 @@ def build(PANEL, parts, scene, hard):
               [(1, O, O), (1 + ph, O, O)][: 1 if ph == 0 else 2] + [q for c in range(3) for q in ((21 + ph + c * 60, up, O), (41 + ph + c * 60, O, O))] + [(END, O, O)],
               ax.to_track_quat("Z", "Y").to_matrix(), parent="Canister_Carousel")
     for i in range(9):
-        ks = [(f, O, (0, 0, 5 * (math.sin(2 * math.pi * (f - 1) / 80 - i * .7)))) for f in range(1, END + 1, 10)]
+        ks = [(f, O, (0, 0, 4 * (math.sin(2 * math.pi * (f - 1) / 80 - i * .7)))) for f in range(1, END + 1, 10)]
         joint(f"Vertebra_{i+1}", rf"Vertebra_(Wing_|Bolt_)?{i+1}[LRAB]?", (-.1, 1.36, 8.05 - i * .72), "Idle", ks)
     joint("Spine_Drill", r"Spine_Tip", (-.1, 1.36, 1.2), "Idle", spin(2, 2))
 
+    F3 = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))                   # z axis pointing out of the front cover
+    for i, n in enumerate(("Upper_L", "Upper_R", "Lower_L", "Lower_R")):    # inflated cells breathe
+        joint(f"Cell_{n}", rf"Membrane_{n}|Membrane_(Weld|Slot)_{n}[AB]?" + ("|Membrane_Logo" if n == "Lower_L" else ""), (-.03, -1.47, 3.8), "Idle",
+              [(f, O, O, 1.08 - .08 * math.cos(2 * math.pi * (f - 1) / 80)) for f in range(1, END + 1, 10)], F3)
+
     # ---------------------------------------------------------------- Controls
+    joint("Quick_Release", r"Hub_.*", (-.03, -1.47, 3.8), "Controls", [(1, O, O), (60, O, O), (72, (0, 0, .06), (0, 0, 60)), (150, (0, 0, .06), (0, 0, 60)), (164, O, O), (END, O, O)], F3)
     def press(name, pat, x, y, frames, d=.055):
         ks = [(1, O, O)]
         for f in frames: ks += [(f, O, O), (f + 4, (0, 0, -d), O), (f + 10, O, O)]
         joint(name, pat, pp(x, y, .1), "Controls", ks + [(END, O, O)], P3, size=.12)
     for i in range(4): press(f"Key_{i+1}", rf"Key_{i+1}", .30 + (i - 1.5) * .31, 1.18, (14 + i * 9, 70 + (i * 23) % 40, 180 + i * 7))
-    for i, (n, y) in enumerate((("Blue", 2.62), ("Red", 2.31))): press(f"Button_{n}", rf"Square_Button_{n}", 2.27, y, (30 + i * 60, 140 + i * 50), .045)
+    for i, (n, y) in enumerate((("Blue", 2.62), ("Red", 2.31))): press(f"Button_{n}", rf"Square_Button_{n}", 2.27, y, (30 + i * 60, 140 + i * 50), .035)
     for i in range(4):
         a = -13 if i % 2 else 13; f = 24 + i * 14
         joint(f"Rocker_{i+1}", rf"Rocker_{i+1}", pp(1.97 + (i - 1.5) * .215, 1.72, .08), "Controls",
@@ -124,6 +158,9 @@ def build(PANEL, parts, scene, hard):
               [(1, O, O), (f, O, O), (f + 4, O, (a, 0, 0)), (f + 120, O, (a, 0, 0)), (f + 124, O, O), (END, O, O)], P3, size=.12)
     joint("Handle_Fold", r"Handle_(Tube|Grip|Pivot_\d)", (0, hard["FY"], 9.36), "Controls", out_back(90, 116, 150, 180, rot=(50, 0, 0)))
 
+    J = JOINTS["Suspension"]                    # the rest of the payload
+    for o in [o for c in bpy.data.collections if c.name not in ("Studio", "Joints") for o in c.objects]:
+        if o.parent is None and payload(o): o.parent = J; o.matrix_parent_inverse = J.matrix_world.inverted()
     bake_keys()
     scene.render.fps = FPS; scene.frame_start, scene.frame_end = 1, END - 1; scene.frame_set(1)
     return len(JOINTS)
