@@ -6,9 +6,10 @@
 1 Blender unit = 10 cm.  X = right, -Y = front, Z = up.
 Every part is its own named object; hard-surface parts keep live Bevel modifiers.
 """
-import argparse, math, os, random, sys
+import argparse, json, math, os, random, sys
 import bpy, bmesh
 from mathutils import Matrix, Vector, noise
+from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -16,9 +17,10 @@ import textures
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
+ap.add_argument("--theme", choices=("purple", "olive"), default="purple")
 ap.add_argument("--samples", type=int, default=128)
 ap.add_argument("--scale", type=int, default=100)
-ap.add_argument("--views", default="photo,front,detail,back")
+ap.add_argument("--views", default="photo,front,detail,logo,back")
 ap.add_argument("--no-render", action="store_true")
 args = ap.parse_args()
 OUT = os.path.abspath(args.out)
@@ -31,6 +33,19 @@ scene.unit_settings.scale_length = 0.1
 
 # ------------------------------------------------------------------ materials
 MAT = {}
+# colour overrides per material; "olive" is the reference photo's own colouring
+THEME = {} if args.theme == "olive" else {
+    "Paint_Body": ("4b0a9c", "380676", "b9a6e0"), "Paint_White": ("e6e2f0", "d2cce2", "6a4f9c"),
+    "Metal_Fin": ("26242b", "19181d", "b8b2c6"), "Metal_Tube": ("35333b", "201f25", "b4b0be"),
+    "Metal_Dark": ("29272f", "1b1a20", "bdb6cc"), "Metal_Box": ("2e2c35", "1e1d23", "b4aec2"),
+    "Metal_Bright": ("8f8b9b", "5f5c69", "dcd8e6"),
+    "Canvas": ("232127", "1a181e", "0e0d11"), "Canvas_Strap": ("4a0c90", "390872", "1c0546"),
+    "Leather_Grip": ("430c84", "340868", "180539"), "Leather_Strap": ("4a0c90", "390872", "1a0540"),
+    "Print_White": ("ece9f2", "dcd7e6", "b3aac4"),
+    "Piping": ("5a14b0",), "Thread": ("9a7ad6",), "Brass": ("6b3fd0",), "Recess": ("0b0810",),
+    "Rubber": ("1c1b1f",), "White_Plastic": ("cfcad9",), "Red_Plastic": ("8a22f0",), "Blue_Plastic": ("d9d4e6",),
+    "Red_LED": ("9a2cff",), "Blue_LED": ("e4dcff",),
+}
 
 
 def lin(h):
@@ -50,6 +65,7 @@ def new_mat(name):
 
 
 def plain(name, col, metal=0., rough=.5, coat=0., emit=0.):
+    col, = THEME.get(name, (col,))
     m, nt, b = new_mat(name)
     b.inputs["Base Color"].default_value = lin(col)
     b.inputs["Metallic"].default_value = metal
@@ -122,6 +138,7 @@ class G:
 def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.03,
          grain=(1, 1, 1)):
     """Painted / oxidised metal with bright chipped edges and scratches."""
+    col, col2, edge_col = THEME.get(name, (col, col2, edge_col))
     m, nt, b = new_mat(name); g = G(nt)
     blot = g.ramp(g.noise(1.6, 8), .38, .66)
     c = g.mix(blot, lin(col), lin(col2))
@@ -145,6 +162,7 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
 
 def cloth(name, col, col2, stain, weave=60., rough=.88, depth=.35):
     """Waxed canvas: diagonal twill, faded patches, dark stains."""
+    col, col2, stain = THEME.get(name, (col, col2, stain))
     m, nt, b = new_mat(name); g = G(nt)
     sep = g.n("ShaderNodeSeparateXYZ"); g.put(sep.inputs[0], g.pos)
     x, y, z = sep.outputs
@@ -175,8 +193,8 @@ def picture(name, path, strength):
     b.inputs["Coat Roughness"].default_value = .06
 
 
-scr_png, lens_png = textures.make(os.path.join(OUT, "textures"))
-worn("Paint_Olive", "3b3f2f", "2e3226", "b4b5a8", 0., .5, .7, .75, .03)
+scr_png, lens_png = textures.make(os.path.join(OUT, "textures"), args.theme)
+worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", 0., .5, .7, .75, .03)
 worn("Metal_Fin", "6c6b70", "545358", "e0e0e0", .65, .42, .8, .8, .025)
 worn("Metal_Tube", "a2a3a5", "6c6c6f", "d8d8d8", .95, .28, .3, .5, .02)
 worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .6, .4, .85, .4, .035)
@@ -185,7 +203,9 @@ worn("Metal_Bright", "b9babb", "8d8e90", "f0f0f0", .95, .28, .5, .3, .02)
 cloth("Canvas", "4f3e39", "40322d", "251d1a")
 cloth("Canvas_Strap", "45362f", "3a2d28", "1d1613", 70)
 cloth("Leather_Grip", "3a2c26", "2e231f", "1a1412", 0, .6, .8)
-cloth("Leather_Brown", "4e3329", "402a22", "261813", 0, .62, .15)
+cloth("Leather_Strap", "4e3329", "402a22", "261813", 0, .62, .15)
+cloth("Print_White", "dedad2", "cbc6bd", "a89f95", 60, .8, .2)
+worn("Paint_White", "d9d8d0", "bdbcb2", "77786c", 0., .5, .3, .5, .01)
 plain("Piping", "2a2523", 0, .8)
 plain("Thread", "6f6656", 0, .9)
 plain("Brass", "b08a45", .9, .38)
@@ -396,6 +416,40 @@ def stitches(name, path, step=.085, r=.011):
     return add(name, vs, fs, "Thread")
 
 
+def inside(p, poly):
+    r = False
+    for a, b in zip(poly, poly[-1:] + poly[:-1]):
+        if (a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]: r = not r
+    return r
+
+
+LOGO = json.load(open(os.path.join(HERE, "logo_outline.json")))     # unit-width outlines
+
+
+def logo(name, place, mat, cell=.04, parts=None):
+    """Print the logo on any surface; place(u, v, top) maps logo space to 3-D."""
+    solid = [c for c in LOGO if not any(o is not c and inside(c[0], o) for o in LOGO)]
+    bm = bmesh.new()
+    for c in solid[:parts]:
+        loops = [c] + [h for h in LOGO if h is not c and inside(h[0], c)]
+        flat = [p for l in loops for p in l]
+        vs = [bm.verts.new((*p, 0)) for p in flat]
+        for t in tessellate_polygon([[V((*p, 0)) for p in l] for l in loops]):
+            bm.faces.new([vs[i] for i in t])
+    for ax in (0, 1):                       # cut into a grid so it can follow curvature
+        k = -.5
+        while k < .5:
+            co = V(); co[ax] = k + .0007; no = V(); no[ax] = 1
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+            k += cell
+    bm.verts.index_update(); n = len(bm.verts)
+    vs = [place(v.co.x, v.co.y, t) for t in (0, 1) for v in bm.verts]
+    fs = [[v.index + n * t for v in f.verts] for t in (0, 1) for f in bm.faces]
+    fs += [(e.verts[0].index, e.verts[1].index, e.verts[1].index + n, e.verts[0].index + n) for e in bm.edges if e.is_boundary]
+    bm.free()
+    return add(name, vs, fs, mat, sharp=50)
+
+
 def crumple(p, amp, f=1.3):
     return amp * noise.fractal(V(p) * f, .9, 2., 4)
 
@@ -436,9 +490,9 @@ def screw(name, p, n, r=.05, mat="Metal_Bright"):
 group("Radio")
 Z0, Z1, YB, YT, YK = 5.78, 9.08, -1.2, -.72, .95      # bottom/top z, front y bottom/top, back y
 slope = math.atan2(YT - YB, Z1 - Z0)
-prism("Radio_Body", [(YB, Z0), (YT, Z1), (YK, Z1), (YK, Z0)], -1.12, 2.5, "Paint_Olive", .045, "x", 3)
+prism("Radio_Body", [(YB, Z0), (YT, Z1), (YK, Z1), (YK, Z0)], -1.12, 2.5, "Paint_Body", .045, "x", 3)
 prism("Radio_Body_Left", [(YB + .2, Z0 + .02), (YT + .2, Z1 - .02), (YK, Z1 - .02), (YK, Z0 + .02)],
-      -2.5, -1.12, "Paint_Olive", .03, "x")
+      -2.5, -1.12, "Paint_Body", .03, "x")
 prism("Heatsink_Recess", [(YB + .16, Z0 + .06), (YT + .16, Z1 - .06), (YT + .3, Z1 - .06), (YB + .3, Z0 + .06)],
       -2.44, -1.14, "Recess", 0, "x")
 for i in range(5):
@@ -490,10 +544,10 @@ prism("Keys_Plate", rrect(1.36, .56, (.0, .0, .09, .09), SX - .04, 1.24), 0, .06
 for i in range(4):
     x = SX - .04 + (i - 1.5) * .31
     prism(f"Key_Frame_{i+1}", rrect(.27, .27, .03, x, 1.18), .05, .08, "Black", .008)
-    prism(f"Key_Red_{i+1}", rrect(.22, .22, .025, x, 1.18), .07, .16, "Red_Plastic", .02)
+    prism(f"Key_{i+1}", rrect(.22, .22, .025, x, 1.18), .07, .16, "Red_Plastic", .02)
 
 # --- right-hand control cluster
-prism("Control_Plate", rrect(1.02, 1.5, .05, 1.97, 2.08), 0, .06, "Paint_Olive", .015)
+prism("Control_Plate", rrect(1.02, 1.5, .05, 1.97, 2.08), 0, .06, "Paint_Body", .015)
 frame("Control_Rim", rrect(1.06, 1.54, .06, 1.97, 2.08), rrect(1.0, 1.48, .045, 1.97, 2.08), .0, .085, "Metal_Dark", .01)
 for i in range(3):
     y = 2.66 - i * .24
@@ -514,7 +568,7 @@ for i in range(4):
     prism(f"Rocker_{i+1}", prof, x - .08, x + .08, "Red_Plastic" if i == 3 else "White_Plastic", .01, "x")
 
 # --- toggle switches in a recessed corner
-prism("Toggle_Plate", rrect(.9, 1.12, (0, .26, 0, .04), 2.05, .6), 0, .035, "Paint_Olive", .01)
+prism("Toggle_Plate", rrect(.9, 1.12, (0, .26, 0, .04), 2.05, .6), 0, .035, "Paint_Body", .01)
 rim = fillet([(1.6, .04, .05), (1.6, 1.16, .05), (2.5, 1.16, .05)], .28, 10)
 ribbon("Toggle_Rim", rim, (0, 0, 1), .16, .05, "Metal_Dark", bevel=.012)
 for i, (x, y, t) in enumerate(((1.88, .85, .5), (2.25, .85, -.3), (1.88, .36, .6), (2.25, .36, .4))):
@@ -545,6 +599,7 @@ for i in range(5):
     lathe(f"LED_Nut_{i+1}", [(0, .1), (.045, .1), (.055, .085), (.055, .06)], (x, .19, 0), (0, 0, 1), "Metal_Dark", 6, .005)
     lathe(f"LED_{i+1}", [(.03, .066), (.09, .066), (.125, .055), (.148, .032), (.155, 0)], (x, .19, 0), (0, 0, 1),
           "Blue_LED" if i == 4 else "Red_LED", 20)
+logo("Logo_Radio", lambda u, v, t: (.57 + u * .56, .60 + v * .56, .002 + .006 * t), "Paint_White", 1)
 XF[0] = Matrix.Identity(4)
 
 # ================================================================== HANDSET
@@ -557,7 +612,7 @@ for nme, z, y in (("Ear", 8.72, -.62), ("Mouth", 6.05, -.82)):
 prism("Handset_Cradle", [(2.5, 6.0), (3.3, 6.0), (3.42, 6.12), (3.42, 6.62), (3.62, 6.76), (3.62, 7.95), (3.36, 8.02), (3.3, 8.2),
                          (3.3, 8.85), (3.2, 8.95), (2.5, 8.95)], -.3, -.2, "Metal_Dark", .025, "y")
 prism("Handset_Cradle_Pad", [(2.7, 6.2), (3.28, 6.2), (3.28, 6.72), (3.52, 6.84), (3.52, 7.86), (3.2, 7.92), (3.2, 8.7), (2.7, 8.7)],
-      -.36, -.28, "Leather_Brown", .02, "y")
+      -.36, -.28, "Leather_Strap", .02, "y")
 for i, z in enumerate((6.55, 8.25)):
     tube(f"Cradle_Hook_{i+1}", smooth([(2.5, -.45, z), (2.95, -.42, z), (3.38, -.5, z + .02), (3.5, -.62, z + .12)], 6), .035, "Metal_Bright", 10, cap_round=True)
 
@@ -672,6 +727,9 @@ for i, x0 in enumerate(SXS):
         stitches(f"Flap_Strap_Stitch_{i+1}{'LR'[sd > 0]}", [p + V((sd * .135, 0, 0)) + (V((0, -.03, .0)) if p.z < 5 else V((0, -.012, .024))) for p in pts + tail[:2]], .08, .009)
     snap(f"Flap_Snap_{i+1}", e + V((0, .0, -.32)), (0, -1, .05), .1)
 
+# printed between the two straps, following the flap's bulge and creases
+logo("Logo_Bag", lambda u, v, t: flap(-.175 + u * 1.42, FL - 1.33 - v * 1.42, .046 + .016 * t), "Print_White")
+
 # wide belts that carry the cylinder
 CZ, CY, CR = 1.28, -.04, 1.28
 for i, x0 in enumerate((-1.2, .8)):
@@ -763,12 +821,12 @@ XF[0] = Matrix.Identity(4)
 for i, z in enumerate((4.55, 3.72, 2.9)):
     tube(f"Cartridge_{i+1}", [(2.5, -.98, z - .42), (3.25, -.98, z - .42)], .13, "Metal_Box", 20, cap_round=True)
     lp2 = fillet([(2.36, -1.12, z), (3.42, -1.12, z), (3.42, .85, z), (2.36, .85, z)], .09, 5)
-    ribbon(f"Box_Strap_{i+1}", lp2, (0, 0, 1), .46, .045, "Leather_Brown", bevel=.012)
+    ribbon(f"Box_Strap_{i+1}", lp2, (0, 0, 1), .46, .045, "Leather_Strap", bevel=.012)
     tongue = [(2.4 + .5 * k / 4, -1.165, z) for k in range(5)] + [(2.9 + .23 * math.sin(a), -1.165, z) for a in (pi / 2 * k / 8 for k in range(1, 9))]
-    ribbon(f"Box_Strap_Tongue_{i+1}", tongue, (0, 0, 1), [.44] * 5 + [max(.03, .44 * math.cos(pi / 2 * k / 8)) for k in range(1, 9)], .04, "Leather_Brown", bevel=.008)
+    ribbon(f"Box_Strap_Tongue_{i+1}", tongue, (0, 0, 1), [.44] * 5 + [max(.03, .44 * math.cos(pi / 2 * k / 8)) for k in range(1, 9)], .04, "Leather_Strap", bevel=.008)
     box(f"Box_Clip_{i+1}", (.09, .07, .56), (3.24, -1.17, z), "Metal_Bright", .015)
     tube(f"Box_Buckle_{i+1}", fillet([(3.24, -1.15, z + .29), (3.6, -1.0, z + .29), (3.6, -1.0, z - .29), (3.24, -1.15, z - .29)], .07, 4, True), .028, "Metal_Dark", 10, True)
-    ribbon(f"Box_Strap_End_{i+1}", smooth([(3.2, -1.14, z), (3.42, -1.12, z), (3.66, -1.03, z), (3.74, -.86, z), (3.62, -.72, z), (3.42, -.7, z)], 5), (0, 0, 1), .44, .04, "Leather_Brown", bevel=.01)
+    ribbon(f"Box_Strap_End_{i+1}", smooth([(3.2, -1.14, z), (3.42, -1.12, z), (3.66, -1.03, z), (3.74, -.86, z), (3.62, -.72, z), (3.42, -.7, z)], 5), (0, 0, 1), .44, .04, "Leather_Strap", bevel=.01)
 box("SideBox_Rail", (.05, .12, 2.4), (3.5, -.3, 3.75), "Metal_Dark", .01)
 
 # ribbon cable to the cylinder
@@ -873,6 +931,7 @@ cams = {
     "photo": (camera("Cam_Photo", (-7.9, -11.9, 9.0), (-.35, 0, 8.0), 19.2, math.radians(1.2)), (1000, 1778)),
     "front": (camera("Cam_Front", (0, -30, 6), (0, 0, 5.2), 62), (1000, 1000)),
     "detail": (camera("Cam_Detail", (-3.2, -9.5, 9.2), (.5, -.9, 7.3), 38), (1500, 1000)),
+    "logo": (camera("Cam_Logo", (-2.6, -10.5, 6.4), (-.1, -1, 5.2), 40), (1200, 1200)),
     "back": (camera("Cam_Back", (11, 7.5, 8.5), (0, 0, 5.6), 24), (1000, 1250)),
 }
 scene.camera = cams["photo"][0]
@@ -880,6 +939,10 @@ r = scene.render
 r.engine = "CYCLES"; scene.cycles.samples = args.samples; scene.cycles.use_denoising = True
 scene.view_settings.view_transform = "AgX"; scene.view_settings.look = "AgX - Medium High Contrast"
 scene.view_settings.exposure = .35
+if args.theme == "purple":              # AgX drags saturated violet towards blue
+    scene.view_settings.look = "None"
+    scene.view_settings.view_transform = "Khronos PBR Neutral"
+    scene.view_settings.exposure = -.1
 r.resolution_x, r.resolution_y = cams["photo"][1]
 r.image_settings.file_format = "PNG"
 
