@@ -31,7 +31,7 @@ const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-4, 9, 8
 Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 }); scene.add(key);
 const rim = new THREE.DirectionalLight(0xdce8ff, 1.4); rim.position.set(5, 2, -8); scene.add(rim);
 
-const rig = buildKatana(); rig.hide = !window.__glb;
+const rig = buildKatana();
 const tilt = new THREE.Group(); tilt.add(rig.root); const mech = mechanics(rig, pt, edgeN); scene.add(tilt);
 // the core really lights the metal round it
 const glowRig = new THREE.Group(), lamps = [[.45, 0, .62], [.45, 0, -.62], [1.1, -.55, .3], [3.2, -.1, .5], [3.2, -.1, -.5], [5.6, .1, .45]].map(([a, n, z]) => { const l = new THREE.PointLight(0x1f6dff, 1, 3.2, 1.8); l.position.copy(pt(a, n, z)); glowRig.add(l); return l; }); tilt.add(glowRig);
@@ -49,7 +49,7 @@ composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); compos
 
 /* framing: silhouette of every finished form, measured from its parts */
 // curved parts: use real vertices, thinned
-const cloud = []; rig.root.traverse(o => { if (o.isMesh) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += o.parent.name.startsWith('Light_') ? 2 : 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
+const cloud = []; rig.root.traverse(o => { if (o.isMesh) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i += 37) cloud.push([o, new THREE.Vector3().fromBufferAttribute(a, i)]); } });
 const hulls = {};
 function hull(id) { return hulls[id] ??= (() => { rig.pose(evaluate(id, 1)); tilt.updateMatrixWorld(true); const inv = rig.root.matrixWorld.clone().invert(), v = new THREE.Vector3(); const out = cloud.map(([o, q]) => { v.copy(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv); return [v.x, v.y]; }); show(); return out; })(); }
 const ROLE = { 斬: '引き斬り', 刺: '刺突', 重: '打ち込み', 連: '二連' }, x2 = v => v.toFixed(2) + '倍';

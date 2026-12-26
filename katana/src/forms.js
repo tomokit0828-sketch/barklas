@@ -1,4 +1,4 @@
-import { parse, BEAMS } from './beams.js'; import { MORE } from './forms-more.js';
+import { RULES, LEAF } from './rule.js'; import { MORE } from './forms-more.js';
 // 打刀 and what the joints do; the other 179 forms are in forms-more.js. Each is a set of joint targets; evaluate() staggers them so parts clear each other.
 const PI = Math.PI, clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -8,7 +8,7 @@ const WIN = {
   drum: [.08, .3], stow: [.05, .3], hook: [.1, .26, snap], sz: [.12, .28], posts: [.2, .42], glow: [.2, .85],
   lift: [.15, .38, snap], grip: [.18, .58], by: [.2, .55], hop: [.2, .92], bz: [.2, .42], bslide: [.3, .62], bfan: [.45, .9, snap],
   bx: [.36, .86], br: [.36, .86], yaw: [.36, .86], roll: [.36, .86], slide: [.3, .66, snap], sfwd: [.28, .6], srot: [.42, .85, snap], shell: [.2, .5, snap],
-  fold: [.6, 1], foldB: [.6, 1], seg: [.45, .8], curl: [.55, 1], pole: [.45, .95, snap], tang: [.62, .92, snap], fin: [.74, 1, snap], pom: [.5, .95], fan2: [.6, .95, snap],
+  fold: [.6, 1], foldB: [.6, 1], seg: [.45, .8], curl: [.55, 1], c3: [.55, .9], c4: [.6, .95], c5: [.65, 1], neck: [.45, .7], knee: [.7, 1], pole: [.45, .95, snap], tang: [.62, .92, snap], fin: [.74, 1, snap], pom: [.5, .95], fan2: [.6, .95, snap],
   fang: [.72, .96, snap], iris: [.3, .62, snap], spike: [.55, .95, snap], gun: [.14, .74], pile: [.76, 1, snap],
   wide: [.46, .78, snap], wing: [.55, .95, snap], bloom: [.3, .6, snap], sweep: [.5, .92, snap],
 };
@@ -43,7 +43,7 @@ export function evaluate(id, t) {
   // the docking hook lets go before the spine blade moves; two forms bite it again
   if (['by', 'bx', 'lift', 'bslide', 'roll'].some(k => f.p[k])) out.latch = on(.09, .2) - (f.p.latch ? (1 - f.p.latch) * on(.9, 1) : 0);
   if (['by', 'bx', 'roll', 'yaw', 'bfan'].some(k => f.p[k])) out.posts = u('posts');
-  out.beams = (f.p.lights || []).map((w, i) => ({ ...(typeof w === 'string' ? parse(w) : w), k: snap(clamp((t - .64 - i * .08) / .28)) * (t > .64 + i * .08 ? 1 : 0) }));
+  if (f.p.rule) { const [name, ride] = f.p.rule.split('@'), g = f.w.ride || [.18, .42], o = f.w.rule || [.42, .92]; out.rule = { arms: RULES[name], ride: +ride, go: ease(clamp((t - g[0]) / (g[1] - g[0]))), k: clamp((t - o[0]) / (o[1] - o[0])), leaf: (LEAF[name] ?? .35) * snap(clamp((t - o[1] + .06) / .1)) }; } else out.rule = null;
   out.sw = skin(f, t); out.own = f.p.gun ? 1 : 0;
   return out;
 }

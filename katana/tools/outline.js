@@ -1,5 +1,5 @@
 import * as T from 'three'; import { buildKatana } from '../src/model.js'; import { evaluate } from '../src/forms.js';
-export const W = 128; const rig = buildKatana({ groups: [] }), v = new T.Vector3; rig.hide = true; const loc = new Map;
+export const W = 128; const rig = buildKatana({ groups: [] }), v = new T.Vector3; const loc = new Map;
 rig.root.traverse(o => { if (o.isMesh) loc.set(o, o.geometry.attributes.position); });
 export function raster(f, t = 1, gun = 0) { const p = evaluate(f, t); p.gun = Math.max(p.gun, gun); rig.pose(p); rig.root.updateMatrixWorld(true); const P = [];
   for (const [o, a] of loc) { if (o.parent.visible === false) continue; const e = o.matrixWorld.elements, r = a.array; for (let i = 0; i < r.length; i += 3) P.push(e[0] * r[i] + e[4] * r[i + 1] + e[8] * r[i + 2] + e[12], e[1] * r[i] + e[5] * r[i + 1] + e[9] * r[i + 2] + e[13]); }

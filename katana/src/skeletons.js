@@ -1,17 +1,16 @@
-// What the steel does. Tokens: joint + value, as in forms.js; w: windows that differ from the usual ones.
+import { RULES } from './rule.js';
+// What the steel does. A form is haft.blade.spine blade.attachment; the attachment is the folding rule (shape@how far the carriage rides) or the armour, wings, teeth.
 const PI = Math.PI, T = 2 * PI / 3;
-export const HAFT = { S: 0, H: .46, M: .7, P: 1 };
-const num = v => !v ? 1 : v === 'PI' ? PI : v === '-T' ? -T : v.startsWith('PI') ? PI + +v.slice(2) : +v;
-export const read = spec => { const p = { drum: T }; for (const w of spec.split(' ')) if (w in HAFT) { if (HAFT[w]) p.pole = HAFT[w]; } else if (w) { const [, k, v] = w.match(/^([a-z]+[ABLRP]?)(?=$|[-.\d]|PI|-T)(.*)$/); p[k] = num(v); } return p; };
-export const SKELETON = {
-  tachi: 'S', choto: 'S lift.07 slide1.85', nagae: 'P', oyari: 'P lift.07 slide1.85', sori: 'S fold.5', nagi: 'P fold.5',
-  kama: 'S slide1.06 stow fold-1.3', kagi: 'P slide1.06 stow fold-.65', tsuru: 'P slide1.06 stow fold-1.42 foldB1.42', geki: 'P slide1.06 stow fold-1.42 foldB0', ikari: 'S slide1.15 stow fold-2 foldB2',
-  tate: 'S slide1.06 stow fold1.42', kata: 'P slide.75 fold0 foldB1.42', ori: 'H stow fold2.8', hebi: 'S seg.42 curl-.42', nagahebi: 'P slide1.85 seg.46 curl-.3', ryu: 'S slide.8 fold.16 foldB1.15 seg.46 curl.24', uzu: 'S slide1.06 stow fold-.5 foldB.3 seg.46 curl-.8',
-  shini: 'P hook grip1.42', ken: 'S hook grip1.47', futa: 'P bslide.9 bfan.2', matsuba: 'S lift.3 bslide.9 bfan.7', chokaku: 'S lift.36 bslide.9 bfan1.45', kaeru: 'S lift.36 bslide.9 bfan2.1', 
-  futaken: 'S hook grip1.47 lift.3 bslide.9 bfan.7', batsu: 'S by4 bx2.6 br-.75 tang.95', ukabi: 'S by2 bx3 br.45 tang.95', gyaku: 'S slide1.06 stow fold-.35', nagakama: 'P slide1.06 stow fold-1.6', nagamatsu: 'P lift.3 bslide.9 bfan1', tatenaga: 'P slide1.06 stow fold1.42', oriken: 'S hook grip1.47 stow fold2.8', hebiken: 'S hook grip1.47 seg.42 curl-.42', 
-  nimai: 'S lift.36 bslide.5', juken: 'S lift.33 bslide1.75 grip.5', gattai: 'S hop.5 slide1.2 fold0 foldB-.36 bslide.12 by.23 br.13 rollPI latch.08',
-  nito: 'S drum-T by1.5 bx-.7 br.13 tang.95 fin1.75', jito: 'S by2.6 bx2 br1.57 tang.95', soto: 'S hop2.2 bx-6.35 by.03 brPI-.26 tang.3', ryonagi: 'P hop2.6 bx-9.94 by.92 brPI-.414 tang.3',
-  hana: 'S sz.1 sfwd2.75 srot1.1 srotR2.2 sweep2', nagahana: 'P sz.1 sfwd3.1 srot.4 srotR.9 sweep1.7', jumonji: 'P sz.1 sfwd2.3 srot1.5', sansa: 'P sz.1 sfwd2.7 srot.34 sweep.3', mori: 'S sz.1 sfwd3.1 srot2.6 sweep.6',
-  hane: 'S wing1.7', nagahane: 'P wing1 slide1.1', nageikari: 'S pom', nokogiri: 'H fang', 
-};
-export const windows = p => ({ ...(p.tang === .3 ? { tang: [.92, 1] } : {}), ...(p.slide > 1.8 && !p.seg ? { slide: [.5, .95] } : {}), ...(p.seg && p.slide > 1 ? { slide: [.4, .8], seg: [.6, 1] } : {}) });
+// haft: name, params
+export const H = { S: {}, P: { pole: 1 }, M: { pole: .6 }, G: { hook: 1, grip: 1.47 }, PG: { pole: 1, hook: 1, grip: 1.42 }, K: { pole: 1, neck: .245, knee: 1.3 }, J: { pole: 1, neck: .245, knee: -1.3 }, KG: { pole: 1, neck: .245, knee: -1.4, hook: 1, grip: 1.42 }, LG: { pole: 1, neck: .245, knee: 1.4, hook: 1, grip: 1.42 }, A: { pom: 1 } };
+const f = (fold, slide = 1.06, o = {}) => ({ slide, stow: 1, fold, ...o }), c = (a, b, d, fold = 0, seg = .46, o = {}) => ({ seg, ...(fold ? { slide: 1.06, stow: 1, fold } : {}), c3: a, c4: b, c5: d, ...o });
+export const A = { choku: {}, long: { lift: .07, slide: 1.85 }, sori: { fold: .5 }, so2: f(.95), tate: f(1.42), ue: f(1.9), oreu: { stow: 1, fold: 2.8 }, uchi: f(-.6), kama: f(-1.1), kama2: f(-1.6), modori: f(-1.95),
+  hebi: c(-.42, -.42, -.42), kagi: c(-.8, -.8, -.8), kagi2: c(-.8, -.8, -.8, -1.1), uzu: c(-.8, -.8, -.8, -.5), sao: c(0, 0, -.8), ku: c(0, -.8, 0), nami: c(-.8, .5, .5, .5), nami2: c(.5, -.8, -.8, .8), inazuma: c(-.8, .7, -.8, 1.2), inazuma2: c(.7, -.8, .7, -1.2), crank: c(.75, .75, 0, -1.42), crank2: c(-.8, -.8, 0, 1.42), ryu: c(.5, .5, .5, .4), ryu2: c(.75, .75, .75, .9), sasori: c(.7, .7, .7, 1.2), tori: c(-.8, -.8, -.8, 1.42), tori2: c(-.8, -.8, -.8, .9), tsuri: c(.75, .75, .75, -1.42), tsuri2: c(.75, .75, .75, -.8), saki: c(0, 0, .75), sakiu: c(0, 0, .75, 1.42), sakid: c(0, 0, -.8, 1.42), naga: c(-.8, -.8, -.8, 0, .46, { slide: 1.85 }), nagau: c(.75, .75, .75, 0, .46, { slide: 1.85 }) };
+const fan = (a, l = .36, s = .9, o = {}) => ({ lift: l, bslide: s, bfan: a, foldB: 0, ...o }), fly = (bx, by, br, o = {}) => ({ by, bx, br, tang: .95, foldB: 0, ...o });
+export const B = { with: {}, stay: { foldB: 0 }, up: { foldB: 1.42 }, upd: { foldB: .7 }, f3: fan(.35), f7: fan(.7), f10: fan(1.05), f14: fan(1.45), f18: fan(1.8), f21: fan(2.05), f7u: fan(.7, .36, .9, { foldB: 1 }), f14d: fan(1.45, .36, .9, { foldB: -1 }), f14u: fan(1.45, .36, .9, { foldB: 1.2 }), f21d: fan(2.05, .36, .9, { foldB: -1 }), f21u: fan(2.05, .36, .9, { foldB: 1.2 }), f7d: fan(.7, .36, .9, { foldB: -1 }),
+  ni: fly(-.7, 1.6, .13), ni2: fly(2, 1.8, .13), jito: fly(2, 2.6, 1.57), batsu: fly(2.6, 4, -.75), ukabi: fly(3, 2.2, .45), jitof: fly(4.2, 2.8, 1.57), nib: fly(1, 2.4, .8), kasa: fly(.6, 4, -1.2), soto: { hop: 2.2, bx: -6.35, by: .03, br: PI - .26, tang: .3 }, sotop: { hop: 2.6, bx: -9.94, by: .92, br: PI - .414, tang: .3 } };
+export const C = { none: {}, juji: { sz: .1, sfwd: 2.3, srot: 1.5 }, sansa: { sz: .1, sfwd: 2.7, srot: .34, sweep: .3 }, mori: { sz: .1, sfwd: 3.1, srot: 2.6, sweep: .6 }, hana: { sz: .1, sfwd: 3, srot: 1.1, srotR: 2.2, sweep: 2 }, hane: { wing: 1.7 }, fang: { fang: 1 }, saka: { sz: .1, sfwd: 2.9, srot: 2, sweep: 1.4 } };
+for (const n in RULES) for (const r of [0, 1.7, 3.9]) C[n + '@' + r] = { rule: n + '@' + r };
+export const mk = (h, a, b, c) => { const p = { drum: T, ...H[h], ...A[a], ...B[b], ...C[c] }; if (p.seg) p.wide = 0; const w = {};
+  if (p.neck) w.pole = [.3, .66]; if (p.tang === .3) w.tang = [.92, 1]; if (p.slide > 1.8 && !p.seg) w.slide = [.5, .95]; if (p.seg && p.slide > 1) { w.slide = [.3, .6]; w.seg = [.45, .72]; } if (p.sfwd) { w.bloom = [.1, .3]; w.sfwd = [.26, .52]; }
+  if (p.rule && p.tang === .3) w.rule = [.72, 1]; if (p.rule && (p.by || p.fold || p.seg)) w.rule = [.5, .96]; const wide = (p.fang || (p.fold || 0) <= -1.9 || p.seg || p.oreu) ? 0 : 1; return [{ bloom: 1, wide, ...p }, w]; };

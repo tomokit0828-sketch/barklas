@@ -2,7 +2,7 @@ import * as T from 'three'; import { MeshBVH } from 'three-mesh-bvh'; import { p
 import { buildKatana } from '../src/model.js'; import { evaluate } from '../src/forms.js'; import { place } from './skin-place.js'; import { KINDS, kindOf, poses, STRIDE, unpack } from '../src/skin.js'; import DATA from '../src/skin.json' with { type: 'json' };
 const rig = buildKatana({ groups: [] }), { root } = rig; rig.pose(evaluate('uchigatana', 0)); root.updateMatrixWorld(true);
 const bvh = (P, plates) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(Uint32Array.from({ length: P.length / 3 }, (_, i) => i), 1)); const b = new MeshBVH(g, { indirect: true }); g.computeBoundingBox(); return { b, box: g.boundingBox, plates }; };
-const macro = []; root.traverse(g => { const ms = g.isGroup ? g.children.filter(o => o.isMesh && !['glow', 'laser', 'hot'].includes(o.material.name) || o.isMesh && /^(Wide|Laser)Edge/.test(g.name)) : []; if (!ms.length || g.name.startsWith('Light_')) return; const L = ms.map(o => [...(o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).attributes.position.array]); macro.push({ g, name: g.name, ...bvh(Float32Array.from(L.flat())) }); });
+const macro = []; root.traverse(g => { const ms = g.isGroup ? g.children.filter(o => o.isMesh && !['glow', 'laser', 'hot'].includes(o.material.name) || o.isMesh && /^(Wide|Cut)Edge/.test(g.name)) : []; if (!ms.length) return; const L = ms.map(o => [...(o.geometry.index ? o.geometry.toNonIndexed() : o.geometry).attributes.position.array]); macro.push({ g, name: g.name, ...bvh(Float32Array.from(L.flat())) }); });
 const groups = W.check ? new Map(DATA.groups.map(([ch, host, b]) => [ch + '|' + host, unpack(b)])) : place(rig), P = [], SPAN = { 0: [0], .5: [0, .5, 1], 1: [1], 1.5: [1, 1.5, 2], 2: [2], 2.5: [2, 2.5, 3], 3: [3] };
 // one tree for each stretch of the travel: every plate of the group at each pose of that stretch, 1.1 times its size
 for (const [key, a] of groups) {
@@ -14,7 +14,7 @@ for (const [key, a] of groups) {
   P.push({ key, ch, kind, host, g: root.getObjectByName(host), trees, dead: new Set });
 }
 // plates that ride home inside another part, as the part they sit on does: only while they are still locked flat
-const HOME = { tooth: /^(BladeA_|WideEdge|Energy)/, wide: /^(BladeA_|Energy|Rail_A|LaserEdge)/, spineA: /^(Grip|Pommel|Tsuba|Pole)/, spineB: /^(Grip|Pommel|Tsuba|Pole)/ };
+const HOME = { tooth: /^(BladeA_|WideEdge|Energy)/, wide: /^(BladeA_|Energy|Rail_A|CutEdge)/, spineA: /^(Grip|Pommel|Tsuba|Pole)/, spineB: /^(Grip|Pommel|Tsuba|Pole)/ };
 const home = (G, k, name) => k === 0 && HOME[G.ch.replace(/\d$/, '')]?.test(name);
 const rel = new T.Matrix4, box = new T.Box3, seen = new Map; let news = [];
 const kill = (G, i, why) => { if (!G.dead.has(i)) { G.dead.add(i); news.push([G.key, i, why.replace(/\d+/g, '').replace(/_[LR]\b/, '')]); } };

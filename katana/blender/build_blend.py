@@ -90,14 +90,11 @@ MATS = {
     'onyx': make_mat('黒球_硝子', (.0012, .0012, .0015), 0, .03, coat=1, vary=0, edge=0)[0],
     'hilt': make_mat('柄_黒樹脂', (.0085, .009, .0105), 0, .36, coat=.25, vary=.03, smudge=.14)[0],
     'glow': make_mat('炉心_青', (0, 0, .015), 0, .4, vary=0, edge=0, emit=(.0, .11, 1))[0],
-    'laser': make_mat('光刃_青', (0, .001, .02), 0, .3, vary=0, edge=0, emit=(.012, .17, 1))[0],
+    'laser': make_mat('充填路_青', (0, .001, .02), 0, .3, vary=0, edge=0, emit=(.012, .17, 1))[0],
     'plate': make_mat('微鱗_黒鉄', (.034, .038, .046), 1, .24, vary=.05, edge=0)[0],
     'spark': make_mat('鱗下_青', (0, .001, .02), 0, .4, vary=0, edge=0, emit=(.004, .14, 1))[0],
-    'beam': make_mat('光刃_縁', (0, .001, .02), 0, .3, vary=0, edge=0, emit=(.012, .2, 1))[0],
-    'veil': make_mat('光刃_面', (0, .001, .01), 0, .3, vary=0, edge=0, emit=(.004, .08, 1))[0],
     'hot': make_mat('芯刃_青', (0, .001, .02), 0, .4, vary=0, edge=0, emit=(.012, .2, 1))[0],
 }
-for k, power, alpha in (('beam', 9, 1), ('veil', 1.1, .45)): q = next(n for n in MATS[k].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs; q['Emission Strength'].default_value = power; q['Alpha'].default_value = alpha
 m, t, b, nd, L = make_mat('刀身', (.2, .2, .22), 1, .3, vary=0, edge=.00012)
 pbr = next(x for x in G['materials'] if x['name'] == 'blade')['pbrMetallicRoughness']
 ic, ir = nd('TexImage', -700, 300), nd('TexImage', -700, 0); ic.image = image(pbr['baseColorTexture'], 'hamon_color', False); ir.image = image(pbr['metallicRoughnessTexture'], 'hamon_rough', True)
@@ -248,7 +245,7 @@ for k, expr in (('glow', '2.4 + 7*g'), ('hot', '22*g'), ('spark', '1 + 6*g')):  
 def pose_to(form, t):
     ctrl['形態'], ctrl['変形'], ctrl['砲'] = (1, 0.0, float(t)) if form == '砲' else (form, float(t), 0.0); ctrl.update_tag(); bpy.context.view_layer.update(); return bpy.context.evaluated_depsgraph_get()
 worst, wskin, BOX, REACH = (0, ''), (0, ''), {}, {}
-cloud = [(o, np.c_[(lambda v: v.reshape(-1, 3)[::1 if o.name.startswith('Light_') else 23])(np.array([x for q in o.data.vertices for x in q.co])), np.ones(len(range(0, len(o.data.vertices), 1 if o.name.startswith('Light_') else 23)))]) for o in objs.values() if o.type == 'MESH']
+cloud = [(o, np.c_[(lambda v: v.reshape(-1, 3)[::23])(np.array([x for q in o.data.vertices for x in q.co])), np.ones(len(range(0, len(o.data.vertices), 23)))]) for o in objs.values() if o.type == 'MESH']
 def box(dg): p = np.concatenate([(v @ np.array(o.evaluated_get(dg).matrix_world).T)[:, :3] for o, v in cloud]); return p
 for (form, f), poses in CHECK.items():
     dg = pose_to(form, f / N)
@@ -270,7 +267,7 @@ def shells(f, t, g):
 ref = shells(1, 0, 1); bad = max((max(np.abs(a - b).max() for a, b in zip(ref, shells(f, t, 1))), f, t) for f in range(1, len(FORMS) + 1) for t in (0, .5, 1) if not (FORMS[f - 1]['id'] in OWN and t < 1))
 print('SHELL', len(SHELL), 'parts, worst', bad); assert bad[0] < 2e-3
 gl = next(n for n in MATS['glow'].node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength']
-dg = pose_to(2, 1); print('CHARGE', [(t, round(next(n for n in MATS['laser'].evaluated_get(pose_to(2, t)).node_tree.nodes if n.type == 'MAP_RANGE').inputs['From Min'].default_value, 2)) for t in (0, .4, 1)], 'uv', max(d.uv[0] for o in objs.values() if o.type == 'MESH' and o.name.startswith('LaserEdge_5') for d in o.data.uv_layers[0].data))
+dg = pose_to(2, 1); print('CHARGE', [(t, round(next(n for n in MATS['laser'].evaluated_get(pose_to(2, t)).node_tree.nodes if n.type == 'MAP_RANGE').inputs['From Min'].default_value, 2)) for t in (0, .4, 1)], 'uv', max(d.uv[0] for o in objs.values() if o.type == 'MESH' and o.name.startswith('Energy_Seg5') for d in o.data.uv_layers[0].data))
 dg = pose_to(2, 1); print('GLOW', round(next(n for n in MATS['glow'].evaluated_get(dg).node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Emission Strength'].default_value, 3))
 BOX[1] = box(pose_to(1, 0))
 
