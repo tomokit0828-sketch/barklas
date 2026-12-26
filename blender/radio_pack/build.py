@@ -3,7 +3,7 @@
   pip install bpy pillow
   python build.py --out DIR [--samples 128] [--no-render]
 
-1 Blender unit = 10 cm.  X = right, -Y = front, Z = up.
+1 Blender unit = 7.5 cm (scene unit scale), so the pack is 71 cm tall.  X = right, -Y = front, Z = up.
 Every part is its own named object; hard-surface parts keep live Bevel modifiers.
 """
 import argparse, json, math, os, random, sys
@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts
+import textures, textures_rtfkt, rtfkt_parts, harness
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -30,7 +30,7 @@ pi, V = math.pi, Vector
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.preferences.addon_enable(module="cycles")
 scene = bpy.context.scene
-scene.unit_settings.scale_length = 0.1
+scene.unit_settings.scale_length = harness.CM / 100
 
 # ------------------------------------------------------------------ materials
 MAT = {}
@@ -894,18 +894,13 @@ for i, a in enumerate((-1.95, -2.45, 2.0)):       # square studs
     R = Matrix((V((1, 0, 0)), n.cross(V((1, 0, 0))), n)).transposed()
     box(f"Cyl_Stud_{i+1}", (.2, .2, .3), V(C0) + V((2.35 - .1 * i, 0, 0)) + n * 1.22, "Metal_Dark", .015, rot=R)
 
-# ================================================================== BACK (not visible in the photo)
+# ================================================================== BACK, fitted to a 170 cm wearer
 group("Back_Harness")
+# padded back panel, split down the middle so nothing hard can touch the wearer's spine
 for i, z in enumerate((2.2, 3.5, 4.8, 6.1, 7.4)):
-    softbox(f"Back_Pad_{i+1}", (5.7, .42, 1.22), (-.1, 1.52, z), .19, "Canvas_Strap", (0, .1, 0), .03, 14)
-for i, sx in enumerate((-1, 1)):
-    x = -.1 + sx * 1.25
-    p = smooth([(x * .75, 1.08, 8.42), (x * .75, 1.05, 8.68), (x * .76, 1.36, 8.76), (x * .82, 1.95, 8.55), (x, 2.5, 7.7), (x * 1.12, 2.75, 6.3), (x * 1.3, 2.5, 4.4), (x * 1.6, 2.1, 2.7), (x * 1.95, 1.6, 1.5), (x * 2.1, 1.36, 1.05)], 10)
-    k = len(p)
-    ribbon(f"Shoulder_Strap_{i+1}", p, (1, 0, 0), [.78 if j < k * .6 else .78 - .48 * min(1, (j / k - .6) / .12) for j in range(k)], .12, "Canvas_Strap", bevel=.03)
-    for d in (-1, 1): stitches(f"Shoulder_Stitch_{i+1}{'LR'[d > 0]}", [q + V((d * .3, .066, .012)) for q in p[36:int(k * .6)]], .09, .011)
-    box(f"Shoulder_Buckle_{i+1}", (.5, .1, .34), p[int(k * .72)], "Metal_Bright", .03,
-        rot=(p[int(k * .72) + 1] - p[int(k * .72) - 1]).to_track_quat("Z", "Y").to_matrix())
+    for L, x in (("L", -1.765), ("R", 1.565)):
+        softbox(f"Back_Pad_{i+1}{L}", (2.33, .6, 1.22), (x, 1.62, z), .2, "Canvas_Strap", (0, .09, 0), .03, 14)
+harness.build(globals())
 
 if RT:
     rtfkt_parts.setup(globals())

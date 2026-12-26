@@ -1,8 +1,10 @@
 """RTFKT-edition parts. build.py calls these with its own helpers injected via setup()."""
-import math
+import json, math, os
 from mathutils import Matrix, Vector as V
 from mathutils.geometry import delaunay_2d_cdt
 pi = math.pi
+# logo bolt with every point rounded to a ~2 mm radius
+BLADE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "blade_outline.json")))
 
 
 def setup(ns):
@@ -11,9 +13,9 @@ def setup(ns):
 
 
 # ------------------------------------------------------------ solid lightning bolt
-def bolt(name, M, size, thick, mat, flip=False, cell=.016, rim=.006):
+def bolt(name, M, size, thick, mat, flip=False, cell=.016, rim=.006, outline=None):
     """Logo bolt as a ridged blade: thickness grows with distance from the outline."""
-    P = [V((u, v, 0)) for u, v in LOGO[0]]
+    P = [V((u, v, 0)) for u, v in outline or LOGO[0]]
     mid = V((0, sum(p.y for p in P) / len(P), 0)); mid.y = (max(p.y for p in P) + min(p.y for p in P)) / 2
     P = [p - mid for p in P]
 
@@ -116,40 +118,39 @@ def tank():
 # ------------------------------------------------------------ chrome spine and blades
 def spine():
     group("Mech_Spine")
-    sx, sy = -.1, 1.98; n = 9
+    sx, sy = -.1, 1.36; n = 9        # sunk in the channel between the back pads
     zs = [8.05 - i * .72 for i in range(n)]
     lathe("Spine_Cord", [(1.6, 0), (1.6, .16), (8.3, .22), (8.3, 0)], (sx, sy, 0), (0, 0, 1), "Rubber", 28)
     for i, z in enumerate(zs):
         k = 1 - .045 * i; r = .33 * k; h = .22 * k
         lathe(f"Vertebra_{i+1}", [(-h, r * .7), (-h, r), (-h * .75, r * 1.05), (-h * .3, r * .84), (h * .3, r * .84), (h * .75, r * 1.05), (h, r), (h, r * .7)], (sx, sy, z), (0, 0, 1), "Chrome", 40, .008)
         for s in (-1, 1):
-            tube(f"Vertebra_Wing_{i+1}{'LR'[s > 0]}", [(sx + s * r * .7, sy, z), (sx + s * r * 1.25, sy - .02, z + .05), (sx + s * r * 1.75, sy - .06, z + .17)], [.13 * k, .085 * k, .06 * k], "Chrome", 16, cap_round=True)
+            tube(f"Vertebra_Wing_{i+1}{'LR'[s > 0]}", [(sx + s * r * .7, sy, z), (sx + s * r * 1.05, sy - .02, z + .05), (sx + s * r * 1.3, sy - .06, z + .17)], [.13 * k, .085 * k, .06 * k], "Chrome", 16, cap_round=True)
         for q in (-1, 1): screw(f"Vertebra_Bolt_{i+1}{'AB'[q > 0]}", (sx + q * .12 * k, sy + r * .93, z), (0, 1, 0), .035, "Metal_Dark")
         if i < n - 1: lathe(f"Spine_Disc_{i+1}", [(-.09, r * .72), (-.09, r * .82), (.09, r * .82), (.09, r * .72)], (sx, sy, z - .36), (0, 0, 1), "Black", 32, .01, True)
     for s in (-1, 1):
         L = "LR"[s > 0]
-        P = [(sx + s * (.44 + .07 * math.sin(k * 1.9)), sy - .05 + .04 * math.cos(k * 1.9), 8.2 - k * .42) for k in range(16)]
+        P = [(sx + s * (.41 + .035 * math.sin(k * 1.9)), sy - .05 + .04 * math.cos(k * 1.9), 8.2 - k * .42) for k in range(16)]
         tube(f"Spine_Hose_{L}", smooth(P, 6), .06, "Hose_Violet" if s > 0 else "Rubber", 12)
     tip = [(1.62, .2)]
     for i in range(5):
-        z, r = 1.55 - i * .2, .23 - i * .036; tip += [(z, r), (z - .13, r * .9), (z - .13, r * .62), (z - .19, r * .62)]
-    lathe("Spine_Tip", tip[::-1][0:0] + [(.3, 0)] + tip[::-1], (sx, sy, 0), (0, 0, 1), "Chrome", 36)
-    # blades ride on the frame rails
-    for i, z in enumerate((8.45, 7.05, 5.65, 4.25, 2.85)):
-        size = 2.75 - .3 * i
+        z, r = 1.55 - i * .15, .23 - i * .036; tip += [(z, r), (z - .1, r * .9), (z - .1, r * .62), (z - .14, r * .62)]
+    lathe("Spine_Tip", tip[::-1][0:0] + [(.72, 0)] + tip[::-1], (sx, sy, 0), (0, 0, 1), "Chrome", 36)
+    # blades ride on the frame rails, folded up and away from the wearer's arms
+    for i, z in enumerate((7.7, 6.2, 4.7)):
+        size = 2.4 - .25 * i
         for s in (-1, 1):
             L = "LR"[s > 0]; rail = TL if s < 0 else TR
-            root = V((rail, FY + .16, z))
+            root = V((rail, FY - .04, z)); F = Matrix.Rotation(-s * math.radians(28), 4, "Z"); o = F.to_3x3() @ V((s, 0, 0))
             lathe(f"Blade_Clamp_{i+1}{L}", [(-.16, .15), (-.16, .22), (.16, .22), (.16, .15)], (rail, FY, z), (0, 0, 1), "Metal_Dark", 30, .012)
-            lathe(f"Blade_Joint_{i+1}{L}", [(-.2, 0), (-.2, .13), (-.12, .17), (.12, .17), (.2, .13), (.2, 0)], root + V((s * .22, .08, 0)), (0, 1, 0), "Chrome", 28, .01)
-            tube(f"Blade_Arm_{i+1}{L}", [root + V((0, 0, 0)), root + V((s * .22, .08, 0)), root + V((s * .5, .12, .04))], [.09, .1, .08], "Metal_Dark", 14)
-            # logo's thick lower-right end becomes the root; long point sweeps up and out
-            up = Matrix.Rotation(s * math.radians(12), 4, "Y")
-            M = Matrix.Translation(root + V((s * (.18 + size * .5), .12, size * .235 - .02))) @ up.inverted() @ Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-            bolt(f"Blade_{i+1}{L}", M, size, .05, "Chrome", flip=s > 0)
-            if i < 4:
-                P = [root + V((s * .1, .06, -.1)), root + V((s * .42, .05, -.38)), root + V((s * .4, .02, -.85)), root + V((s * .12, .02, -1.22))]
-                tube(f"Blade_Hose_{i+1}{L}", smooth(P, 8), .055, "Hose_Violet" if i % 2 else "Rubber", 12)
+            lathe(f"Blade_Joint_{i+1}{L}", [(-.14, 0), (-.14, .13), (-.08, .16), (.08, .16), (.14, .13), (.14, 0)], root + o * .32, o.cross(V((0, 0, 1))), "Chrome", 28, .01)
+            tube(f"Blade_Arm_{i+1}{L}", [root + o * .1, root + o * .32, root + o * .46 + V((0, 0, .12))], [.09, .1, .07], "Metal_Dark", 14)
+            M = (Matrix.Translation(root + o * .36) @ F @ Matrix.Rotation(-s * math.radians(33), 4, "Y") @ Matrix.Translation((s * size * .47, 0, size * .2))
+                 @ Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
+            bolt(f"Blade_{i+1}{L}", M, size, .05, "Chrome", flip=s > 0, rim=.013, outline=BLADE)
+            if i < 2:
+                P = [root + o * .2 + V((0, 0, -.12)), root + o * .34 + V((0, 0, -.4)), root + o * .3 + V((0, 0, -.95)), root + o * .2 + V((0, 0, -1.28))]
+                tube(f"Blade_Hose_{i+1}{L}", smooth(P, 8), .05, "Hose_Violet" if i % 2 else "Rubber", 12)
 
 
 # ------------------------------------------------------------ forging hammer

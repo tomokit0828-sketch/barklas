@@ -81,7 +81,7 @@ A.data.materials.clear(); A.data.materials.append(m)
 A.data.polygons.foreach_set("material_index", [0] * len(A.data.polygons))
 
 for o in (A, B):
-    o.data.transform(Matrix.Scale(.1, 4) @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
+    o.data.transform(Matrix.Scale(sc.unit_settings.scale_length, 4) @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
     if "rest" in o.data.attributes: o.data.attributes.remove(o.data.attributes["rest"])
 pick([A, B])
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_apply=False,
