@@ -16,6 +16,9 @@ sc = bpy.context.scene; sc.frame_set(1)
 for o in sc.objects:
     if o.animation_data:
         for t in o.animation_data.nla_tracks: t.mute = False          # the Walk clip is muted in the .blend
+for k in bpy.data.shape_keys:
+    if k.animation_data:
+        for t in k.animation_data.nla_tracks: t.mute = False
 for o in list(bpy.data.collections["Studio"].objects): bpy.data.objects.remove(o)
 
 
@@ -25,20 +28,20 @@ def pick(sel):
     bpy.context.view_layer.objects.active = sel[0]
 
 
-objs = [o for o in sc.objects if o.type == "MESH"]
+objs = [o for o in sc.objects if o.type == "MESH" and not o.data.shape_keys]      # keep morphing parts as they are
 pick(objs); bpy.ops.object.convert(target="MESH")
 objs = [o for o in sc.objects if o.type == "MESH"]
 is_proc = lambda m: any(n.type == "ATTRIBUTE" for n in m.node_tree.nodes)
 groups = {}                                 # (joint, textured?) -> parts
 for o in objs:
-    groups.setdefault((o.parent.name if o.parent else "", is_proc(o.data.materials[0])), []).append(o)
+    groups.setdefault((o.parent.name if o.parent else "", is_proc(o.data.materials[0]), o.name if o.data.shape_keys else ""), []).append(o)
     if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")      # joining drops UVs unless every part has them
     w = o.matrix_world.copy(); o.parent = None; o.matrix_world = w
 A, final = [], []
-for (jn, proc), g in groups.items():
+for (jn, proc, morph), g in groups.items():
     pick(g)
     if len(g) > 1: bpy.ops.object.join()
-    o = bpy.context.object; o.name = o.data.name = (jn[4:] if jn else "Body") + ("" if proc else "_Details")
+    o = bpy.context.object; o.name = o.data.name = (jn[4:] if jn else "Body") + ("" if proc else f"_{morph}" if morph else "_Details")
     final.append((o, jn))
     if proc: A.append(o)
 
@@ -95,6 +98,13 @@ mb = bpy.data.materials.get("Membrane")     # plain alpha blending shows in ever
 if mb:
     b = next(n for n in mb.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b.inputs["Transmission Weight"].default_value = 0; b.inputs["IOR"].default_value = 1.5; b.inputs["Alpha"].default_value = .34
+for n, alpha, col in (("Glass", .16, None), ("Liquid_Dark", .85, (.12, .01, .5, 1)), ("Water", .8, (.3, .03, .85, 1)), ("Liquid", .86, (.11, .008, .5, 1)), ("Bubble", .45, None)):
+    q = bpy.data.materials.get(n)
+    if not q: continue
+    b = next(k for k in q.node_tree.nodes if k.type == "BSDF_PRINCIPLED"); b.inputs["Transmission Weight"].default_value = 0; b.inputs["Alpha"].default_value = alpha
+    if col: b.inputs["Base Color"].default_value = col
+    b.inputs["IOR"].default_value = max(1.3, b.inputs["IOR"].default_value); b.inputs["Roughness"].default_value = .05
+    for l in [l for l in q.node_tree.links if l.to_socket.name == "Volume"]: q.node_tree.links.remove(l)
 m = bpy.data.materials.new("RadioPack_Atlas"); nt = m.node_tree; N, L = nt.nodes, nt.links; N.clear()
 out, b = N.new("ShaderNodeOutputMaterial"), N.new("ShaderNodeBsdfPrincipled"); L.new(b.outputs[0], out.inputs[0])
 t = {}
@@ -114,12 +124,12 @@ bpy.context.view_layer.update()
 for o, jn in final:
     if "rest" in o.data.attributes: o.data.attributes.remove(o.data.attributes["rest"])
     j = bpy.data.objects[jn] if jn else root
-    o.data.transform(j.matrix_world.inverted() @ o.matrix_world); o.parent = j
+    o.data.transform(j.matrix_world.inverted() @ o.matrix_world, shape_keys=True); o.parent = j
     o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = Matrix.Identity(4)
 root.scale = [sc.unit_settings.scale_length] * 3
 bpy.context.view_layer.update()
 pick([root] + [o for o in sc.objects if o is not root and o.type in ("MESH", "EMPTY")])
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_apply=False,
                           export_image_format="JPEG", export_image_quality=88,
-                          export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=2)
+                          export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=1, export_extras=True)
 print("GLB", round(os.path.getsize(dst) / 1e6, 1), "MB")

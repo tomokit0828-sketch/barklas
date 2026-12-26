@@ -7,7 +7,8 @@ Four clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same jo
   Controls  keys, rockers, toggles, square buttons, carry handle, quick-release hub
 Frame 1 is the compact pose used for wearing; frame DEPLOYED is fully open.
 """
-import math, re
+import math, re, sys
+import mechanisms, physics
 import bpy
 from mathutils import Euler, Matrix, Vector as V
 
@@ -48,17 +49,22 @@ def joint(name, pattern, pivot, clip, keys, rot=None, parent=None, size=.25, lin
     return e
 
 
+def linear(act, slot):
+    for fc in act.layers[0].strips[0].channelbag(slot).fcurves:
+        for k in fc.keyframe_points: k.interpolation = "LINEAR"
+
+
 def bake_keys():
     for e, clip, keys in POSES:
-        lin = all(k[2][i] in (0, 360, 720, -360, -720) for k in keys for i in range(3)) and any(abs(k[2][i]) >= 360 for k in keys for i in range(3))
-        bpy.context.preferences.edit.keyframe_new_interpolation_type = "LINEAR" if lin else "BEZIER"
+        lin = len(keys) == 2 or all(k[2][i] % 360 == 0 for k in keys for i in range(3)) and any(abs(k[2][i]) >= 360 for k in keys for i in range(3))
         use_l = any(any(k[1]) for k in keys); use_r = any(any(k[2]) for k in keys)
         for f, l, r, *sc in keys:
-            if sc: e.scale = (1, 1, sc[0]); e.keyframe_insert("scale", frame=f)
+            if sc: e.scale = sc[0] if isinstance(sc[0], tuple) else (1, 1, sc[0]); e.keyframe_insert("scale", frame=f)
             e.location = l; e.rotation_euler = [R(a) for a in r]
             if use_l: e.keyframe_insert("location", frame=f)
             if use_r: e.keyframe_insert("rotation_euler", frame=f)
         ad = e.animation_data; act = ad.action; act.name = f"{clip}_{e.name[4:]}"; slot = ad.action_slot
+        if lin or len(keys) > 60: linear(act, slot)          # constant speed, or already sampled from physics.py
         ad.action = None
         tr = ad.nla_tracks.new(); tr.name = clip; st = tr.strips.new(clip, 1, act)
         if st.action_slot is None: st.action_slot = slot
@@ -88,7 +94,7 @@ def build(PANEL, parts, scene, hard):
     CY, CZ = hard["CY"], hard["CZ"]
 
     # ---------------------------------------------------------------- Walk (relative travel from ergonomics.py)
-    wave = [(f, SWAY * math.sin(2 * math.pi * (f - 1) / 16)) for f in range(1, END + 1, 4)]
+    wave = [(f, physics.suspension((f - 1) / FPS) / physics.BU) for f in range(1, END + 1, 2)]
     joint("Suspension", r"Slider_.*", (-.1, 1.2, 5.6), "Walk", [(f, (0, 0, h), O) for f, h in wave])
     for L in "LR":
         for j in "12":
@@ -100,7 +106,7 @@ def build(PANEL, parts, scene, hard):
         n = i // 2; op = (0, s * (24 - 9 * n), s * yaw)
         if n == 0:                              # top pair waits for the handset to clear, drops, then swings out
             up, dn = (0, -s * 55, -s * 70), (0, -s * 8, -s * 70)
-            ks = [(1, O, up), (66, O, up), (80, O, dn), (100, O, op), (136, O, op), (152, O, dn), (165, O, up), (END, O, up)]
+            ks = [(1, O, up), (68, O, up), (82, O, dn), (100, O, op), (136, O, op), (152, O, dn), (165, O, up), (END, O, up)]
         else: ks = shut(out_back(26 - n * 8, 62 - n * 8, 168 + n * 6, 200 + n * 6, rot=op), (0, -s * 20, -s * 62))
         # swing off the frame, then fan out: axes are world-vertical yaw and the blade's own hinge
         joint(f"Blade_{L}", rf"Blade_(Joint_)?{L}", piv, "Deploy",
@@ -113,31 +119,35 @@ def build(PANEL, parts, scene, hard):
     joint("Display_Tilt", r"Display_(Housing|Bezel|Screen|Hood|Hinge|Strut_\d)", pp(.34, 3.2, .0), "Deploy", out_back(30, 62, 172, 204, rot=(-13, 0, 0)), P3)
     for i in range(5):
         joint(f"Fin_{i+1}", rf"Heatsink_Fin_{i+1}", pp(-2.4 + i * .275, 1.6), "Deploy", out_back(24 + i * 6, 44 + i * 6, 150 + i * 6, 172 + i * 6, loc=(0, 0, .17)), P3)
-    joint("Vial_Drawer", r"Vial_Strap_\d|Vial_Slide_\d", (2.88, -.72, 2.6), "Deploy", out_back(48, 82, 166, 200, loc=(.03, -.8, .035)))
+    joint("Vial_Drawer", r"Vial_Strap_\d|Vial_Slide_\d|Vial_LED_.*|VialLiquid_Fluid", (2.88, -.72, 2.6), "Deploy", out_back(*mechanisms.DRAW, loc=(.03, -.8, .035)))
     joint("Vial_Spin", r"Vial_VOID.*", (2.88, -.72, 4.0), "Deploy", [(1, O, O), (82, O, O), (124, O, (0, 0, 360)), (END, O, (0, 0, 360))], parent="Vial_Drawer")
     joint("Lens_Zoom", r"Lens_(Barrel|Inner)", (-3.1, CY, CZ), "Deploy", out_back(36, 70, 160, 192, loc=(-.26, 0, 0)))
-    joint("Handset", r"Handset_(Body|Earpiece|Mouthpiece)", (2.8, -.98, 5.92), "Deploy", [(1, O, O), (50, O, O), (66, (.04, -.3, .12), O), (90, (.14, -.3, .12), (0, 10, 0)), (150, (.14, -.3, .12), (0, 10, 0)), (172, (.04, -.3, .12), O), (188, O, O), (END, O, O)])
+    joint("Handset", r"Handset_(Body|Earpiece|Mouthpiece)", (2.8, -.98, 5.92), "Deploy", [(1, O, O), (50, O, O), (57, (.1, 0, 0), O), (68, (.14, -.3, .12), O), (90, (.14, -.3, .12), (0, 10, 0)), (150, (.14, -.3, .12), (0, 10, 0)), (170, (.14, -.3, .12), O), (181, (.1, 0, 0), O), (188, O, O), (END, O, O)])
 
     # ---------------------------------------------------------------- Idle (start == end)
     spin = lambda ax, n: [(1, O, O), (END, O, tuple(360 * n if i == ax else 0 for i in range(3)))]
-    joint("Tank_Ring_Left", r"Tank_(Cap|Tooth)_Left.*", (-2.08, CY, CZ), "Idle", spin(0, 1))
-    joint("Tank_Ring_Right", r"Tank_(Cap|Tooth)_Right.*", (1.44, CY, CZ), "Idle", spin(0, -1))
+    joint("Tank_Ring_Left", r"Tank_(Cap|Rib)_Left.*", (-2.08, CY, CZ), "Idle", spin(0, 1))
+    joint("Tank_Ring_Right", r"Tank_(Cap|Rib)_Right.*", (1.44, CY, CZ), "Idle", spin(0, -1))
     joint("Lens_Iris", r"Lens_Glass", (-3.16, CY, CZ), "Idle", spin(0, 1), parent="Lens_Zoom")
     joint("Canister_Carousel", r"Canister_Hub", (3.0, CY, CZ), "Idle", spin(0, 1))
     for i, (p, ax) in enumerate(hard["CANS"]):
         ph = i * 12; up = (0, 0, .13)
-        joint(f"Canister_{i+1}", rf"Canister_(Glow_)?{i+1}", p, "Idle",
+        joint(f"Canister_{i+1}", rf"Canister_(Glow_|Glass_|Rim_)?{i+1}", p, "Idle",
               [(1, O, O), (1 + ph, O, O)][: 1 if ph == 0 else 2] + [q for c in range(3) for q in ((21 + ph + c * 60, up, O), (41 + ph + c * 60, O, O))] + [(END, O, O)],
               ax.to_track_quat("Z", "Y").to_matrix(), parent="Canister_Carousel")
+        joint(f"Canister_Level_{i+1}", rf"Canister_Liquid_{i+1}", p, "Idle", mechanisms.level_keys(ax), ax.to_track_quat("Z", "Y").to_matrix(), parent=f"Canister_{i+1}", size=.1)
+    mechanisms.animate(sys.modules[__name__])
     for i in range(9):
         ks = [(f, O, (0, 0, 4 * (math.sin(2 * math.pi * (f - 1) / 80 - i * .7)))) for f in range(1, END + 1, 10)]
         joint(f"Vertebra_{i+1}", rf"Vertebra_(Wing_|Bolt_)?{i+1}[LRAB]?", (-.1, 1.36, 8.05 - i * .72), "Idle", ks)
     joint("Spine_Drill", r"Spine_Tip", (-.1, 1.36, 1.2), "Idle", spin(2, 2))
 
     F3 = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))                   # z axis pointing out of the front cover
-    for i, n in enumerate(("Upper_L", "Upper_R", "Lower_L", "Lower_R")):    # inflated cells breathe
+    vol = {c: sum(-p.normal.y * p.area * (-1.47 - (bpy.data.objects[f"Membrane_{c}_L"].matrix_world @ p.center).y) for p in bpy.data.objects[f"Membrane_{c}_L"].data.polygons if p.normal.y < 0) for c in ("Upper", "Lower")}
+    for i, n in enumerate(("Upper_L", "Upper_R", "Lower_L", "Lower_R")):    # closed air circuit: what leaves the upper cells fills the lower ones
+        amp = .06 if i < 2 else -.06 * vol["Upper"] / vol["Lower"]
         joint(f"Cell_{n}", rf"Membrane_{n}|Membrane_(Weld|Slot)_{n}[AB]?" + ("|Membrane_Logo" if n == "Lower_L" else ""), (-.03, -1.47, 3.8), "Idle",
-              [(f, O, O, 1.08 - .08 * math.cos(2 * math.pi * (f - 1) / 80)) for f in range(1, END + 1, 10)], F3)
+              [(f, O, O, 1 + amp * math.sin(2 * math.pi * (f - 1) / 80)) for f in range(1, END + 1, 10)], F3)
 
     # ---------------------------------------------------------------- Controls
     joint("Quick_Release", r"Hub_.*", (-.03, -1.47, 3.8), "Controls", [(1, O, O), (60, O, O), (72, (0, 0, .06), (0, 0, 60)), (150, (0, 0, .06), (0, 0, 60)), (164, O, O), (END, O, O)], F3)

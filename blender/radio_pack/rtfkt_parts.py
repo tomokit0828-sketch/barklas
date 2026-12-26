@@ -1,5 +1,6 @@
 """RTFKT-edition parts. build.py calls these with its own helpers injected via setup()."""
 import json, math, os
+import mechanisms
 from mathutils import Matrix, Vector as V
 from mathutils.geometry import delaunay_2d_cdt
 pi = math.pi
@@ -70,13 +71,9 @@ def vial(tag, origin, H):
     base = XF[0]; XF[0] = Matrix.Translation(origin) @ Matrix.Scale(H, 4)
     b = .012 / H * 1.2
     loft(f"{tag}_Base", [(0, .125, .068), (.02, .142, .076), (.13, .142, .076), (.158, .122, .068), (.158, .1, .06)], "Paint_Body", .012)
-    loft(f"{tag}_Body", [(.15, .107, .076), (.74, .107, .076)], "Metal_Dark", .01)
     loft(f"{tag}_Head", [(.735, .1, .07), (.745, .118, .08), (.775, .153, .095), (.795, .156, .1), (.81, .167, .102), (.935, .167, .102),
                          (.968, .125, .1), (.982, .085, .07), (1., .07, .06)], "Paint_Body", .014)
     N = XF[0]; XF[0] = N @ Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))    # x, z, outwards
-    a, z0, z1, y = .062, .185, .71, .1105
-    add(f"{tag}_Panel", [(-a, z0, y), (a, z0, y), (a, z1, y), (-a, z1, y)], [(0, 1, 2, 3)], "Vial_Panel", uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
-    frame(f"{tag}_Panel_Frame", rrect(.15, .555, .018, 0, .4475), rrect(.124, .525, .012, 0, .4475), .104, .12, "Metal_Fin", .008)
     prism(f"{tag}_Slot", [(-.021, .975 - .02), (.021, .975 - .02), (.017, .868), (-.017, .868)], .15, .176, "Glow", .006)
     c = (0, .802)
     prism(f"{tag}_Chevron", [(0, c[1] - .013), (.041, .827), (.026, .842), (0, .816), (-.026, .842), (-.041, .827)], .16, .176, "White_Plastic", .006)
@@ -99,18 +96,15 @@ def tank():
     for nme, a, s in (("Left", x0 - .06, 1), ("Right", x1 + .06, -1)):
         XF[0] = Matrix.Identity(4)
         lathe(f"Tank_Cap_{nme}", [(a - s * .1, 1.0), (a - s * .1, 1.24), (a - s * .06, 1.27), (a + s * .08, 1.27), (a + s * .12, 1.22), (a + s * .12, 1.0)], o, X, "Paint_Body", 96, .014, True)
-        for k in range(26):                     # crenellated teeth
-            XF[0] = Matrix.Translation(V((a + s * .2, CY, CZ))) @ Matrix.Rotation(2 * pi * k / 26, 4, "X")
-            box(f"Tank_Tooth_{nme}_{k+1:02d}", (.2, .15, .09), (0, 0, 1.17), "Paint_Body", .014)
+        for k in range(3):                      # smooth grip ribs
+            lathe(f"Tank_Rib_{nme}_{k+1}", [(a + s * (.14 + .06 * k), 1.0), (a + s * (.14 + .06 * k), 1.2), (a + s * (.175 + .06 * k), 1.2), (a + s * (.175 + .06 * k), 1.0)], o, X, "Metal_Dark" if k % 2 else "Paint_Body", 96, .01, True)
     XF[0] = Matrix.Identity(4)
     # canisters clustered on the right end, as on the clone capsule
     lathe("Canister_Hub", [(-.1, 0), (-.1, .84), (-.04, .88), (.04, .88), (.08, .8), (.08, 0)], (3.03, CY, CZ), (1, 0, 0), "Metal_Dark", 48, .015)
     cans = []
     for i, (a, L, r, tilt) in enumerate(((.5, .85, .25, .30), (1.9, .7, .22, .34), (3.3, .8, .25, .3), (4.6, .62, .2, .36), (5.6, .72, .2, .32))):
         rad = V((0, math.cos(a), math.sin(a))); ax = (V((1, 0, 0)) + rad * tilt).normalized(); p = V((2.9, CY, CZ)) + rad * .56; cans.append((p, ax))
-        lathe(f"Canister_{i+1}", [(0, r * .8), (.12, r * .8), (.14, r * 1.12), (.26, r * 1.12), (.28, r), (L - .12, r), (L - .1, r * 1.08), (L - .02, r * 1.08), (L, r * .95), (L, r * .72), (L - .06, r * .68), (L - .06, 0)],
-              p, ax, "Metal_Dark" if i % 2 else "Paint_Body", 36, .01)
-        lathe(f"Canister_Glow_{i+1}", [(L - .055, r * .66), (L - .045, 0)], p, ax, "Glow", 28)
+        mechanisms.capsule(i + 1, p, ax, L, r, "Metal_Dark" if i % 2 else "Paint_Body")
     for i, a in enumerate((-1.0, -.35)):
         n = V((0, -math.cos(a), math.sin(a)))
         c = V((0, CY, CZ))

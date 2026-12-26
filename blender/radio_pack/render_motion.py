@@ -1,24 +1,32 @@
-"""Turntable film of Deploy, Idle and Controls, then the Walk clip.   python render_motion.py radio_pack.blend out.mp4   (needs ffmpeg)"""
-import math, os, subprocess, sys, tempfile
+"""Film: turntable of all clips, close-up of the liquid mechanisms in real time, then walking.
+python render_motion.py radio_pack.blend out.mp4   (needs ffmpeg; frames are kept in out_frames/, so a stopped run resumes)"""
+import math, os, subprocess, sys
 import bpy
 from mathutils import Vector as V
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1])); bpy.ops.preferences.addon_enable(module="cycles")
-sc = bpy.context.scene; r = sc.render; tmp = tempfile.mkdtemp()
-cam = bpy.data.objects["Cam_Hero"]; sc.camera = cam; cam.data.lens = 26
-r.resolution_x, r.resolution_y, r.resolution_percentage = 608, 760, 100; sc.cycles.samples = 10; r.use_persistent_data = True
-for n, f in enumerate(range(int(os.environ.get("F0", 1)), 241, 2)):
-    sc.frame_set(f); a = math.radians(-62) + 2 * math.pi * (f - 1) / 240
-    cam.location = (18.5 * math.cos(a), 18.5 * math.sin(a), 7.2); cam.rotation_euler = (V((0, .3, 5.9)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-    r.filepath = os.path.join(tmp, f"{n:04d}.png"); bpy.ops.render.render(write_still=True)
-# close-up of the sprung load while walking: two steps, repeated
-for o in sc.objects:
-    if o.animation_data:
-        for t in o.animation_data.nla_tracks: t.mute = t.name != "Walk"
-for o in sc.objects:
-    if o.name.startswith("JNT_"): o.location = o.rotation_euler = (0, 0, 0)
-cam.location = (9.5, 13.5, 6.6); cam.rotation_euler = (V((0, 1, 5.2)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-import shutil
-for i, f in enumerate(range(1, 17, 2)):
-    sc.frame_set(f); p = os.path.join(tmp, f"w{i}.png"); r.filepath = p; bpy.ops.render.render(write_still=True)
-    for k in range(6): shutil.copy(p, os.path.join(tmp, f"{120 + k * 8 + i:04d}.png"))
-subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "15", "-i", tmp + "/%04d.png", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", os.path.abspath(sys.argv[2])], check=True)
+sc = bpy.context.scene; r = sc.render; out = os.path.abspath(sys.argv[2]); tmp = out[:-4] + "_frames"; os.makedirs(tmp, exist_ok=True)
+r.resolution_x, r.resolution_y, r.resolution_percentage = 608, 760, 100; r.use_persistent_data = True; seq = []
+
+
+def shot(name, f, hold):
+    p = os.path.join(tmp, name + ".png"); seq.extend([p] * hold)
+    if not os.path.exists(p): sc.frame_set(f); r.filepath = p; bpy.ops.render.render(write_still=True)
+
+
+def look(cam, loc, to): cam.location = loc; cam.rotation_euler = (V(to) - cam.location).to_track_quat("-Z", "Y").to_euler()
+
+
+cam = bpy.data.objects["Cam_Hero"]; sc.camera = cam; cam.data.lens = 26; sc.cycles.samples = 10
+for f in range(1, 241, 2):
+    a = math.radians(-62) + 2 * math.pi * (f - 1) / 240; look(cam, (18.5 * math.cos(a), 18.5 * math.sin(a), 7.2), (0, .3, 5.9)); shot(f"a{f:03d}", f, 2)
+sc.camera = bpy.data.objects["Cam_Mech"]; sc.cycles.samples = 16
+for f in range(40, 136): shot(f"b{f:03d}", f, 1)
+# walking: the Walk clip replaces the others where it has a track, the rest keeps idling
+for o in [*sc.objects, *bpy.data.shape_keys]:
+    tr = o.animation_data.nla_tracks if o.animation_data else []
+    if any(t.name == "Walk" for t in tr):
+        for t in tr: t.mute = t.name != "Walk"
+sc.camera = cam; cam.data.lens = 26; sc.cycles.samples = 10; look(cam, (9.5, 13.5, 6.6), (0, 1, 5.2))
+for f in range(1, 65, 2): shot(f"c{f:03d}", f, 2)
+lst = os.path.join(tmp, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\nduration {1 / 30:.6f}\n" for p in seq))
+subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-r", "30", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)

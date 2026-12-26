@@ -13,14 +13,14 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, membrane, motion
+import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
 ap.add_argument("--theme", choices=("purple", "olive"), default="purple")
 ap.add_argument("--samples", type=int, default=128)
 ap.add_argument("--scale", type=int, default=100)
-ap.add_argument("--views", default="photo,hero,front,detail,logo,back")
+ap.add_argument("--views", default="photo,hero,front,detail,logo,mech,back")
 ap.add_argument("--no-render", action="store_true")
 args = ap.parse_args()
 OUT = os.path.abspath(args.out)
@@ -203,17 +203,33 @@ TEX = os.path.join(OUT, "textures")
 if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
-    plain("Bone", "9c22ff", 0, .42, .2, .9); plain("Hub", "a77bff", 0, .35, .4); plain("Carbon", "0d0b12", .3, .38, .6)
+    plain("Bone", "9c22ff", 0, .42, .2, .9); plain("Hub", "a77bff", 0, .35, .4); 
+    plain("Glow_Soft", "b266ff", 0, .4, 0, .9); plain("PTFE", "eceaf0"); plain("Ink", "f4f2f8", 0, .4, 0, .25)
+    plain("Steel", "8d8c94", 1., .2); plain("Glow_Dim", "8a4be0", 0, .5, 0, .35); plain("Glow_Vial", "9a55f0", 0, .5, 0, .5)
+    for n_, c_ in (("Glass", "ffffff"), ("Water", "ffffff"), ("Liquid", "ffffff"), ("Liquid_Dark", "ffffff"), ("Bubble", "ffffff")):
+        plain(n_, c_, 0, 0); q_ = MAT[n_].node_tree; b_ = next(n for n in q_.nodes if n.type == "BSDF_PRINCIPLED"); b_.inputs["Transmission Weight"].default_value = 1
+        if n_ in ("Liquid", "Liquid_Dark", "Water"):                # dye absorbs along the light path (Beer-Lambert), so deep liquid is darker than its edge
+            v_ = q_.nodes.new("ShaderNodeVolumeAbsorption"); v_.inputs["Color"].default_value = lin("d26cff"); v_.inputs["Density"].default_value = {"Liquid": 1.7, "Liquid_Dark": 9.}.get(n_, 14.)      # the 7 mm bore needs stronger dye
+            q_.links.new(v_.outputs[0], next(n for n in q_.nodes if n.type == "OUTPUT_MATERIAL").inputs["Volume"])
+    # 2x2 twill: each tow passes over two and under two, stepping one tow per row
+    m_, q_, b_ = new_mat("Carbon"); g_ = G(q_); sp = g_.n("ShaderNodeSeparateXYZ"); g_.put(sp.inputs[0], g_.pos)
+    u_ = g_.math("MULTIPLY", g_.math("ADD", sp.outputs[0], sp.outputs[1]), 22.); w_ = g_.math("MULTIPLY", sp.outputs[2], 22.)
+    k_ = g_.math("MODULO", g_.math("ADD", g_.math("ADD", g_.math("FLOOR", u_), g_.math("FLOOR", w_)), 400.), 4.)
+    over = g_.math("LESS_THAN", k_, 1.5); r_ = lambda t: g_.math("ABSOLUTE", g_.math("SINE", g_.math("MULTIPLY", t, pi)))
+    tow = g_.math("ADD", g_.math("MULTIPLY", over, r_(w_)), g_.math("MULTIPLY", g_.math("SUBTRACT", 1., over), r_(u_)))
+    g_.put(b_.inputs["Base Color"], g_.mix(g_.math("MULTIPLY", tow, g_.ramp(over, 0, 1, .45, 1.)), lin("08070b"), lin("35313e")))
+    b_.inputs["Roughness"].default_value = .42; b_.inputs["Metallic"].default_value = .35; b_.inputs["Coat Weight"].default_value = .5; b_.inputs["Coat Roughness"].default_value = .04
+    g_.put(b_.inputs["Normal"], g_.bump(tow, .25, .01))
     plain("Membrane", "d9cbff", 0, .22, .8); b_ = next(n for n in bpy.data.materials["Membrane"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b_.inputs["Transmission Weight"].default_value = .92; b_.inputs["IOR"].default_value = 1.25
     picture("Tank_Fluid", tex["tank"], 1.1, .3, .15); picture("Vial_Panel", tex["vial"], 1., .35, .1)
 else:
     scr_png, lens_png = textures.make(TEX)
-worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", 0., .5, .7, .75, .03)
-worn("Metal_Fin", "6c6b70", "545358", "e0e0e0", .65, .42, .8, .8, .025)
+worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", .82 if RT else 0., .42 if RT else .5, .7, .75, .03)
+worn("Metal_Fin", "6c6b70", "545358", "e0e0e0", .92 if RT else .65, .42, .8, .8, .025)
 worn("Metal_Tube", "a2a3a5", "6c6c6f", "d8d8d8", .95, .28, .3, .5, .02)
-worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .6, .4, .85, .4, .035)
-worn("Metal_Box", "66686a", "454749", "cfcfcf", .6, .45, .7, .7, .035)
+worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .92 if RT else .6, .4, .85, .4, .035)
+worn("Metal_Box", "66686a", "454749", "cfcfcf", .92 if RT else .6, .45, .7, .7, .035)
 worn("Metal_Bright", "b9babb", "8d8e90", "f0f0f0", .95, .28, .5, .3, .02)
 cloth("Canvas", "4f3e39", "40322d", "251d1a", ripstop="5b3a94" if RT else None)
 cloth("Canvas_Strap", "45362f", "3a2d28", "1d1613", 70)
@@ -235,6 +251,7 @@ plain("Red_LED", "c81a1a", 0, .15, 1, .25)
 plain("Blue_LED", "2a62c8", 0, .15, 1, .25)
 picture("Screen_Map", scr_png, *((1., .4, .1) if RT else (.22,)))
 picture("Lens_Glass", lens_png, .5)
+if RT: materials.apply()
 
 # ------------------------------------------------------------------ geometry
 COL = {}
@@ -919,9 +936,9 @@ for i, z in enumerate((2.2, 3.5, 4.8, 6.1, 7.4)):
 harness.build(globals())
 
 if RT:
-    rtfkt_parts.setup(globals())
+    rtfkt_parts.setup(globals()); mechanisms.setup(globals())
     CUR[0] = COL["Side_Box"]
-    rtfkt_parts.vial("Vial_VOID", V((2.88, -.72, 2.6)), 2.9)
+    rtfkt_parts.vial("Vial_VOID", V((2.88, -.72, 2.6)), 2.9); mechanisms.vial(); mechanisms.instruments()
     for i, z in enumerate((3.12, 4.62)):
         ribbon(f"Vial_Strap_{i+1}", fillet([(2.43, -1.06, z), (2.55, -1.19, z), (3.21, -1.19, z), (3.4, -1.06, z), (3.4, -.24, z), (2.43, -.24, z)], .08, 5, True), (0, 0, 1), .16, .045, "Leather_Strap", closed=True)
     for i, z in enumerate((3.12, 4.62)):     # drawer runners, hidden in the rack until the vial slides out
@@ -1010,6 +1027,7 @@ cams = {
     "detail": (camera("Cam_Detail", (-3.2, -9.5, 9.2), (.5, -.9, 7.3), 38), (1500, 1000)),
     "logo": (camera("Cam_Logo", (-2.6, -10.5, 6.4), (-.1, -1, 5.2), 40), (1200, 1200)),
     "hero": (camera("Cam_Hero", (8.2, -16.0, 6.6), (.15, 0, 5.75), 31), (1200, 1500)),
+    "mech": (camera("Cam_Mech", (11.6, -9.6, 4.9), (3.0, -.3, 3.55), 60), (1200, 1500)),
     "back": (camera("Cam_Back", (7.5, 14.5, 8.5) if RT else (11, 7.5, 8.5), (0, 0, 5.6), 27 if RT else 24), (1000, 1250)),
 }
 scene.camera = cams["photo"][0]
@@ -1036,7 +1054,7 @@ if not args.no_render:
     os.makedirs(os.path.join(OUT, "renders"), exist_ok=True)
     for n in args.views.split(","):
         cam, res = cams[n]
-        if RT: scene.frame_set(motion.DEPLOYED if n in OPEN else 1)
+        if RT: scene.frame_set(63 if n == "mech" else motion.DEPLOYED if n in OPEN else 1)
         scene.camera = cam; r.resolution_x, r.resolution_y = res
         r.filepath = os.path.join(OUT, "renders", n + ".png")
         bpy.ops.render.render(write_still=True)
