@@ -61,7 +61,7 @@ function frame() {
     const c = Math.cos(ang), n = Math.sin(ang); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (const [x, y] of hull(want)) { const u = x * c - y * n, v = x * n + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
     // free area between the header and the controls
-    const top = (portrait ? 165 : 40) / H, bot = (portrait ? 180 : 175) / H, free = 1 - top - bot, d = 1.04 * Math.max((x1 - x0 + .8) / (2 * tan * W / H), (y1 - y0 + .5) / (2 * tan * free));
+    const top = (portrait ? 165 : 40) / H, bot = (portrait ? 224 : 219) / H, free = 1 - top - bot, d = 1.04 * Math.max((x1 - x0 + .8) / (2 * tan * W / H), (y1 - y0 + .5) / (2 * tan * free));
     target.set((x0 + x1) / 2, (y0 + y1) / 2 - (bot - top) * d * tan, 0); eye.set(target.x - d * .16, target.y + d * .1, d * .98);
   }
   if (view === 'hub') { p(target.set(.95, 0, 0)); const d = 1.75 / tan / Math.min(1, W / H); eye.set(target.x - d * .35, target.y + d * .22, d * .9); }
@@ -71,13 +71,14 @@ function tipAt() { rig.pose(evaluate(want, 1)); const o = rig.root.getObjectByNa
 let fly = 1; const move = () => { frame(); fly = 0; };
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f]));
 $('forms').innerHTML = FORMS.map(f => `<button data-mode="${f.id}">${f.name}</button>`).join('');
-function ui() { const f = BY[want]; $('no').textContent = `${f.no} / ${FORMS.length}`; $('big').textContent = f.name; $('note').textContent = f.note; $('dname').textContent = `${f.name} — ${ROLE[f.role]}`; $('stats').innerHTML = stats(want).map(([a, b, c]) => `<div${c ? ' class="gain"' : ''}><dt>${a}</dt><dd>${b}</dd></div>`).join(''); for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); $('gun').setAttribute('aria-pressed', gunWant === 1); }
-const reveal = () => { const s = $('forms'), b = s.querySelector('[aria-pressed=true]'); s.scrollTo({ left: b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' }); };
+function ui() { const f = BY[want]; $('no').textContent = `${f.no} / ${FORMS.length}`; $('big').textContent = f.name; $('note').textContent = f.note; $('dname').textContent = `${f.name} — ${ROLE[f.role]}`; $('stats').innerHTML = stats(want).map(([a, b, c]) => `<div${c ? ' class="gain"' : ''}><dt>${a}</dt><dd>${b}</dd></div>`).join(''); for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === want); for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === view); for (const b of document.querySelectorAll('[data-role]')) b.setAttribute('aria-pressed', b.dataset.role === f.role); $('scrub').disabled = want === 'uchigatana'; $('play').setAttribute('aria-pressed', playing); $('spin').setAttribute('aria-pressed', controls.autoRotate); $('gun').setAttribute('aria-pressed', gunWant === 1); }
+const reveal = () => { const s = $('forms'), b = s.querySelector('[aria-pressed=true]'), x = b.offsetLeft - (s.clientWidth - b.offsetWidth) / 2; s.scrollTo({ left: x, behavior: calm || Math.abs(x - s.scrollLeft) > 2 * s.clientWidth ? 'auto' : 'smooth' }); };
 const hop = k => { playing = false; go(MODES[(MODES.indexOf(want) + k + MODES.length) % MODES.length]); };
 $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
 addEventListener('keydown', e => { if (e.target.id !== 'scrub' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) hop(e.key === 'ArrowLeft' ? -1 : 1); });
 function go(m, instant) { want = m; goal = m === 'uchigatana' ? 0 : 1; if (instant) { mode = m; t = goal; } ui(); reveal(); move(); }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { playing = false; go(b.dataset.mode); });
+document.querySelectorAll('[data-role]').forEach(b => b.onclick = () => { playing = false; go(FORMS.find(f => f.role === b.dataset.role && f.id !== 'uchigatana').id); });
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; ui(); move(); });
 $('scrub').oninput = e => { playing = false; if (mode !== want) mode = want; t = goal = e.target.value / 1000; ui(); };
 $('play').onclick = () => { playing = !playing; hold = 0; ui(); }; $('gun').onclick = () => { gunWant = 1 - gunWant; ui(); }; $('spin').onclick = () => { controls.autoRotate = !controls.autoRotate; ui(); };

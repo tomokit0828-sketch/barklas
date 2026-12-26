@@ -1,4 +1,5 @@
-// The 50 forms. Each is a set of joint targets; evaluate() staggers them so parts clear each other.
+import { MORE } from './forms-more.js';
+// The first 50 of the 180 forms; the others are in forms-more.js. Each is a set of joint targets; evaluate() staggers them so parts clear each other.
 const PI = Math.PI, clamp = x => Math.min(1, Math.max(0, x));
 const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const snap = x => 1 + 2.1 * Math.pow(x - 1, 3) + 1.1 * Math.pow(x - 1, 2);
@@ -17,9 +18,9 @@ const T = 2 * PI / 3, pole = { drum: T, pole: 1 }, half = { drum: T, pole: .46 }
 function extra(id, role, p) {
   const folded = Math.abs(p.fold || 0) > 2, x = { 斬: { wing: 1, wide: 1, sweep: .45 }, 刺: { bloom: 1, wing: .5, sweep: .22 }, 重: { wide: 1, bloom: 1, sweep: .8 }, 連: { bloom: 1, wing: .8, sweep: 1 } }[role];
   if (p.fang) { delete x.wide; x.bloom = 1; }                       // the teeth need the edge where it is
-  if (['gattai', 'ryoba', 'ryubi'].includes(id)) { delete x.wing; x.wide = 1; } // here the spine faces the other blade
+  if (p.roll || p.foldB === 1.15) { delete x.wing; x.wide = 1; } // here the spine faces the other blade
   if (folded) { delete x.wing; x.bloom = 1; x.wide = 1; }           // the point lies over the spine
-  if (id === 'ikari') delete x.wide;                                // swept back this far, the edge needs the room
+  if ((p.fold || 0) <= -1.9) delete x.wide;                                // swept back this far, the edge needs the room
   return x;
 }
 // Every form states what it is for. role: 斬 slice, 刺 thrust, 重 mass, 連 two edges at once.
@@ -76,6 +77,7 @@ export const FORMS = [
   ['nokonimai', '連', '鋸二枚刃', '平行な二枚の刃に歯を起こし、傷口を二筋に裂く。', { drum: T, lift: .36, bslide: .5, fang: 1, glow: 1 }],
   ['rokujin', '連', '六刃薙刀', '両端の刃に鍔の四枚を加え、持ち手のほか全周に刃を置く。', { ...pole, hop: 2.6, bx: -9.94, by: .92, br: PI - .414, tang: .3, iris: 1, glow: .7 }, { tang: [.92, 1] }],
   ['sandan', '連', '三段薙刀', '切先、鍔、石突の三か所に刃を出す。どの距離でも当たる。', { ...pole, fold: .3, iris: 1, spike: 1, glow: .7 }],
+  ...MORE,
 ].map(([id, role, name, note, p, w]) => [id, role, name, note, id === 'uchigatana' ? p : { ...extra(id, role, p), ...p }, p.sfwd ? { bloom: [.1, .3], sfwd: [.26, .52], ...w } : w]).sort((a, b) => '斬刺重連'.indexOf(a[1]) - '斬刺重連'.indexOf(b[1])).map(([id, role, name, note, p, w], i) => ({ id, role, name, note, p, w: w || {}, no: i + 1 }));
 export const MODES = FORMS.map(f => f.id);
 const BY = Object.fromEntries(FORMS.map(f => [f.id, f])), ZERO = Object.fromEntries(Object.keys(WIN).map(k => [k, 0]));
@@ -100,5 +102,24 @@ export function evaluate(id, t) {
   // the docking hook lets go before the spine blade moves; two forms bite it again
   if (['by', 'bx', 'lift', 'bslide', 'roll'].some(k => f.p[k])) out.latch = on(.09, .2) - (f.p.latch ? (1 - f.p.latch) * on(.9, 1) : 0);
   if (['by', 'bx', 'roll', 'yaw', 'bfan'].some(k => f.p[k])) out.posts = u('posts');
+  out.sw = skin(f, t); out.own = f.p.gun ? 1 : 0;
   return out;
+}
+
+// The skin: thousands of small plates in channels. A channel runs 0-3: 1 unlocked, 2 slid clear of its neighbour, 3 stood up.
+// scale: barbs on the flats. wide: the same on the wide edge. tooth: saw teeth on the light. mail: armour. quill: spine. pad: grip. rim: guard.
+// spine: haft, so that it cannot be seized. louvre: heat shells. petal: crescents. fin: barrels, driven by the barrels themselves.
+const line = (k, n, a, step, dur) => Array.from({ length: n }, (_, i) => [k + i, a + i * step, dur]);
+export const CHANNELS = [...line('scaleA', 8, .3, .055, .3), ...line('scaleB', 4, .5, .06, .3), ...line('wide', 5, .78, .012, .17), ...line('tooth', 5, .56, .05, .22), ...line('mail', 4, .6, .06, .22), ...line('quill', 4, .56, .06, .24),
+  ...line('pad', 6, .04, .05, .22), ...line('rim', 2, .16, .06, .24), ...line('spineA', 6, .84, .012, .1), ...line('spineB', 6, .84, .012, .1), ...line('louvre', 2, .12, .05, .2), ...line('petal', 2, .66, .06, .24), ...line('fin', 2, 0, 0, 1)];
+const SKIN = { 斬: { scale: 2, wide: 2, tooth: 3, mail: 2.4, quill: 2.4 }, 刺: { scale: 3, wide: 3, tooth: 1.6, mail: 3, quill: 3 }, 重: { scale: 2.5, wide: 3, tooth: 2.2, mail: 3, quill: 2.7 }, 連: { scale: 2.7, wide: 2.6, tooth: 3, mail: 2.7, quill: 3 } };
+function skin(f, t) {
+  const o = {}, pole = f.p.pole || 0;
+  for (const [ch, a, d] of CHANNELS) {
+    const k = ch.match(/^[a-z]+/)[0], i = +ch.at(-1); let x = f.id === 'uchigatana' || k === 'fin' ? 0 : SKIN[f.role][k] ?? 3;
+    if (k === 'wide' && !f.p.wide || k === 'petal' && !f.p.bloom) x = 0;
+    if (k === 'spine') { const s = -.3 - i * .3; if (!pole || (ch[5] === 'A' ? s - 1.8 * pole > -2.35 : s - 1.9 * pole > -2.35)) x = 0; } // only what stands clear of the grip and of the outer tube
+    o[ch] = x ? x * ease(clamp((t - a) / d)) : 0;
+  }
+  return o;
 }

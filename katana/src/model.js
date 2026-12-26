@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { FORMS, MODES, evaluate } from './forms.js';
 export { FORMS, MODES, evaluate };
+import { attachSkin } from './skin.js'; import SKIN_DATA from './skin.json' with { type: 'json' };
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = 24, SEAM = 4.9, TOP = 0.26, HUB = 0.45, FOLD_N = TOP + 0.05;
@@ -80,6 +81,10 @@ function materials() {
   const front = m.laser.front = { value: 0 };
   m.laser.onBeforeCompile = sh => { sh.uniforms.uFront = front; sh.vertexShader = 'varying float vS;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS = uv.x;');
     sh.fragmentShader = 'varying float vS; uniform float uFront;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { float q = abs(dot(normalize(vNormal), normalize(vViewPosition))), d = vS - uFront; totalEmissiveRadiance *= (.55 + .75 * q * q) * (mix(1., .3, smoothstep(-.35, .1, d)) + 1.6 * exp(-d * d * 14.) * step(1.6, uFront) * step(uFront, 8.6)); }'); };
+  // the skin has no normals: every plate is flat
+  m.plate = metal(0x343941, .3, { flatShading: true }); m.spark = new S({ color: 0x000814, emissive: 0x2a8cff, emissiveIntensity: 4, roughness: .3, flatShading: true });
+  m.spark.onBeforeCompile = sh => { sh.uniforms.uFront = front; sh.vertexShader = 'varying float vS;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vS = uv.x;');
+    sh.fragmentShader = 'varying float vS; uniform float uFront;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= mix(1., .3, smoothstep(-.35, .1, vS - uFront));'); };
   for (const k in m) m[k].name = k;
   return m;
 }
@@ -157,6 +162,7 @@ const screws = (list, z) => list.flatMap(([s, n, r = .022]) => [disc(s, n, r, -z
 function tube(points, r, seg = 40) { return finish(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), seg, r, 10), 1); }
 
 /* ---------- blade profile ---------- */
+export const FRAME = { pt: (s, n = 0, z = 0) => pt(s, n, z), sectionA: s => sectionA(s) };
 export const edgeN = s => lerp(-.30, -.25, clamp((s - 1.5) / 6.3));
 const YOKOTE = 7.85, TIP = 8.65;
 const bEdge = s => s < 6.85 ? .02 : .02 + (TOP - .02) * Math.pow(clamp((s - 6.85) / .8), 1.7);     // inner edge of the spine blade
@@ -208,7 +214,7 @@ function bar(pts, s0, s1, bev, holes = []) {
 // plate standing across the grip axis (tsuba, seppa). fn(angle) -> radius
 
 /* ---------- assembly ---------- */
-export function buildKatana() {
+export function buildKatana(skinData = SKIN_DATA) {
   const M = materials(), root = new THREE.Group(); root.name = 'Katana';
   const buckets = [];
   const node = (name, parent = root) => { const g = new THREE.Group(); g.name = name; parent.add(g); g.userData.b = {}; buckets.push(g); return g; };
@@ -216,7 +222,7 @@ export function buildKatana() {
   // node whose origin sits on a joint; geometry is still authored in sword space
   const joint = (name, parent, s, n) => { const g = node(name, parent), q = pt(s, n); g.userData.o = q; g.position.copy(q); if (parent.userData.o) g.position.sub(parent.userData.o); return g; };
 
-  const A1 = node('BladeA_Base'), A2 = node('BladeA_Tip'), B = node('BladeB'), B2 = node('BladeB_Tip', B), A3 = node('BladeA_Seg3', A2), A4 = node('BladeA_Seg4', A3), A5 = node('BladeA_Seg5', A4), pole1 = node('Pole_1'), pole2 = node('Pole_2'), probe = node('GlowProbe'), tang = node('BladeB_Tang', B), railA = node('Rail_A'), railB = node('Rail_B', B), postB = node('Posts_Base', B), postT = node('Posts_Tip', B2);
+  const A1 = node('BladeA_Base'), A2 = node('BladeA_Tip'), B = node('BladeB'), B2 = node('BladeB_Tip', B), A3 = node('BladeA_Seg3', A2), A4 = node('BladeA_Seg4', A3), A5 = node('BladeA_Seg5', A4), pole1 = node('Pole_1'), pole2 = node('Pole_2'), probe = node('GlowProbe'), own = node('Probe_state'), tang = node('BladeB_Tang', B), railA = node('Rail_A'), railB = node('Rail_B', B), postB = node('Posts_Base', B), postT = node('Posts_Tip', B2);
   const E1 = node('Energy_Base', A1), E2 = node('Energy_Tip', A2), E3 = node('Energy_Seg3', A3), E4 = node('Energy_Seg4', A4), E5 = node('Energy_Seg5', A5), rec = node('Receiver'), hook = joint('Hook', root, 1.0, -.36), drum = joint('Drum', root, HUB, 0), grip = joint('Grip', root, HUB, 0), latch = joint('Latch', root, 1.2, .39), guard = joint('GuardBlade', hook, .62, -.7), trig = joint('Trigger', grip, -.66, -.17), lock = joint('TriggerLock', grip, -.46, -.17), mon = joint('Monitor', root, .93, .47), pomN = node('Pommel'), claws = [0, 1, 2].map(i => joint('Anchor_' + i, pomN, -2.42, i ? -.06 : .19));
   const shL = node('Armour_L', A1), shR = node('Armour_R', A1);
   const subL = joint('Feather_L', shL, 1.95, -.06), subR = joint('Feather_R', shR, 1.95, -.06), spL = node('ArmourPin_L', A1), spR = node('ArmourPin_R', A1);
@@ -518,6 +524,7 @@ export function buildKatana() {
     g.userData = {};
   }
 
+  const skin = attachSkin(root, M, skinData); tris += skin.tris;
   /* ---------- rig ---------- */
   const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), about = (q, a) => new THREE.Matrix4().makeTranslation(q.x, q.y, 0).multiply(m1.makeRotationZ(a)).multiply(m2.makeTranslation(-q.x, -q.y, 0));
   const C = new V3(0, R, 0), P = pt(SEAM, FOLD_N), up4 = pt(4.5, 1).sub(pt(4.5, 0)), hubB = pt(2.4, .17), hub = pt(HUB, 0);
@@ -592,22 +599,33 @@ export function buildKatana() {
       k.links.forEach((g, i) => { lay(g, L - (i + 1) * pitch, pitch); g.scale.x = pitch / LINK; });
       k.beads.forEach((g, i) => lay(g, go < 1 ? -1 : (L - .22) * ((p.charge * 3 + (p.flow || 0) + i / 3) % 1), .04)); k.plug.position.copy(end); k.plug.quaternion.setFromUnitVectors(X, tb);
     }
+    skin.pose(p.sw, p.gun || 0); own.position.set(p.own || 0, p.unlock, p.unlock2);
     probe.position.x = p.glow; probe.position.y = p.charge; M.laser.front.value = 1.2 + 7.8 * p.charge;
     M.glow.emissiveIntensity = 1.5 + p.aim * .7 + p.glow * 1.6 + (p.gun || 0) * 1.1; M.hot.emissiveIntensity = p.glow * 2.6; M.laser.emissiveIntensity = 2.6 + 1.2 * p.laser;
   }
   pose(evaluate('uchigatana', 0));
-  return { root, materials: M, pose, tris, struts };
+  return { root, materials: M, pose, tris, struts, skin };
 }
 
+// keys that a straight line between their neighbours already gives, within eps, are left out
+function thin(a, w, eps, quat) {
+  const n = a.length / w, keep = new Uint8Array(n); keep[0] = keep[n - 1] = 1; const todo = [[0, n - 1]];
+  while (todo.length) { const [i, j] = todo.pop(); let worst = eps, at = 0;
+    for (let k = i + 1; k < j; k++) { const f = (k - i) / (j - i), v = []; let l = 0; for (let c = 0; c < w; c++) { v[c] = a[i * w + c] * (1 - f) + a[j * w + c] * f; l += v[c] * v[c]; } l = quat ? Math.sqrt(l) : 1; for (let c = 0; c < w; c++) { const d = Math.abs(a[k * w + c] - v[c] / l); if (d > worst) { worst = d; at = k; } } }
+    if (at) { keep[at] = 1; todo.push([i, at], [at, j]); } }
+  return [...keep.keys()].filter(k => keep[k]);
+}
 export function clips(rig, fps = 20, dur = 2.6) {
   const out = [], nodes = []; rig.root.traverse(o => { if (o.isGroup && o !== rig.root) nodes.push(o); });
+  const read = [[n => n.position.toArray(), 3, 1.5e-4, '.position', THREE.VectorKeyframeTrack], [n => n.quaternion.toArray(), 4, 1e-4, '.quaternion', THREE.QuaternionKeyframeTrack], [n => n.scale.toArray(), 3, 1.5e-4, '.scale', THREE.VectorKeyframeTrack]];
+  rig.pose(evaluate('uchigatana', 0)); const skin = rig.skin.list.map(x => x.m), rest = nodes.map(n => read.map(r => r[0](n))), srest = skin.map(m => [...m.morphTargetInfluences]);
   for (const mode of [...MODES.slice(1), 'zgun']) { // zgun: the barrels alone, to be layered over any form
-    const N = Math.round(dur * fps), times = [], tr = nodes.map(() => [[], [], []]);
-    for (let i = 0; i <= N; i++) { times.push(i / fps); rig.pose(mode === 'zgun' ? { ...evaluate('uchigatana', 0), gun: i / N } : evaluate(mode, i / N)); nodes.forEach((n, k) => { tr[k][0].push(...n.position.toArray()); tr[k][1].push(...n.quaternion.toArray()); tr[k][2].push(...n.scale.toArray()); }); }
-    const moves = (a, w) => a.some((v, i) => Math.abs(v - a[i % w]) > 1e-5), tracks = [];
-    nodes.forEach((n, k) => { if (moves(tr[k][0], 3)) tracks.push(new THREE.VectorKeyframeTrack(n.name + '.position', times, tr[k][0])); if (moves(tr[k][1], 4)) tracks.push(new THREE.QuaternionKeyframeTrack(n.name + '.quaternion', times, tr[k][1])); });
-    nodes.forEach((n, k) => { if (moves(tr[k][2], 3)) tracks.push(new THREE.VectorKeyframeTrack(n.name + '.scale', times, tr[k][2])); });
-    out.push(new THREE.AnimationClip(mode, -1, tracks));
+    const N = Math.round(dur * fps), tr = nodes.map(() => [[], [], []]), sw = skin.map(() => []), tracks = [];
+    for (let i = 0; i <= N; i++) { rig.pose(mode === 'zgun' ? { ...evaluate('uchigatana', 0), gun: i / N } : evaluate(mode, i / N)); nodes.forEach((n, k) => read.forEach((r, j) => { const v = r[0](n), a = tr[k][j]; if (j === 1 && i && v.reduce((s, x, c) => s + x * a[a.length - 4 + c], 0) < 0) v.forEach((x, c) => v[c] = -x); a.push(...v); })); skin.forEach((m, k) => sw[k].push(...m.morphTargetInfluences)); }
+    const put = (a, w, eps, name, Track, r) => { if (!a.some((v, i) => Math.abs(v - r[i % w]) > 1e-5)) return; const k = thin(a, w, eps, name.endsWith('.quaternion')); tracks.push(new Track(name, k.map(i => i / fps), k.flatMap(i => a.slice(i * w, i * w + w)))); };
+    for (const j of [0, 1, 2]) nodes.forEach((n, k) => { const [, w, eps, end, Track] = read[j]; put(tr[k][j], w, eps, n.name + end, Track, rest[k][j]); });
+    skin.forEach((m, k) => put(sw[k], 3, .004, m.name + '.morphTargetInfluences', THREE.NumberKeyframeTrack, srest[k]));
+    out.push(new THREE.AnimationClip(mode, dur, tracks));
   }
   rig.pose(evaluate('uchigatana', 0)); return out;
 }
