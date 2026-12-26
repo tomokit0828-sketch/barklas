@@ -1,17 +1,15 @@
-// The folding rule: two stacks of ten steel blades, hinged end to end like a carpenter's rule, on a carriage that rides the spine.
-// Every blade lies in a layer of its own, so a stack can open into any curve without a blade meeting another. Each blade carries a leaf that swings out of it and broadens the edge.
-export const LINKS = 10, LEN = .6, HOME = 3.05, BASE = .54, LAYER = .0175;
+// The arms: two stacks of five sword segments on a carriage that grips the rail along the spine.
+// Every segment lies in a layer of its own and turns on a lens-capped pivot, so an arm can open into any curve without a segment meeting another. A second edge slides out of each segment at the end.
+export const LINKS = 5, LEN = .9, HOME = 3.64, BASE = .53, LAYER = .034, Z0 = .086;
 const D = Math.PI / 180, all = f => Array.from({ length: LINKS }, (_, i) => f(i) * D);
-const shape = (phi, f) => ({ phi: phi * D, th: all(i => i ? f(i) : 0) }), at = (o, d = 0) => i => o[i] ?? d;
-const pair = (phi, f) => [shape(90 + phi, f), shape(90 - phi, i => -f(i))]; // mirror images, either side of straight up
-const front = (phi, f) => [shape(phi, f), shape(-phi, i => -f(i))]; // mirror images above and below the point
-// [left stack, right stack]: first the direction it leaves the carriage (0 is towards the point, 90 is up), then the turn at each hinge
+const shape = (phi, f = () => 0) => ({ phi: phi * D, th: all(i => i ? f(i) : 0) }), at = (o, d = 0) => i => o[i] ?? d;
+const pair = (phi, f = () => 0) => [shape(90 + phi, f), shape(90 - phi, i => -f(i))]; // mirror images, either side of straight up
+const front = (phi, f = () => 0) => [shape(phi, f), shape(-phi, i => -f(i))]; // mirror images above and below the point
+// [left arm, right arm]: first the direction it leaves the carriage (0 is towards the point, 90 is up), then the turn at each pivot
 export const RULES = {
-  kama: [shape(82, () => -15), null], kaeshi: [null, shape(98, () => 15)], wa: pair(81, () => -18), futawa: pair(72, () => -36), tsuno: pair(-14, () => -12), kuwa: pair(44, () => -10), ikari: pair(0, i => i < 5 ? 0 : -34), tei: pair(0, at({ 5: -90 })),
-  kagi: [shape(90, i => i < 5 ? 0 : -42), null], uzu: [null, shape(60, i => 16 + 6 * i)], nami: [shape(90, i => 52 * Math.cos(i * 1.25)), null], kaminari: [shape(112, at({ 2: -95, 4: 95, 6: -95, 8: 95 })), null], mata: pair(28, () => 0), sao: [shape(90, () => 0), null],
-  ha: pair(36, () => -8), kasa: pair(-10, at({ 3: -65 })),
-  hoko: front(90, at({ 2: -90 })), hasami: front(82, () => -16), ono: front(-72, () => -15), ju: front(90, () => 0), yumi: front(62, i => i < 3 ? 14 : i > 6 ? -18 : 5), futauzu: front(-70, i => -13 - 6 * i), sasu: front(90, i => i < 4 ? -22 : 0), yari: [shape(0, () => 0), null], muchi: [shape(30, i => -44 * Math.cos((i - .5) * 1.1)), null], tsuki: front(25, i => i < 5 ? 16 : -26), ryogama: front(90, i => i < 3 ? 0 : -20),
-  tobi: [shape(90, at({ 6: -110 })), null], shin: [shape(64, () => -5), null], esu: [shape(70, i => i < 5 ? 20 : -24), null], hiza: [shape(120, at({ 4: -100 })), null], kabuto: pair(-40, i => i < 4 ? 0 : 20), hane: pair(20, i => i < 3 ? 8 : -13), ato: front(-60, at({ 4: 75 })), ho: front(40, i => i < 5 ? 0 : -22),
+  kama: [shape(84, () => -33), null], kaeshi: [null, shape(96, () => 33)], wa: pair(72, () => -36), tsuno: pair(-14, () => -26), kuwa: pair(42, () => -21), ikari: pair(0, i => i < 3 ? 0 : -72), tei: pair(0, at({ 3: -90 })),
+  kagi: [shape(90, i => i < 3 ? 0 : -75), null], uzu: [null, shape(60, i => 42 + 9 * i)], nami: [shape(115, i => i % 2 ? -52 : 52), null], kaminari: [shape(112, i => i % 2 ? -100 : 100), null], mata: pair(28), sao: [shape(100), null],
+  kasa: pair(-10, at({ 2: -65 })), hoko: front(90, at({ 1: -90 })), hasami: front(76, () => -36), ono: front(-72, () => -33), ju: front(90), yumi: front(62, at({ 1: 24, 2: 14, 3: -10, 4: -42 })), futauzu: front(-70, i => -34 - 11 * i), sasu: front(90, i => i < 3 ? -42 : 0),
+  yari: [shape(0), null], muchi: [shape(38, i => i % 2 ? -72 : 72), null], tsuki: front(25, i => i < 3 ? 34 : -52), ryogama: front(90, i => i < 2 ? 0 : -44), tobi: [shape(90, at({ 3: -110 })), null], shin: [shape(64, () => -9), null], esu: [shape(70, i => i < 3 ? 45 : -58), null],
+  hiza: [shape(120, at({ 2: -100 })), null], kabuto: pair(-40, i => i < 2 ? 0 : 42), hane: pair(20, i => i < 2 ? 18 : -30), ato: front(-60, at({ 2: 75 })), ho: front(40, i => i < 3 ? 0 : -52),
 };
-// how far the leaves swing out: closed shapes stay smooth, bars and forks bristle
-export const LEAF = { wa: 0, futawa: 0, uzu: 0, futauzu: 0, kuwa: .2, ha: .2, ju: .8, mata: .8, tei: .8, kasa: .8, hoko: .65, sasu: .65, sao: .8, tobi: .6, hiza: .5, ato: .6, yari: .55, kaminari: .55 };

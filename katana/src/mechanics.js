@@ -43,8 +43,8 @@ export function mechanics(rig, pt, edgeN) {
     return { reach, I, me: I / len ** 2, slice, force: cutForce(slice), cop: I / Math.hypot(x, y), len, m };
   };
   // Working edges or points that meet the target in one stroke: a count of what the joints bring out, not a calculation.
-  const count = id => { const p = FORMS.find(f => f.id === id).p, folded = Math.abs(p.fold || 0) > 2; let n = 1; if (p.by || p.bx || p.bfan || (p.lift && p.bslide) || ('foldB' in p && p.foldB !== p.fold)) n++;
-    if (p.wing) n += 10; if (p.sweep) n += 6; return n + (p.srot && !folded ? 2 : 0) + (p.iris ? 4 : 0) + (p.spike ? 1 : 0) + (p.fang ? 8 : 0) + (p.pile ? (folded ? 1 : 2) : 0) + (p.pom ? 1 : 0); };
+  const count = id => { const p = FORMS.find(f => f.id === id).p, folded = Math.abs(p.fold || 0) > 2; let n = 1; if (p.bfan || (p.lift && p.bslide) || ('foldB' in p && p.foldB !== p.fold)) n++;
+    if (p.sweep) n += 6; return n + (p.srot && !folded ? 2 : 0) + (p.iris ? 4 : 0) + (p.spike ? 1 : 0) + (p.pile ? (folded ? 1 : 2) : 0) + (p.pom ? 1 : 0); };
   return id => cache[id] ??= (() => { const a = raw(id), b = cache.__ ??= raw('uchigatana'); return { reach: a.reach / b.reach, inertia: a.I / b.I, me: a.me / b.me, force: a.force / b.force, slice: a.slice, cop: (a.len - a.cop) * 10, edges: count(id), mass: a.m }; })();
 }
 // What a form gains over the 打刀; an empty list means the transformation is useless.
