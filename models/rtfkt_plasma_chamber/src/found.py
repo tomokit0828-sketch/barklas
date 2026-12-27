@@ -41,8 +41,7 @@ def fiber_mat(name,rough=.24,col=(.0022,.0021,.0025)):
 FIB=fiber_mat('fiber')
 import product; STG=[]; PAIR=[]; VO=None
 if os.environ.get('VIAL'):      # 検査机の上で磁気浮上し、斜めのまま回り続ける
-    VO=product.vial(cP,Matrix.Translation(VP)); Q=Part('Vial_levitator',cP); M=T(VP[0]*1000,VP[1]*1000,741)@R(14)
-    Q.add(rev([(0,0),(104,0),(108,5),(108,20),(100,30),(74,33),(70,27),(0,27)],64),'h_dark',M); Q.add(cyl(66,27,31,48),'steel_b',M); Q.add(torus(88,2.2,0,64,8),'sus',M@T(0,0,32)); Q.add(sweep(smooth([M@Vector((40,-100,10)),M@Vector((60,-170,4)),M@Vector((150,-230,4)),M@Vector((210,-330,-20)),M@Vector((215,-350,-400))],8),4,8),'cable'); Q.done()
+    import props; VO=props.levitator(cP)
 def vial_pose(t):
     a=math.radians(200.8)+2*math.pi*(t+3.7)/7; return Matrix.Translation(Vector(VP)+Vector((0,0,.006*math.sin(t*1.9))))@Matrix.Rotation(a,4,'Z')@Matrix.Rotation(math.radians(24),4,'Y')
 if product.has():

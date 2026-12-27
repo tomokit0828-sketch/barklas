@@ -73,25 +73,18 @@ def dressing(cP,X0):
     P_=Part('Set_dressing',cP); r_=random.Random(5)
     def carton(x,y,z,a,sx,sy,sz):
         M=T(x,y,z+sz/2)@R(a); P_.add(box(sx,sy,sz,5),'p_card',M); P_.add(box(sx+1.5,52,sz+1.5,1),'p_tapeb',M); P_.add(box(sx*.30,1.5,sz*.35,0),'p_paper',M@T(sx*.15,-sy/2-.6,sz*.05))
-    for q in ((-3650,-7950,0,4,620,430,420),(-3640,-7930,420,-7,560,400,360),(-3600,-7960,780,12,420,330,250),(-2980,-8250,0,-14,520,420,380),(7750,-8450,0,8,640,480,460),(7770,-8430,460,-4,520,420,330),(6500,3050,0,-9,520,400,420)): carton(*q)
+    for q in ((-3650,-7950,0,4,620,430,420),(-3640,-7930,420,-7,560,400,360),(-3600,-7960,780,12,420,330,250),(-2980,-8250,0,-14,520,420,380),(7750,-8450,0,8,640,480,460),(7770,-8430,460,-4,520,420,330)): carton(*q)
     M=T(1850,-8280,0)@R(183)                                               # 折り畳み机とブラウン管
     P_.add(box(1800,700,28,4),'h_wood',M@T(0,0,715)); [P_.add(cyl(14,0,702,12),'h_galv',M@T(x,y,0)) for x in(-820,820) for y in(-280,280)]; [P_.add(beam((x,-280,160),(x,280,160),18,18,2),'h_galv',M) for x in(-820,820)]
-    Q=M@T(-420,40,729); P_.add(box(400,300,340,14),'p_crt',Q@T(0,-60,190)); P_.add(box(290,190,250,20),'p_crt',Q@T(0,150,175)); P_.add(box(318,8,236,18),'p_glass',Q@T(0,-209,205)); P_.add(box(300,240,22,4),'p_crt',Q@T(0,-30,11)); P_.add(box(440,160,28,5),'p_crt',M@T(-400,-250,743))
-    P_.add(box(430,400,150,6),'p_crt',M@T(180,60,804)); [P_.add(box(210,297,3+q*4,0),'p_paper',M@T(560+q*30,-60+q*40,732+q*3)@R(q*17-9)) for q in range(4)]; P_.add(rev([(0,0),(30,0),(40,92),(37,92),(28,5),(0,5)],24,0),'p_paper',M@T(250,-240,729))
+    Q=M@T(-420,40,729); import terminal; terminal.unit(P_,Q@T(0,-30,0)@R(6),'curve'); terminal.keyboard(P_,M@T(-430,-265,729)@R(2),0)
+    P_.add(box(430,400,150,6),'p_crt',M@T(180,60,804)); [P_.add(box(210,297,3+q*4,0),'p_paper',M@T(170+q*12,60+q*9,882+q*4)@R(q*7-9)) for q in range(4)]; P_.add(rev([(0,0),(30,0),(40,92),(37,92),(28,5),(0,5)],24,0),'p_paper',M@T(250,-240,729))
     M=T(1500,-7350,0)@R(-32)                                             # 椅子
     P_.add(box(420,410,30,12),'p_chair',M@T(0,0,450)); P_.add(box(410,24,260,10),'p_chair',M@T(0,215,760)); [P_.add(beam((x,-190,0),(x,-170,440),22,22,3),'h_galv',M) for x in(-195,195)]; [P_.add(beam((x,200,0),(x,205,880),22,22,3),'h_galv',M) for x in(-195,195)]
     P_.add(rev([(0,0),(150,0),(190,600),(182,600),(145,8),(0,8)],32,0),'p_bin',T(2900,-8650,0))
-    M=T(X0+130,-3450,480); P_.add(rev([(0,0),(72,0),(76,20),(76,430),(50,490),(20,505),(0,505)],28,0),'p_red',M); P_.add(cyl(18,505,560,14),'black',M); P_.add(sweep(smooth([(20,0,540),(95,0,500),(105,0,300),(80,0,150)],8),9,8),'cable',M)
-    for i in range(13):                                                  # 床の紙
-        P_.add(box(210,297,.8,0),'p_paper',T(r_.uniform(-3300,3800),r_.choice((r_.uniform(-8300,-6300),r_.uniform(-5200,-2300))),1.6+i*.05)@R(r_.uniform(0,180)))
-    for i,(a,b) in enumerate((((-300,1500),(-3900,900)),((500,-7900),(700,900)),((560,-7900),(860,1000)),((2500,4300),(500,1700)),((-3900,-6900),(-500,1300)))):   # 床を這うケーブル
-        a,b=np.array(a,float),np.array(b,float); n=9; q=[a+(b-a)*j/(n-1)+(rng.normal(0,130,2) if 0<j<n-1 else 0) for j in range(n)]; P_.add(sweep(resample(smooth([Vector((x,y,9)) for x,y in q],10),40),8.5,8),'cable'); 
-        for j in(2,6): d=(q[j+1]-q[j-1]); P_.add(box(230,48,1.5,0),'h_tape',T(q[j][0],q[j][1],17)@R(math.degrees(math.atan2(d[1],d[0]))+90))
-    P_.add(sweep(resample(smooth([Vector((3300+(330-6*i)*math.cos(i*.62),-3900+(300-6*i)*math.sin(i*.62),10+i*1.2)) for i in range(44)],5),40),9,8),'cable')   # 巻いた延長コード
-    P_.done()
+    P_.done(); import props; props.desk(cP,T(1850,-8280,729)@R(183))      # 検査机の小物: 放射温度計・光学ノード
 WEST=R(90)@R(90,'X'); SOUTH=R(180)@R(90,'X'); NORTH=R(90,'X')
 def lab(cP,X0,X1,Y0,Y1,H0):
-    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
+    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); import stations; stations.install(cP,X0,X1,Y0,Y1,H0); import gear; gear.install(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
     def hand(p,s,h,m,M,x=0,y=0):      # 手書き: 行ごとに少し傾く。左揃え
         v,f=textpoly(s,h*.62,pen); x0=min(q.x for q in v); p.add(([q+Vector((-x0,0,0)) for q in v],f),m,M@T(x,y,.8)@R(r.uniform(-1.2,1.2)))
     # 巻取機
@@ -144,8 +137,6 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     for i,(h,l,n) in enumerate((('12 h','118 m','ok'),('24 h','241 m','ok'),('36 h','365 m','GAS OFF'),('40 h','1,902 m','gas is OFF'),('44 h','9,870 m','??'))): m='mk_k' if i<3 else 'mk_r'; y=310-i*140; hand(p,h,74,'mk_k',M,-960,y); hand(p,l,74,m,M,-560,y); hand(p,n,74,m,M,60,y)
     p.add(sweep([Vector((-590+a*30+(0),-392+(5 if a%2 else -5),0)) for a in range(21)],4,6),'mk_r',M@T(0,0,2)); hand(p,'DO NOT OPEN',118,'mk_r',M,-420,-500); p.done()
     # 検査机のブラウン管: 成長曲線
-    p=Part('Growth_curve_crt',cP); M=T(1850,-8280,0)@R(183)@T(-420,40,729)@T(0,-214.5,205); 
-    p.add(sweep([Vector((-130,90,0)),Vector((-130,-90,0)),Vector((130,-90,0))],1.2,5),'crt_on',M@NORTH); p.add(sweep(smooth([Vector((-130+260*a/20,-84+(6*a if a<14 else 84+(a-14)**2*2.3)*.6*(1 if a<14 else 1),0)) for a in range(20)],3),1.8,5),'crt_on',M@NORTH); text(p,'LENGTH m',14,'crt_on',M@T(-60,0,72)@NORTH); p.done()
     # 掲示と床表示
     p=Part('Process_signs',cP)
     for M,s,t in ((T(X0+4,-7600,1900)@WEST,'CARBON FIBER','RESPIRATOR REQUIRED'),(T(X0+4,-2900,1900)@WEST,'FIBER GROWTH','NO OPEN CHAMBER WHILE HOT'),(T(-2150,Y1-6,1900)@NORTH,'RAW GAS','C2H2 / NO FLAME')): p.add(box(760,420,6,4),'sign',M); p.add(box(760,110,7,2),'mk_k',M@T(0,155,0)); text(p,s,58,'logo_w',M@T(0,155,4)); text(p,t,38,'mk_k',M@T(0,-20,3.5)); logo(p,110,'logo_p',lambda u,v,h,M=M:M@Vector((u+290,v-130,3+h)),0,1)
