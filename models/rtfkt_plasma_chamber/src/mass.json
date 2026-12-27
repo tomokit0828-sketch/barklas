@@ -662,10 +662,10 @@
 {
 "name": "Cage_nameplates",
 "coll": "01_UPPER_hemisphere (lifts)",
-"kg": 1.02,
+"kg": 1.05,
 "cg": [
--0.0,
--67.0,
+0.0,
+-73.2,
 2332.9
 ]
 },
@@ -742,11 +742,11 @@
 {
 "name": "Front_logo_plate",
 "coll": "03_SUPPORT_pedestal",
-"kg": 1.27,
+"kg": 1.32,
 "cg": [
 -0.0,
--529.7,
-385.3
+-530.6,
+395.6
 ]
 },
 {

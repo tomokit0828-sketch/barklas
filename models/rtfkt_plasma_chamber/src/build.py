@@ -263,7 +263,7 @@ p=Part('Cage_nameplates',cU,lift)
 for az in (-90,30,150):   # ケージの銘板
     g=Polygon([(-150,-52),(150,-52),(150,52),(-150,52)]).buffer(6); q=bandmp(RC+12,983,az)
     if az==-90:
-        p.add(plate(g,q,3,0,1,16),'accent')
+        p.add(plate(g.segmentize(10),q,3,0,1,16),'accent')
         logo(p,102,'logo_w',lambda u,v,h:q(u-84,v,h),2.6,3.8)
         text(p,'PLASMA CHAMBER',15,'logo_w',mp=lambda u,v,h:q(u+58,v+20,3+h)); text(p,'SPC-1000 / 10 PORT',10,'logo_w',mp=lambda u,v,h:q(u+58,v-4,3+h)); text(p,'WLL 750 kg',10,'yellow',mp=lambda u,v,h:q(u+58,v-26,3+h))
     p.add(ring(RC+8,RC+13,928,934,96,1),'frame',M) if az==-90 else None; p.add(ring(RC+8,RC+13,1032,1038,96,1),'frame',M) if az==-90 else None
@@ -330,8 +330,8 @@ for k in range(10):
     if k%2: p.add(cyl(42,0,14,36),'cable',A@T(690,0,0)); p.add(cyl(16,10,40,20),'steel_b',A@T(690,0,0))
 p.done()
 # 正面銘板 (円弧プレート)
-p=Part('Front_logo_plate',cS); az=-90; q=lambda u,v,h:Vector(((548+h)*math.cos(math.radians(az)+u/548),(548+h)*math.sin(math.radians(az)+u/548),400+v))
-g=Polygon([(-190,-88),(190,-88),(190,88),(-190,88)]).buffer(10,quad_segs=5); p.add(plate(g,q,4,-1,1.2,20),'accent'); logo(p,196,'logo_w',q,3.6,5)
+p=Part('Front_logo_plate',cS); az=-90; q=lambda u,v,h:Vector(((548+h)*math.cos(math.radians(az)+u/548),(548+h)*math.sin(math.radians(az)+u/548),412+v))
+g=Polygon([(-190,-88),(190,-88),(190,88),(-190,88)]).buffer(10,quad_segs=5).segmentize(12); p.add(plate(g,q,4,-1,1.2,20),'accent'); logo(p,178,'logo_w',q,3.6,5)
 for x in (-180,180):
     for y in (-78,78): c=q(x,y,4); p.add(bolt(7),'bolt',frame(Vector((c.x,c.y,0)),0,c))
     p.add(beam(q(x*.72,-70,-3),Vector((q(x*.72,0,-60).x,q(x*.72,0,-60).y,Z2+6)),30,8,1.5),'dark')

@@ -1,22 +1,22 @@
 {
- "総質量_kg": 2349.24,
- "上半球吊り質量_kg": 570.71,
+ "総質量_kg": 2349.32,
+ "上半球吊り質量_kg": 570.74,
  "大気圧による分割面荷重_kN": 84.43,
  "膜応力_MPa": 3.19,
  "許容外圧_MPa(ASME VIII UG-28式 0.0625E/(Ro/t)^2)": 2.99,
  "座屈余裕(対1atm)": 29.52,
  "Oリング初期圧縮_kN(10N/mm)": 32.64,
  "M16一本あたり_kN(30本)": 1.09,
- "除振支持質量_kg": 1379.52,
+ "除振支持質量_kg": 1379.6,
  "ばね沈み_mm": 54.05,
  "固有振動数_Hz": 2.14,
- "ばね応力_MPa": 422.0,
+ "ばね応力_MPa": 422.03,
  "上半球撤去時の浮き上がり_mm": 22.36,
  "WLL750kgに対する余裕": 1.31,
  "マスト曲げ_kNm": 8.36,
  "インナー管応力_MPa": 50.36,
  "アウター管応力_MPa": 45.0,
- "アーム応力_MPa(側板2枚のみ)": 77.02,
+ "アーム応力_MPa(側板2枚のみ)": 77.03,
  "先端たわみ_mm(概算)": 13.35,
  "全体重心_閉_mm": [
   1,
@@ -28,7 +28,7 @@
   631,
   1119
  ],
- "開時 転倒余裕距離_mm(アンカー無し)": 195.24,
+ "開時 転倒余裕距離_mm(アンカー無し)": 195.23,
  "可動×固定の干渉": {
   "Upper_equator_flange x Lower_equator_flange": [
    [
@@ -50,7 +50,7 @@
   "L4_manipulator x Lower_hoses": 212,
   "Junction_boxes x Upper_hoses": 740,
   "Support_pads_ring x Spring_isolators": 286,
-  "Support_pads_ring x Front_logo_plate": 52,
+  "Support_pads_ring x Front_logo_plate": 20,
   "Spring_isolators x Base_ring": 244,
   "Base_ring x Mast_static": 192
  }
