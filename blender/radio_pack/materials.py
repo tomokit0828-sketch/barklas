@@ -13,7 +13,7 @@ TABLE = {
     "Steel":         ("Spring steel",                                  "ground",                        7850, None, .2),
     "Brass":         ("Brass CuZn37",                                   "violet lacquer",                8440, None, .3),
     "Bare_Alu":      ("Aluminium 5052-H32 sheet, 2 mm",                 "cut by hand, bare",             2680, None, None),
-    "Clip_Brass":    ("Aluminium 7075-T6",                              "gold anodised clips",           2810, None, .5),
+    "Clip_Brass":    ("Aluminium 7075-T6",                              "gold anodised clips",           2810, None, .33),
     "Cotton_Tape":   ("Cotton webbing tape",                            "wound by hand",                 1540, 1.53, None),
     "Carbon":        ("Carbon fibre / epoxy, 3K 2x2 twill",             "clear gloss",                   1550, 1.55, None),
     "Glass":         ("Borosilicate glass 3.3",                         "fire polished",                 2230, 1.473, .0),

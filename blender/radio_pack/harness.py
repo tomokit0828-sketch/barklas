@@ -154,14 +154,13 @@ def build(g):
         for p, q in zip(P, P[1:]): S.append(S[-1] + (q - p).length)
         def at(u):                          # point and normal u cm from the middle, along the strap
             t = min(max(u + S[-1] / 2, 0), S[-1]); i = max(1, next(j for j, v in enumerate(S) if v >= t - 1e-9)); p = P[i - 1].lerp(P[i], (t - S[i - 1]) / (S[i] - S[i - 1])); return p, grad(p)
-        m, n = at(0); n = V((0, n.y, n.z)).normalized(); x = V((1, 0, 0)); y = n.cross(x); R = Matrix((x, y, n)).transposed(); K = 1 / 68      # cm per pixel of the reference
-        maker.cobra(g, "Sternum_Buckle", Matrix.Translation(world(m + n * .1)) @ R.to_4x4(), K / CM); E_ = S[-1] / 2; line = lambda a, b, n_=14: [a + (b - a) * i / n_ for i in range(n_ + 1)]
+        m, n = at(0); n = V((0, n.y, n.z)).normalized(); x = V((1, 0, 0)); y = n.cross(x); R = Matrix((x, y, n)).transposed()
+        maker.cobra(g, "Sternum_Buckle", Matrix.Translation(world(m + n * .1)) @ R.to_4x4(), 1 / CM); E_ = S[-1] / 2; line = lambda a, b, n_=14: [a + (b - a) * i / n_ for i in range(n_ + 1)]
         def web(name, us, off, mat="Canvas_Strap"):
-            q = [at(u) for u in us]; Q = [p + (m_ if abs(u) > 3 else n) * h for (p, m_), u, h in zip(q, us, off)]; T_ = tangents(Q, False); ribbon(name, [world(p) for p in Q], [V((0, y.y, y.z))] * len(Q), 3.3 / CM, .16 / CM, mat, bevel=.004)
-        fold = lambda u: .2 + .75 * max(0, min(1, (3.9 - abs(u)) / 1.0))                       # the webbing rises over the buckle's outer bar
+            q = [at(u) for u in us]; Q = [p + (m_ if abs(u) > 3 else n) * h for (p, m_), u, h in zip(q, us, off)]; T_ = tangents(Q, False); ribbon(name, [world(p) for p in Q], [V((0, y.y, y.z))] * len(Q), 3.2 / CM, .16 / CM, mat, bevel=.004)
+        fold = lambda u: .2 + .95 * max(0, min(1, (3.9 - abs(u)) / 1.0))                       # the webbing rises over the buckle's outer bar
         web("Sternum_Strap", line(2.15, E_), [.0 + .0 * i for i in range(15)]); web("Sternum_Strap_Fold", line(2.1, 5.6, 20), [.25 if u < 2.2 else fold(u) for u in line(2.1, 5.6, 20)])
-        web("Sternum_Strap_L", line(-1.5, -E_), [0.] * 15); r_ = [world(m + n * .5 + x * -1.412 + y * v) for v in (-2.12, 2.12)]
-        tube("Adjuster_Sternum_1", r_, .2 / CM, "Metal_Bright", 16); us = line(-1.1, -6.2, 26); web("Tail_Sternum", us, [.35 + .5 * math.exp(-((u + 1.41) / .34) ** 2) if u > -1.85 else .02 + .3 for u in us])
+        web("Sternum_Strap_L", line(-1.5, -E_), [0.] * 15); us = line(-1.1, -6.2, 26); web("Tail_Sternum", us, [.35 + .62 * math.exp(-((u + 1.41) / .34) ** 2) if u > -1.85 else .02 + .3 for u in us])
         ADJUST["Sternum"] = (world(m + n * .5 + x * -1.412), R, V((-1, 0, 0)))
     # hip belt, resting on the hip bones
     z = -39 if slim else -42; G = []; rx, ry = (13.2, 9.8) if slim else (16.5, 10.8)

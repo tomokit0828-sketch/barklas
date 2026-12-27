@@ -262,7 +262,7 @@ plain("Red_LED", "c81a1a", 0, .15, 1, .25)
 plain("Blue_LED", "2a62c8", 0, .15, 1, .25)
 picture("Screen_Map", scr_png, *((1., .4, .1) if RT else (.22,)))
 picture("Lens_Glass", lens_png, .5)
-plain("Clip_Brass", "7d5a1f", .85, .5)
+plain("Clip_Brass", "8a6528", .95, .33)
 if RT: maker.materials(globals()); materials.apply()
 
 # ------------------------------------------------------------------ geometry

@@ -47,7 +47,7 @@ def note(text, path, seed):
 
 
 def materials(g):
-    g["worn"]("Bare_Alu", "8d8d90", "7b7b7f", "c4c4c6", .95, .44, .5, 0, .02, (1, 1, 14)); g["plain"]("Buckle_Black", "151517", .2, .6); g["plain"]("Lens_Dark", "07070b", 0, .07, 1.); g["cloth"]("Cotton_Tape", "8d867a", "7b7468", "5e584e", 90, .92, .4)
+    g["worn"]("Bare_Alu", "8d8d90", "7b7b7f", "c4c4c6", .95, .44, .5, 0, .02, (1, 1, 14)); g["worn"]("Buckle_Black", "38383c", "2f2f33", "77777b", .7, .4, .5, 0, .006); g["plain"]("Lens_Dark", "07070b", 0, .07, 1.); g["cloth"]("Cotton_Tape", "8d867a", "7b7468", "5e584e", 90, .92, .4)
     for i, t in enumerate(NOTES): p = os.path.join(g["TEX"], f"note_{i + 1}.png"); note(t, p, 7 + 5 * i); g["picture"](f"Note_{i + 1}", p, 0., .85, 0.)
     m = bpy.data.materials["Paint_Body"]; b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     if "Label" in g["MAT"]: q = next(n for n in g["MAT"]["Label"].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs; q["Base Color"].default_value = g["lin"]("c9c6c0"); q["Emission Strength"].default_value = 0
@@ -66,17 +66,53 @@ def slab(g, name, rings, a, b, T, mat, bevel=.006):
 def round_(g, pts, r, n=5): return [(p.x, p.y) for p in g["fillet"]([V((*p, 0)) for p in pts], r, n, True)]
 
 
-def cobra(g, name, T, scale):
-    """Two-clip side-release buckle after the reference photo (no maker's marks).  T: x along the strap, y across, z off the body; scale: units per photo pixel."""
-    k = scale; q = lambda pts, r=6: round_(g, [((310 - y) * k, (x - 205) * k) for x, y in pts], r * k); cm = 1 / 7.5; box = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    slab(g, f"{name}_Female", [q([(80, 112), (330, 112), (354, 134), (347, 205), (354, 262), (338, 292), (298, 322), (270, 338), (140, 338), (112, 322), (72, 292), (56, 262), (63, 205), (56, 134)], 12), q(box(66, 344, 146, 192), 20)], 0, .62 * cm, T, "Buckle_Black", .012)
-    slab(g, f"{name}_Male", [q([(22, 380), (40, 361), (104, 350), (142, 326), (176, 312), (205, 308), (234, 312), (268, 326), (306, 350), (370, 361), (388, 380), (386, 446), (370, 490), (40, 490), (24, 446)], 9), q(box(50, 360, 376, 440), 9)], .0 * cm, .92 * cm, T, "Buckle_Black", .012)
-    slab(g, f"{name}_Panel_F", [q([(92, 204), (318, 204), (322, 262), (306, 284), (284, 300), (126, 300), (104, 284), (88, 262)], 9)], .5 * cm, .74 * cm, T, "Buckle_Black", .012)      # relief: pressed panel on the female half, rim round the male slot
-    slab(g, f"{name}_Rim_M", [q([(38, 368), (372, 368), (372, 450), (38, 450)], 12), q(box(50, 360, 376, 440), 9)], .8 * cm, 1.02 * cm, T, "Buckle_Black", .008)
-    for s, L in ((1, "L"), (-1, "R")):
-        m = lambda p: [(205 + s * (x - 205), y) for x, y in p]; slab(g, f"{name}_Clip_{L}", [q(m([(30, 320), (44, 300), (84, 284), (150, 300), (150, 366), (104, 364), (52, 336)]), 5)], .1 * cm, .68 * cm, T, "Clip_Brass", .014)
-        c = V(((310 - 290) * k, s * (115 - 205) * k, 0)); g["lathe"](f"{name}_Rivet_{L}", [(.6 * cm, 0), (.6 * cm, 11 * k), (.8 * cm, 10 * k), (.83 * cm, 7 * k), (.83 * cm, 0)][::-1], T @ c, T.to_3x3() @ V((0, 0, 1)), "Metal_Bright", 24)
-    slab(g, f"{name}_Groove_M", [q(box(70, 340, 462, 465), .5)], .9 * cm, .928 * cm, T, "Black", 0)
+def relief(g, name, poly, prof, T, mat, base=0., cuts=(), hold=.05):
+    """Solid with a worked face: `prof` = (distance in from every edge, height) steps, so outline and slots get the same chamfers; `cuts` = (shape, height change, wall width).  Units cm."""
+    import numpy as np, shapely
+    from shapely.geometry import Point
+    from mathutils.geometry import delaunay_2d_cdt
+    poly = poly.simplify(.002); lines = [poly] + [poly.buffer(-d, quad_segs=6) for d, _ in prof[1:]]
+    for q, _, w in cuts: lines += [q, q.buffer(-w, quad_segs=3)]
+    pts, seg = [], []
+    for q in lines:
+        for p in getattr(q, "geoms", [q]):
+            if p.is_empty: continue
+            for r in (p.exterior, *p.interiors):
+                c = list(shapely.segmentize(r, .16).coords)[:-1]; o = len(pts); pts += [V(k) for k in c]; seg += [(o + a, o + (a + 1) % len(c)) for a in range(len(c))]
+    v, _, f, *_ = delaunay_2d_cdt(pts, seg, [], 0, 1e-5); xy = np.array([p[:] for p in v]); b = poly.boundary; P_ = shapely.points(xy); inside = shapely.contains_properly(poly.buffer(1e-4), shapely.points(np.array([xy[list(t)].mean(0) for t in f]))); f = [t for t, k in zip(f, inside) if k]
+    z = np.interp(shapely.distance(P_, b), [d for d, _ in prof], [h for _, h in prof])
+    for q, dz, w in cuts: z = z + dz * np.clip(np.where(shapely.covers(q.buffer(1e-5), P_), shapely.distance(P_, q.boundary), 0) / w, 0, 1)
+    use = sorted({k for t in f for k in t}); m = {k: a for a, k in enumerate(use)}; n = len(use); f = [tuple(m[k] for k in t) for t in f]; cnt = {}
+    for t in f:
+        for a, c in zip(t, t[1:] + t[:1]): cnt[(a, c)] = 1
+    vs = [T @ V((*xy[k], z[k])) for k in use] + [T @ V((*xy[k], base)) for k in use]
+    return g["add"](name, vs, f + [tuple(n + k for k in t[::-1]) for t in f] + [(c, a, n + a, n + c) for a, c in cnt if (c, a) not in cnt], mat, sharp=32)
+
+
+def cobra(g, name, T, cm):
+    """Two-clip side-release buckle traced from the reference photo (no maker's marks or ratings).  T: x along the strap, y across, z off the body, one unit = one cm."""
+    from shapely.geometry import LineString, Polygon, box, Point
+    from shapely.ops import unary_union
+    T = T @ Matrix.Scale(cm, 4); U = lambda x, y: ((663 - y) / 210, (x - 578) / 210); mir = lambda p: [(1156 - x, y) for x, y in p]
+    def shape(p, r=.09): q = Polygon([U(*c) for c in p]).buffer(0); return q.buffer(-r).buffer(2 * r).buffer(-r)
+    def cut(p, w=8, d=-.055): return (LineString([U(*c) for c in p]).buffer(w / 210 / 2 + .012, quad_segs=3), d, .02)
+    slot = lambda x0, y0, x1, y1, r: box(*(min(a, b) for a, b in zip(U(x0, y0), U(x1, y1))), *(max(a, b) for a, b in zip(U(x0, y0), U(x1, y1)))).buffer(-r / 210).buffer(r / 210)
+    half = [(578, 604), (470, 614), (412, 642), (362, 674), (300, 672), (258, 640), (226, 594), (150, 512), (92, 404), (74, 312), (75, 138), (110, 96), (328, 52)]
+    F = shape(half + mir(half)[::-1]).difference(slot(178, 162, 978, 300, 58)); edge = [(0, .60), (.035, .72), (.10, .86), (.17, .93), (.24, .95)]
+    pin = [(Point(U(x, 600)).buffer(.165), -.13, .035) for x in (337, 819)]
+    icon = [cut(p, 5, -.045) for p in ([(578, 350), (578, 412), (520, 412), (540, 452), (616, 452), (636, 412), (578, 412)], [(540, 470), (616, 470), (640, 506), (516, 506), (540, 470)], [(578, 506), (578, 560)], [(562, 372), (578, 350), (594, 372)])]
+    marks = [cut(q) for p in ([(370, 332), (215, 332), (152, 284), (152, 176), (192, 128), (296, 126), (318, 106), (296, 86), (184, 90)], [(232, 470), (255, 556), (165, 486)]) for q in (p, mir(p))]
+    # the face falls away towards the ears, as cast
+    relief(g, f"{name}_Female", F, edge, T, "Buckle_Black", 0, marks + icon + pin)
+    half = [(578, 624), (478, 638), (404, 682), (342, 716), (238, 746), (122, 784), (64, 838), (47, 900), (47, 1112), (66, 1172), (130, 1202), (300, 1216)]
+    H_ = [(160, 830), (160, 1056), (190, 1082), (240, 1076), (290, 1050)]
+    M = shape(half + mir(half)[::-1]).difference(shape(H_ + mir(H_)[::-1], .05)); line = [(300, 752), (166, 790), (102, 850), (96, 1082), (132, 1132), (236, 1132), (314, 1078), (578, 1078)]
+    plate = shape([(578, 668), (490, 680), (430, 716), (380, 748), (400, 786), (578, 786)] + mir([(578, 668), (490, 680), (430, 716), (380, 748), (400, 786), (578, 786)])[::-1], .04)
+    relief(g, f"{name}_Male", M, [(0, .66), (.035, .80), (.10, .96), (.17, 1.04), (.24, 1.06)], T, "Buckle_Black", 0, [cut(line), cut(mir(line)), (plate, -.06, .03), cut([(500, 742), (578, 700), (656, 742)], 14, .06)])
+    for L, m in (("L", lambda p: p), ("R", mir)):
+        relief(g, f"{name}_Clip_{L}", shape(m([(224, 596), (184, 638), (160, 682), (168, 708), (262, 748), (440, 760), (440, 640)]), .05), [(0, .34), (.03, .44), (.16, .60), (.34, .66)], T, "Clip_Brass", .14)
+        x, y = U(*m([(337, 600)])[0]); c = T @ V((x, y, 0)); g["lathe"](f"{name}_Rivet_{L}", [(.7 * cm, 0), (.7 * cm, .118 * cm), (.87 * cm, .118 * cm), (.91 * cm, .09 * cm), (.91 * cm, .055 * cm), (.88 * cm, .045 * cm), (.88 * cm, 0)], c, T.to_3x3() @ V((0, 0, 1)), "Metal_Bright", 32)
+    relief(g, "Adjuster_Sternum_1", slot(176, 922, 980, 992, 12), [(0, .52), (.05, .68), (.12, .74), (.17, .75)], T, "Metal_Bright", .34); relief(g, "Adjuster_Sternum_2", slot(150, 908, 1006, 1008, 8), [(0, .30), (.05, .38), (.1, .38)], T, "Buckle_Black", .2)
 
 
 def build(g):
