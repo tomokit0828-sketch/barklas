@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion
+import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion, simplify
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -140,6 +140,7 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
          grain=(1, 1, 1)):
     """Painted / oxidised metal with bright chipped edges and scratches."""
     col, col2, edge_col = THEME.get(name, (col, col2, edge_col))
+    if RT: col2, wear, scratch = col, .0, 0         # clean, unweathered surfaces
     m, nt, b = new_mat(name); g = G(nt)
     blot = g.ramp(g.noise(1.6, 8), .38, .66)
     c = g.mix(blot, lin(col), lin(col2))
@@ -164,6 +165,7 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
 def cloth(name, col, col2, stain, weave=60., rough=.88, depth=.35, ripstop=None):
     """Waxed canvas: diagonal twill, faded patches, dark stains."""
     col, col2, stain = THEME.get(name, (col, col2, stain))
+    if RT: col2 = stain = col; depth *= .5
     m, nt, b = new_mat(name); g = G(nt)
     sep = g.n("ShaderNodeSeparateXYZ"); g.put(sep.inputs[0], g.pos)
     x, y, z = sep.outputs
@@ -203,7 +205,7 @@ TEX = os.path.join(OUT, "textures")
 if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
-    plain("Bone", "9c22ff", 0, .42, .2, .9); plain("Hub", "a77bff", 0, .35, .4); 
+    plain("Bone", "7a2be0", 0, .42, .2, .22); plain("Hub", "a77bff", 0, .35, .4); 
     plain("PE_Sheet", "1b1226", 0, .42)
     plain("Glow_Soft", "b266ff", 0, .4, 0, .9); plain("PTFE", "eceaf0"); plain("Ink", "f4f2f8", 0, .4, 0, .25)
     plain("Steel", "8d8c94", 1., .2); plain("Glow_Dim", "8a4be0", 0, .5, 0, .35); plain("Glow_Vial", "9a55f0", 0, .5, 0, .5)
@@ -223,7 +225,7 @@ if RT:
     g_.put(b_.inputs["Normal"], g_.bump(tow, .25, .01))
     plain("Membrane", "d9cbff", 0, .22, .8); b_ = next(n for n in bpy.data.materials["Membrane"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b_.inputs["Transmission Weight"].default_value = .92; b_.inputs["IOR"].default_value = 1.25
-    picture("Tank_Fluid", tex["tank"], 1.1, .3, .15); picture("Vial_Panel", tex["vial"], 1., .35, .1)
+    picture("Tank_Fluid", tex["tank"], .7, .3, .15); picture("Vial_Panel", tex["vial"], 1., .35, .1)
 else:
     scr_png, lens_png = textures.make(TEX)
 worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", .82 if RT else 0., .42 if RT else .5, .7, .75, .03)
@@ -232,7 +234,7 @@ worn("Metal_Tube", "a2a3a5", "6c6c6f", "d8d8d8", .95, .28, .3, .5, .02)
 worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .92 if RT else .6, .4, .85, .4, .035)
 worn("Metal_Box", "66686a", "454749", "cfcfcf", .92 if RT else .6, .45, .7, .7, .035)
 worn("Metal_Bright", "b9babb", "8d8e90", "f0f0f0", .95, .28, .5, .3, .02)
-cloth("Canvas", "4f3e39", "40322d", "251d1a", ripstop="5b3a94" if RT else None)
+cloth("Canvas", "4f3e39", "40322d", "251d1a")
 cloth("Canvas_Strap", "45362f", "3a2d28", "1d1613", 70)
 cloth("Leather_Grip", "3a2c26", "2e231f", "1a1412", 0, .6, .8)
 cloth("Leather_Strap", "4e3329", "402a22", "261813", 0, .62, .15)
@@ -963,6 +965,7 @@ if RT:
     box("Suspension_Lock_Lever", (.1, .1, .62), (2.3, 1.5, 4.96), "Paint_Body", .03)
 
 # ------------------------------------------------------------------ studio
+if RT: simplify.apply()
 model = [o for c_ in COL.values() for o in c_.objects]
 if RT: print("JOINTS", motion.build(PANEL, rtfkt_parts.PIVOTS, scene, globals()))
 group("Studio")

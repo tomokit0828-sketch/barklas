@@ -1,4 +1,4 @@
-"""Working mechanisms: stirred liquid vial, self-levelling capsules, U-tube manometer, spring bob.  Motion: physics.py"""
+"""Working mechanisms: stirred liquid vial, self-levelling capsules, U-tube manometer.  Motion: physics.py"""
 import math, random
 import bpy
 from mathutils import Matrix, Vector as V
@@ -139,14 +139,14 @@ def u_path(top):
     return [V((-r, top - (top - v0) * k / 6, .085)) for k in range(6)] + arc + [V((r, v0 + (top - v0) * k / 6, .085)) for k in range(1, 7)]
 
 
-LEVEL, SPRING_TOP = 3.78, 5.12
+LEVEL = 3.78
 
 
 def instruments():
-    """U-tube manometer and spring bob on the side of the rack."""
+    """U-tube manometer on the side of the rack."""
     base = XF[0]; XF[0] = FACE; out = (0, 0, 1)
-    prism("Drive_Plate", [(-.44, 3.05), (.44, 3.05), (.44, 5.27), (-.44, 5.27)], -.01, .015, "Carbon", .008)
-    for k, (u, v) in enumerate(((-.39, 3.1), (.39, 3.1), (-.39, 5.22), (.39, 5.22))): lathe(f"Drive_Screw_{k+1}", [(.015, 0), (.015, .032), (.03, .028), (.03, 0)], (u, v, 0), out, "Steel", 6, .004)
+    prism("Drive_Plate", [(-.44, 3.05), (.44, 3.05), (.44, 4.4), (-.44, 4.4)], -.01, .015, "Carbon", .008)
+    for k, (u, v) in enumerate(((-.39, 3.1), (.39, 3.1), (-.39, 4.35), (.39, 4.35))): lathe(f"Drive_Screw_{k+1}", [(.015, 0), (.015, .032), (.03, .028), (.03, 0)], (u, v, 0), out, "Steel", 6, .004)
     ri = P.R_TUBE / P.BU; pipe("Manometer_Glass", u_path(4.16), .064, ri, "Glass")
     box("Manometer_Light", (.5, .7, .008), (0, 3.68, .021), "Glow_Dim", .003)
     for j, v in enumerate((3.46, 4.08)): box(f"Manometer_Clamp_{j+1}", (.62, .07, .1), (0, v, .06), "Black", .012)
@@ -164,22 +164,6 @@ def instruments():
     lq = add("Manometer_Liquid", vs, fs, "Water", sharp=60); lq.shape_key_add(name="Basis"); sk = lq.shape_key_add(name="Level"); sk.slider_min, sk.slider_max = -3, 3
     for q in list(range(m)) + [e]: sk.data[q].co.z += .1
     for q in list(range((n - 1) * m, n * m)) + [e + 1]: sk.data[q].co.z -= .1
-    # spring bob in a glass cylinder
-    c = V((0, 0, .15)); y = (0, 1, 0); top, low = SPRING_TOP - .05, SPRING_TOP - .05 - .18 - P.SAG / P.BU         # unloaded coil + static stretch
-    lathe("Bob_Glass", [(4.28, .118), (4.28, .13), (5.14, .13), (5.14, .118)], c, y, "Glass", 48, .003, True)
-    for nme, v in (("Low", 4.27), ("Top", 5.13)): lathe(f"Bob_Cap_{nme}", [(-.045, 0), (-.045, .145), (.045, .145), (.045, 0)], c + V((0, v, 0)), y, "Metal_Bright", 36, .01)
-    lathe("Bob_Drive_Coil", [(4.315, 0), (4.315, .085), (4.345, .085), (4.345, 0)], c, y, "Glow_Soft", 30)
-    turns, k, wire = 11, 11 * 20, .009
-    def helix(d):
-        vs = []
-        for i in range(k + 1):
-            s = i / k; a = 2 * pi * turns * s; v = top + (low + d - top) * s
-            vs += [(c.x + (.062 + wire * math.cos(b)) * math.cos(a), v + wire * math.sin(b), c.z + (.062 + wire * math.cos(b)) * math.sin(a)) for b in (0, pi / 3, 2 * pi / 3, pi, 4 * pi / 3, 5 * pi / 3)]
-        return vs
-    sp = add("Bob_Spring", helix(0), [(6 * i + q, 6 * i + (q + 1) % 6, 6 * i + 6 + (q + 1) % 6, 6 * i + 6 + q) for i in range(k) for q in range(6)], "Steel", sharp=180)
-    sp.shape_key_add(name="Basis"); sk = sp.shape_key_add(name="Stretch"); sk.slider_min = -1
-    for q, v in zip(sk.data, helix(P.A_BOB / P.BU)): q.co = FACE @ V(v) - sp.location
-    lathe("Bob_Weight", [(-.13, 0), (-.13, .05), (-.11, .082), (-.02, .082), (0, .05), (0, 0)], c + V((0, low, 0)), y, "Chrome", 40, .006)
     XF[0] = base
 
 
@@ -257,8 +241,6 @@ def animate(M):
     for i, (_, ax) in enumerate(CANS): shape_track(J[f"Canister_Liquid_{i+1}"], "Idle", pitch(ax))
     N1 = range(N)
     shape_track(J["Manometer_Liquid"], "Idle", {"Level": [P.manometer(f / 30) / P.BU / .1 for f in N1]})
-    shape_track(J["Bob_Spring"], "Idle", {"Stretch": [P.bob(f / 30) / P.A_BOB for f in N1]})
-    M.joint("Bob", r"Bob_Weight", FACE @ V((0, 4.5, .15)), "Idle", [(f + 1, (0, P.bob(f / 30) / P.BU, 0), O) for f in N1], FACE.to_3x3(), size=.1)
 
 
 DRAW = (48, 62, 166, 180)                   # vial drawer snaps out / in between these frames

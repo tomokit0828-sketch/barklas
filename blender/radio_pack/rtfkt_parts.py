@@ -102,9 +102,9 @@ def tank():
     # canisters clustered on the right end, as on the clone capsule
     lathe("Canister_Hub", [(-.1, 0), (-.1, .84), (-.04, .88), (.04, .88), (.08, .8), (.08, 0)], (3.03, CY, CZ), (1, 0, 0), "Metal_Dark", 48, .015)
     cans = []
-    for i, (a, L, r, tilt) in enumerate(((.5, .85, .25, .30), (1.9, .7, .22, .34), (3.3, .8, .25, .3), (4.6, .62, .2, .36), (5.6, .72, .2, .32))):
+    for i, (a, L, r, tilt) in enumerate(((.5, .8, .27, .3), (.5 + 2 * math.pi / 3, .8, .27, .3), (.5 + 4 * math.pi / 3, .8, .27, .3))):
         rad = V((0, math.cos(a), math.sin(a))); ax = (V((1, 0, 0)) + rad * tilt).normalized(); p = V((2.9, CY, CZ)) + rad * .56; cans.append((p, ax))
-        mechanisms.capsule(i + 1, p, ax, L, r, "Metal_Dark" if i % 2 else "Paint_Body")
+        mechanisms.capsule(i + 1, p, ax, L, r, "Metal_Dark")
     for i, a in enumerate((-1.0, -.35)):
         n = V((0, -math.cos(a), math.sin(a)))
         c = V((0, CY, CZ))

@@ -89,15 +89,6 @@ def manometer(t):
     return DP / (998. * L_COLUMN) / math.hypot(a, b) * math.sin(w * t - math.atan2(b, a))
 
 
-# ---- bob on a coil spring, kept going by a small drive coil
-F_BOB, A_BOB, M_BOB = 2.5, .1 * BU, .030
-K_BOB = M_BOB * (2 * math.pi * F_BOB) ** 2
-SAG = M_BOB * G / K_BOB                     # static stretch, sets how long the loaded spring must be
-
-
-def bob(t): return A_BOB * math.sin(2 * math.pi * F_BOB * t)
-
-
 # ---- sprung load
 F_STEP, F_NAT, Z_SUSP, HIP = 1.875, 1.875 / 1.89, .06, .03
 ACC_WALK = 1.5                              # assumed fore-aft pack acceleration while walking, m/s2
@@ -158,7 +149,6 @@ if __name__ == "__main__":
     s = slosh_response(lambda t: 1., 300)[-1]; e = -2 / (XI ** 2 - 1) * R_VIAL / G; print(f"  static check: {s * mm:.3f} vs {e * mm:.3f} mm"); assert abs(s / e - 1) < .01
     for T in (2, 8 / 3, 4): d = bubble_for(H_VIAL, T); print(f"bubble {d * mm:.2f} mm: {rise_speed(d) * 100:.1f} cm/s, Re {rise_speed(d) * d / NU:.2f}")
     print(f"manometer: natural {math.sqrt(2 * G / L_COLUMN) / 2 / math.pi:.2f} Hz, level +/-{max(manometer(i / 100) for i in range(300)) * mm:.1f} mm for +/-{DP:.0f} Pa (static {DP / (2 * 998 * G) * mm:.1f} mm)")
-    print(f"spring bob: {F_BOB} Hz, {K_BOB:.1f} N/m, static stretch {SAG * mm:.0f} mm"); assert abs(K_BOB * SAG - M_BOB * G) < 1e-12
     k0 = stiffness(SPEED); print(f"cord strain at rest {100 * STRAIN:.0f} %, the same at every setting"); assert STRAIN < 1
     for v in (4., 4.8, 5.6, 6.4):
         k = stiffness(v); a, b = bounce(v, k), bounce(v, k0); L = cord_length(v) * BU

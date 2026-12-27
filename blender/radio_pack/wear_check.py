@@ -14,7 +14,6 @@ for c in bpy.data.collections:
 grp = lambda *k: [p for n, v in P.items() if n.startswith(k) for p in v]
 rng = lambda v: [(round(min(p[i] for p in v), 1), round(max(p[i] for p in v), 1)) for i in range(3)]
 print("ALL cm", rng(grp("")), "\nno antenna", rng([p for n, v in P.items() if not n.startswith("Antenna") for p in v]))
-print("Blades", rng(grp("Blade")))
 print("pads front y", max(p.y for p in grp("Back_Pad")), " spine front y", max(p.y for p in grp("Vertebra", "Spine")))
 print("bottom vs shoulder", min(p.z for p in grp("")), " -> above floor", 139 + min(p.z for p in grp("")), "(crotch 77)")
 hits = {}

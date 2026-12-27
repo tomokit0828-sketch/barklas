@@ -27,7 +27,6 @@ def draw_logo(d, cx, cy, s, fill, hole, only_bolt=False):
 def screen(path, n=1024):
     rnd = random.Random(5)
     im = Image.new("RGB", (n, n), (7, 2, 16))
-    im.paste((62, 16, 120), mask=topo(n, n, rnd, 12, 3))
     # dot-matrix logo
     c = 88; lo = Image.new("L", (c, c), 0)
     draw_logo(ImageDraw.Draw(lo), c / 2, c / 2, c * .8, 255, 0)
@@ -36,10 +35,6 @@ def screen(path, n=1024):
         for x in range(c):
             if lo.getpixel((x, y)) > 100:
                 d.rectangle((x * q + 1, y * q + 1, x * q + q - 2, y * q + q - 2), fill=(236, 226, 255))
-    f = ImageFont.load_default(30)
-    d.text((44, 40), "FORGING", font=f, fill=(190, 110, 255)); d.text((n - 210, 40), "SYNC 100%", font=f, fill=(190, 110, 255))
-    d.text((44, n - 80), "CLONE X / VOID", font=f, fill=(190, 110, 255))
-    d.rectangle((n - 330, n - 66, n - 44, n - 54), outline=(190, 110, 255)); d.rectangle((n - 330, n - 66, n - 110, n - 54), fill=(190, 110, 255))
     glow(im, 12, .7).save(path)
 
 
@@ -66,42 +61,10 @@ GLYPH = {
 }
 
 
-def tank(path, w=2048, h=4096):
-    """u = along the tank, v = around it; the front sits at mid-height."""
-    rnd = random.Random(9)
-    a = _fbm(h, rnd, 6).crop((0, 0, w, h))
-    im = Image.merge("RGB", (a.point(lambda v: min(255, max(0, int((v - 70) * 1.75)))), a.point(lambda v: max(0, (v - 150)) // 2),
-                             a.point(lambda v: min(255, max(40, int((v - 40) * 1.9))))))
-    im = ImageChops.multiply(im, Image.new("RGB", (w, h), (205, 120, 240)))
-    d = ImageDraw.Draw(im)
-    for _ in range(700):
-        x, y, r = rnd.randrange(w), rnd.randrange(h), rnd.choice((2, 3, 3, 5, 8))
-        d.ellipse((x - r, y - r, x + r, y + r), outline=(240, 170, 255), width=2)
-
-    def wire(x, y, ang, L, wd):                 # dark neural veins
-        for _ in range(int(L / 14)):
-            ang += rnd.uniform(-.4, .4); x2, y2 = x + 14 * math.cos(ang), y + 14 * math.sin(ang)
-            d.line((x, y, x2, y2), fill=(26, 4, 48), width=max(1, int(wd))); x, y = x2, y2; wd *= .97
-            if rnd.random() < .07 and L > 120: wire(x, y, ang + rnd.choice((-.8, .8)), L * .5, wd * .7)
-    for _ in range(26): wire(rnd.randrange(w), rnd.randrange(h), rnd.uniform(0, 6.3), 460, 9)
-    im = glow(im, 18, .35); d = ImageDraw.Draw(im)
-    cx, cy, k = w * (1.8 / 3.4), h * .475, 12.   # centred between the two belts
-    x0 = cx - (6 * 6.0 + 5 * .7) * k * 1.05 / 2 + 0
-    for i, ch in enumerate("CLONEX"):
-        ox = x0 + i * 6.7 * k
-        for j, p in enumerate(GLYPH[ch]):
-            q = [(ox + a_ * k, cy - 7 * k * 1.9 + b_ * k * 1.9) for a_, b_ in p]
-            if ch == "X": d.polygon(q, fill=(30, 6, 60)); d.line(q + q[:2], fill="white", width=8, joint="curve")
-            else: d.polygon(q, fill="white" if j == 0 else (70, 14, 120))
-    ex, ey = x0 + 6 * 6.7 * k - 24, cy + 7 * k * 1.9
-    d.polygon([(ex + u * 190, ey - v * 190 + 10) for u, v in BOLT], fill="white")
-    f = ImageFont.load_default(24); y = cy + 215; x = x0
-    for _ in range(46):
-        bw = rnd.choice((2, 3, 5)); d.rectangle((x, y, x + bw, y + 60), fill="white"); x += bw + rnd.choice((3, 4, 6))
-        if x > x0 + 190: break
-    d.text((x0 + 215, y - 4), "CODENAME: RTFKT PACK", font=f, fill="white")
-    d.text((x0 + 215, y + 30), "TRAIT: LEGENDARY", font=f, fill="white")
-    im.save(path)
+def tank(path, w=1024, h=2048):
+    """Calm glowing fluid: soft clouds, no print. u = along the tank, v = around it."""
+    a = _fbm(h, random.Random(9), 4).crop((0, 0, w, h)).filter(ImageFilter.GaussianBlur(30))
+    Image.merge("RGB", (a.point(lambda v: 50 + v // 3), a.point(lambda v: 8 + v // 16), a.point(lambda v: 130 + v // 3))).save(path)
 
 
 def vial(path, w=512, h=1664):
@@ -118,27 +81,12 @@ def vial(path, w=512, h=1664):
     glow(im, 9, .6).save(path)
 
 
-def sky(path, w=6144, h=3072):
-    """Equirectangular purple space threaded with stepped circuit traces."""
-    rnd = random.Random(3); s = w // 512
-    blob = Image.new("RGB", (512, 256), (5, 3, 12)); d = ImageDraw.Draw(blob)
-    for _ in range(26):
-        x, y, r = rnd.randrange(512), rnd.randrange(30, 190), rnd.randrange(18, 60)
-        c = rnd.choice(((46, 14, 104), (34, 10, 80), (60, 26, 124), (8, 4, 20), (8, 4, 20)))
-        for ox in (-512, 0, 512): d.ellipse((x + ox - r, y - r, x + ox + r, y + r), fill=c)
-    im = blob.filter(ImageFilter.GaussianBlur(24)).resize((w, h), Image.BICUBIC)
-    lines = Image.new("RGB", (w, h)); d = ImageDraw.Draw(lines)
-    for _ in range(110):
-        x, y = rnd.randrange(w), rnd.randrange(int(h * .1), int(h * .72)); a = rnd.uniform(-.35, .35) + rnd.choice((0, math.pi / 2)); p = [(x, y)]
-        for i in range(rnd.randint(4, 11)):
-            L = rnd.randint(40, 210); b = a + (i % 2) * rnd.choice((-1, 1)) * math.pi / 2
-            x += L * math.cos(b); y += L * math.sin(b); p.append((x, y))
-        k = rnd.uniform(.35, 1.); d.line(p, fill=(int(150 * k), int(60 * k), int(255 * k)), width=rnd.choice((3, 4, 5)), joint="curve")
-    im = ImageChops.screen(im, glow(lines, 16, 1.4)); st = Image.new("RGB", (w, h)); d = ImageDraw.Draw(st)
-    for _ in range(2600):
-        x, y = rnd.randrange(w), rnd.randrange(h); r = rnd.choice((1, 1, 2, 2, 3, 5)); v = rnd.randint(110, 255)
-        d.ellipse((x - r, y - r, x + r, y + r), fill=(v, v, min(255, v + 25)))
-    ImageChops.screen(im, glow(st, 4, 1.)).filter(ImageFilter.GaussianBlur(1.3)).save(path, quality=92)
+def sky(path, w=2048, h=1024):
+    """Plain violet-black backdrop, a little lighter at the horizon."""
+    im = Image.new("RGB", (1, h))
+    for y in range(h):
+        k = math.exp(-((y / h - .5) / .2) ** 2); im.putpixel((0, y), (int(7 + 25 * k), int(4 + 9 * k), int(15 + 52 * k)))
+    im.resize((w, h)).save(path, quality=95)
 
 
 def make(folder):
