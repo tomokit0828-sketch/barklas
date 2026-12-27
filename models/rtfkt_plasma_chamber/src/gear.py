@@ -12,6 +12,16 @@ def gmats():
     for n,sc,d in(('ge_cloth',900,.0008),('ge_foam',420,.0010),('ge_web',1500,.0005)):       # 布目・発泡材の細かい凹凸
         nt=MATS[n][0].node_tree; b=nt.nodes.new('ShaderNodeBump'); t=nt.nodes.new('ShaderNodeTexNoise'); c=nt.nodes.new('ShaderNodeTexCoord'); t.inputs['Scale'].default_value=sc; b.inputs['Strength'].default_value=.6; b.inputs['Distance'].default_value=d; nt.links.new(c.outputs['Object'],t.inputs['Vector']); nt.links.new(t.outputs[0],b.inputs['Height']); nt.links.new(b.outputs[0],bs(n).inputs['Normal'])
     finish()
+def bevel_all(w=.0006,seg=2):
+    """全てのメッシュに極小の面取りを付ける。現実の部品に完全な角は無く、
+    角が光を拾うかどうかで写真らしさが決まる (0.6 mm、2 分割)"""
+    import bpy; n=0
+    for o in bpy.data.objects:
+        if o.type!='MESH' or any(m.type=='BEVEL' for m in o.modifiers): continue
+        if len(o.data.polygons)>120000: continue                 # 重い素材 (犬・靴) は除く
+        b=o.modifiers.new('bev','BEVEL'); b.width=w; b.segments=seg; b.limit_method='ANGLE'
+        b.angle_limit=math.radians(35); b.harden_normals=True; b.miter_outer='MITER_ARC'; n+=1
+    return n
 def finish_all():
     """登録済みの材質すべてに仕上げを入れる。発光・透過・文字用は素のまま"""
     skip=('logo_','pr_ink','ge_glow','ge_dig','ge_lamp','ge_frost','screen','h_tape','vl_')
