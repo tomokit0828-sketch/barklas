@@ -63,20 +63,33 @@ def vial(tag="Vial_VOID"):
     liq = add("VialLiquid_Fluid", [vs[i] for i in keep], [tuple(new[i] for i in f) for f in fs], "Liquid", sharp=60)
     liq.shape_key_add(name="Basis"); sk = liq.shape_key_add(name="Slosh"); sk.slider_min, sk.slider_max = -1, 1
     for i, v in enumerate(keep): sk.data[i].co.z += .1 * key[v]          # value 1 = 0.1 unit at the wall
+    lv, hv = liq.shape_key_add(name="Level"), liq.shape_key_add(name="Heave")      # gas in the liquid lifts the surface; bursts ring its first round mode
+    for k_ in (lv, hv): k_.slider_min, k_.slider_max = -1, 1
+    j0 = lambda t: sum((-1) ** k / math.factorial(k) ** 2 * (t / 2) ** (2 * k) for k in range(14))
+    for i, v in enumerate(keep):
+        if v < low: rr = math.hypot(vs[v][0] - x, vs[v][1] - y); lv.data[i].co.z += .1; hv.data[i].co.z += .1 * j0(3.8317 * min(rr, RI) / RI)
     tube("VialLiquid_StirBar", [(x - .13, y, Z0 + FLOOR + .05), (x + .13, y, Z0 + FLOOR + .05)], .036, "PTFE", 18, cap_round=True)
-    rnd = random.Random(4)
-    loops, count = 3, 9; d = P.bubble_for(P.H_VIAL, P.LOOP / loops) / P.BU      # one size, evenly spaced in time, so none catches another up
-    for n in range(count):
-        bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=d / 2); bm.verts.index_update()
-        r0, a0 = rnd.uniform(.12, .22), rnd.choice((0, pi)) + rnd.uniform(.9, 2.2); BUBBLES.append((f"VialLiquid_Bubble_{n+1:02d}", d, loops, r0, a0, n / count))
-        add(BUBBLES[-1][0], [v.co + V((x, y, Z0 + FLOOR + .1)) for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces], "Bubble", sharp=180); bm.free()
+    # beats: a strong burst, then a weaker one.  Large bubbles leave the floor, small ones sites on the wall; an object is used on every second beat
+    rnd, k = random.Random(11), 0
+    for b in (0, 1):
+        big = [(.0, .0078), (.04, .0066), (.08, .0072), (.12, .0060), (.17, .0064), (.34, .0062), (.39, .0054), (.44, .0058)]
+        wall = [(rnd.uniform(0, .26) + (.33 if m % 3 == 2 else 0), rnd.uniform(.0024, .0042), rnd.uniform(.12, .74) * P.H_VIAL) for m in range(17)]
+        for t0, d0, z0 in [(*q, 0.) for q in big] + wall:
+            path = P.rise(d0, P.H_VIAL - .0012, z0); dm = path[-1][2] / P.BU; k += 1
+            if path[-1][0] > 1.96: path = path[:int(1.96 * 600)]                    # still small: dissolves before it arrives
+            BUBBLES.append((f"VialLiquid_Bubble_{k:02d}", b * P.BEAT + t0, path, dm, (RI - .012 - d0 / P.BU / 2) if z0 else .05 + .13 * (k * .618 % 1), k * 2.39996)); orb(BUBBLES[-1][0], dm, (x, y, Z0 + FLOOR + .3))      # golden angle keeps neighbours apart
 
 
 BUBBLES = []
 TILT = .36                                  # largest nose-up slope covered by the shape keys
 
 
-CANS = []
+CANS, CAPS, BOIL = [], [], []
+
+
+def orb(name, d, at):
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=3, radius=d / 2); bm.verts.index_update()
+    add(name, [v.co + V(at) for v in bm.verts], [[v.index for v in f.verts] for f in bm.faces], "Bubble", sharp=180); bm.free()
 
 
 def capsule(i, p, ax, L, r, mat):
@@ -99,6 +112,16 @@ def capsule(i, p, ax, L, r, mat):
 
     e = 6 * n; ob = add(f"Canister_Liquid_{i}", body(0), [tuple(range(n)), tuple(range(e, e + n))] + [(j * n + k, j * n + (k + 1) % n, j * n + n + (k + 1) % n, j * n + n + k) for j in range(6) for k in range(n)], "Liquid_Dark", sharp=40)
     ob.shape_key_add(name="Basis")
+    sk = ob.shape_key_add(name="Boil"); sk.slider_min = -1
+    CAPS.append((R, h, zs[0], zs[-1]))
+    for j_, z in enumerate(zs):                 # standing wave along the capsule, 0.03 unit high
+        a_ = math.asin((h + .03 * math.cos(2 * pi * (z - mid) / (zs[-1] - zs[0]))) / R)
+        for k in range(n): a = pi - a_ + (pi + 2 * a_) * k / (n - 1); sk.data[j_ * n + k].co = p + q @ V((R * math.cos(a), R * math.sin(a), z)) - ob.location
+    rnd = random.Random(i)
+    for m_ in range(9):                         # one bubble per beat each
+        d0, z, u = rnd.uniform(.0024, .0044), zs[0] + (zs[-1] - zs[0]) * (.14 + .68 * (m_ * .618 % 1)), rnd.uniform(-.5, .5) * R
+        t0 = (.0, .03, .06, .09, .13, .17, .30, .34, .38)[m_] + .12 * i; floor = -math.sqrt(R * R - u * u); path = P.rise(d0, (h - floor) * P.BU); dm = path[-1][2] / P.BU
+        BOIL.append((f"Capsule_Bubble_{i}{m_+1}", i, t0, path, (u, floor, z), dm)); orb(BOIL[-1][0], dm, p + q @ V((u, 0, z)))
     for nme, s in (("Pitch_Up", TILT), ("Pitch_Down", -TILT)):
         sk = ob.shape_key_add(name=nme)
         for v, w in zip(sk.data, body(s)): v.co = w - ob.location
@@ -222,26 +245,47 @@ def animate(M):
     """M = motion module: adds the joints whose motion is computed in physics.py"""
     O = M.O; N = M.END; J = bpy.data.objects; x, y = AXIS; turn = lambda n, sg=1: [(1, O, O), (N, O, (0, 0, 360 * n * sg))]
     M.joint("Vortex", r"VialLiquid_StirBar", (x, y, Z0 + FLOOR), "Idle", turn(P.STIR / 2 / pi * P.LOOP), parent="Vial_Drawer")
-    for nme, d, loops, r0, a0, ph in BUBBLES:
-        T = 240 / loops; k = P.drift(d * P.BU); ks = []; v = P.rise_speed(d * P.BU) / P.BU
+    sec = lambda f: (f - 1) / 30.; at = lambda path, t: path[min(len(path) - 1, max(0, int(t * 600)))]; A_ = pi * P.R_VIAL ** 2
+    ball = lambda d: pi / 6 * d ** 3; n = N - 1
+    gas = [sum(ball(at(path, u)[2]) for _, t0, path, *_ in BUBBLES for u in [(f / 30 - t0) % 2] if u <= path[-1][0]) / A_ for f in range(n)]
+    heave = P.ripple([(t0 + path[-1][0] + 2 * c, path[-1][2]) for _, t0, path, *_ in BUBBLES for c in range(4)], 3.8317 / P.R_VIAL, P.H_VIAL, n)
+    print("boiling: surface lifts", round(max(gas) * 1000, 1), "mm with gas, waves", round(max(map(abs, heave)) * 1000, 1), "mm")
+    for nme, t0, path, dm, r0, a0 in BUBBLES:
+        ks = []
         for f in range(1, N + 1, 2):
-            u = ((f - 1) / T + ph) % 1; t = u * T / 30; r = r0 * math.exp(-k * t); z = d / 2 + v * t
-            top = surface(r) - d / 2; on = .01 if u * T < 2 or z > top else 1.
-            ks.append((f, (r * math.cos(a0), r * math.sin(a0), min(z, top)), O, (on,) * 3))
-        M.joint(nme[4:], nme, (x, y, Z0 + FLOOR), "Idle", ks, parent="Vortex", size=.05)
-        o = J[nme]; o.matrix_parent_inverse = Matrix.Identity(4); o.matrix_basis = Matrix.Identity(4)
-    # slosh: the drawer's own acceleration, and walking
-    pos = lambda f: -.8 * P.BU * (0 if f < DRAW[0] or f > DRAW[3] else 1 if DRAW[1] <= f <= DRAW[2] else (lambda u: u * u * (3 - 2 * u))((f - DRAW[0]) / (DRAW[1] - DRAW[0]) if f < DRAW[1] else (DRAW[3] - f) / (DRAW[3] - DRAW[2])))
-    h = .02; acc = lambda t: (pos(1 + 30 * (t + h)) - 2 * pos(1 + 30 * t) + pos(1 + 30 * (t - h))) / h ** 2
-    q = [e / P.BU / .1 for e in P.slosh_response(acc, N)]; print("slosh at the wall, mm:", round(max(map(abs, q)) * .1 * P.BU * 1000, 1))
-    shape_track(J["VialLiquid_Fluid"], "Deploy", {"Slosh": q})
-    ph = [w[1] for w in P.WALK]; n = len(ph); inc = [(ph[(i + 1) % n] - ph[i]) % (2 * pi) for i in range(n)]
-    shake = lambda t: P.ACC_WALK * math.sin(ph[int(t * 30) % n] + inc[int(t * 30) % n] * (t * 30 % 1))
-    walk_slosh = [e / P.BU / .1 for e in P.slosh_response(shake, n + N)[n:]]      # second pass: settled
-    shape_track(J["VialLiquid_Fluid"], "Walk", {"Slosh": walk_slosh}, True)
-    for i, (_, ax) in enumerate(CANS): shape_track(J[f"Canister_Liquid_{i+1}"], "Idle", pitch(ax))
-    N1 = range(N)
-    shape_track(J["Manometer_Liquid"], "Idle", {"Level": [switches.air(f + 1) * P.manometer(f / 30) / P.BU / .1 for f in N1]})
+            u = (sec(f) - t0) % 2; t, z, d = at(path, u); on = u <= path[-1][0]; r = r0 * math.exp(-P.drift(d) * max(0, u - P.ATTACH))
+            ks.append((f, (r * math.cos(a0), r * math.sin(a0), z / P.BU), O, (max(.01, d / P.BU / dm) if on else .01,) * 3))
+        free(M.joint(nme[4:], nme, (x, y, Z0 + FLOOR), "Idle", ks, parent="Vortex", size=.05), J[nme])
+    # slosh: the drawer's own acceleration (it bounces at its stops), and walking
+    ac = P.latch(DRAW[0], DRAW[2], DRAW[1] - DRAW[0], N, .6, .15)[1]
+    q = [e / P.BU / .1 for e in P.slosh_response(lambda t: -.8 * P.BU * ac[min(len(ac) - 1, int(round(t * 1200)))], N)]; print("slosh at the wall, mm:", round(max(map(abs, q)) * .1 * P.BU * 1000, 1))
+    wrap = lambda v: [e / P.BU / .1 for e in [*v, v[0]]]; boil = {"Level": wrap(gas), "Heave": wrap(heave)}
+    shape_track(J["VialLiquid_Fluid"], "Idle", {"Slosh": q, **boil})
+    ph = [w[1] for w in P.WALK]; m = len(ph); inc = [(ph[(i + 1) % m] - ph[i]) % (2 * pi) for i in range(m)]
+    shake = lambda t: P.ACC_WALK * math.sin(ph[int(t * 30) % m] + inc[int(t * 30) % m] * (t * 30 % 1))
+    walk_slosh = [e / P.BU / .1 for e in P.slosh_response(shake, m + N)[m:]]      # second pass: settled
+    shape_track(J["VialLiquid_Fluid"], "Walk", {"Slosh": walk_slosh, **boil}, True)
+    for i, (_, ax) in enumerate(CANS):
+        R, h, za, zb = CAPS[i]; mine = [b for b in BOIL if b[1] == i + 1]; tilt = pitch(ax); slope = [TILT * (a - b) for a, b in zip(tilt["Pitch_Up"], tilt["Pitch_Down"])]
+        wave = P.ripple([((t0 + path[-1][0]) % 1 + c, path[-1][2]) for _, _, t0, path, *_ in mine for c in range(8)], 2 * pi / (zb - za) / P.BU, h * P.BU + R * P.BU, n)
+        shape_track(J[f"Canister_Liquid_{i+1}"], "Idle", {**tilt, "Boil": [e / P.BU / .03 for e in [*wave, wave[0]]]})
+        for nme, _, t0, path, (u0, floor, z0), dm in mine:
+            ks = []
+            for f in range(1, N + 1, 2):
+                u = (sec(f) - t0) % 1; t, y_, d = at(path, u); on = u <= path[-1][0]; full = (h - floor) * P.BU; lid = h + slope[f - 1] * (z0 - (za + zb) / 2)
+                ks.append((f, (u0, floor + y_ / full * (lid - floor), z0), O, (max(.01, d / P.BU / dm) if on else .01,) * 3))
+            free(M.joint(nme, nme, CANS[i][0], "Idle", ks, ax.to_track_quat("Z", "Y").to_matrix(), parent=f"Canister_Level_{i+1}", size=.04), J[nme])
+    shape_track(J["Manometer_Liquid"], "Idle", {"Level": [e / P.BU / .1 for e in (lambda v: [*v, v[0]])(P.manometer(switches.air, n))]})
+    for tag in ("Upper_L", "Upper_R", "Lower_L", "Lower_R"):
+        shape_track(J[f"Membrane_{tag}"], "Idle", {"Breath": [lungs(f, tag) for f in range(1, N + 1)]})
 
 
-DRAW = (48, 62, 166, 180)                   # vial drawer snaps out / in between these frames
+def lungs(f, tag):
+    """Breath of one cell at frame f; the lower cells sit further down the hose and follow 0.12 s later."""
+    return switches.air(f) * (P.breath((f - 1) / 30 - (.12 if tag.startswith("Lower") else 0)) - .2)
+
+
+def free(joint, ob): ob.matrix_parent_inverse = Matrix.Identity(4); ob.matrix_basis = Matrix.Identity(4)
+
+
+DRAW = (48, 74, 158)                   # vial drawer snaps out / in between these frames

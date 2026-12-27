@@ -12,7 +12,9 @@ def jnt(o): return o.parent.name if o.parent else ""
 moving = [o for o in objs if o.parent]
 def pose(f):
     sc.frame_set(f); W = {}
+    dg = bpy.context.evaluated_depsgraph_get()
     for o in objs:
+        if o.data.shape_keys: e = o.evaluated_get(dg); G[o] = ([v.co.copy() for v in e.to_mesh().vertices], G[o][1]); e.to_mesh_clear()      # breathing skins, moving liquids
         M = o.matrix_world; v = [M @ c for c in G[o][0]]
         W[o] = (BVHTree.FromPolygons(v, G[o][1]), [min(c[i] for c in v) for i in range(3)], [max(c[i] for c in v) for i in range(3)])
     hit = {}

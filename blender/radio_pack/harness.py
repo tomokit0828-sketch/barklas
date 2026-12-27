@@ -133,6 +133,6 @@ def build(g):
     strap("Hip_Pad_R", B, [w(len(B) - 1 - i) for i in range(len(B))], 1.7, "Canvas", 0, 2.1, flat)
     if slim:                                    # past the pads the webbing and buckle lie on the body itself
         ease = lambda i: min(1, max(0, (min(i, k - 1 - i) - c + 2) / 5)); P = [p - flat(p) * 2.1 * ease(i) for i, p in enumerate(P)]
-        P = [p + flat(p) * max(0, -.45 - sd(p)) for p in P]       # the webbing is laid 1 cm outside this line
+        P = [p + flat(p) * max(0, .05 - sd(p)) for p in P]       # the webbing is laid 1 cm outside this line
     strap("Hip_Webbing", P[4:-4], 3.6, .3, "Canvas_Strap", 1.0, 0, flat)
     m = k // 2; buckle("Hip_Buckle", P[m] + flat(P[m]) * 1.0, flat(P[m]), V((1, 0, 0)), 8.0, 5.2, "Paint_Body")

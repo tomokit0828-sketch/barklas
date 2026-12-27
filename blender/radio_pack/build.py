@@ -962,10 +962,10 @@ group("Back_Harness")
 for i, z in enumerate((2.2, 3.5, 4.8, 6.1, 7.4)):
     for L, x in (("L", -1.8), ("R", 1.6)):       # 11 cm air channel over the spine, 2.6 cm vents between rows
         if harness.FIT == "clonex":              # narrower back: pads follow its curve, 6 cm channel over the spine
-            x = harness.CX + (-1 if L == "L" else 1) * 7.6 / harness.CM; z = 7.6 + (-6 - 8.3 * (4 - i)) / harness.CM
-            o = softbox(f"Back_Pad_{i+1}{L}", (9.2 / harness.CM, .52, .94), (x, 1.66, z), .2, "Canvas_Strap", (0, 0, 0), .02, 14)
+            x = harness.CX + (-1 if L == "L" else 1) * 7. / harness.CM; z = 7.6 + (-6 - 8.3 * (4 - i)) / harness.CM
+            o = softbox(f"Back_Pad_{i+1}{L}", (8. / harness.CM, .52, .94), (x, 1.66, z), .2, "Canvas_Strap", (0, 0, 0), .02, 14)
             for v in o.data.vertices:
-                w_ = o.location + v.co; p = harness.local(w_); t = min(1, max(0, (w_.y - 1.45) / .4)); v.co.y += t * (min(6.3, max(-1., harness.back_y(p.x, p.z) - .1)) - harness.local((0, 1.92, 0)).y) / harness.CM
+                w_ = o.location + v.co; p = harness.local(w_); t = min(1, max(0, (w_.y - 1.45) / .4)); v.co.y += t * (min(6.3 if i < 3 else 2.6, max(-1., harness.back_y(p.x, p.z) - .1)) - harness.local((0, 1.92, 0)).y) / harness.CM
             continue
         softbox(f"Back_Pad_{i+1}{L}", (1.9, .52, .96), (x, 1.66, z), .2, "Canvas_Strap", (0, .09, 0), .03, 14)
 harness.build(globals())

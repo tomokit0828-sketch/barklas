@@ -4,6 +4,7 @@ import math
 from mathutils import Matrix, Vector as V, noise
 from mathutils.geometry import delaunay_2d_cdt
 
+BULGE, ARMS = .34, []                        # rise of a cell's middle on a full breath; skeleton arms (name, tip, node)
 PLATE, HUB = -1.47, (-.03, 3.8)             # front face of the back plate (y); hub centre (x, z)
 RISE, WALL = .30, .42                       # cell height and how far in from the seam it takes to reach it
 UP = [(-2.2, 5.0), (-1.85, 5.38), (-1.15, 5.38), (-.55, 5.08), (-.24, 5.02), (-.24, 4.3), (-.45, 4.12), (-2.2, 4.58)]
@@ -66,7 +67,14 @@ def build(g):
             vs = [at(c) for c in co] + [at(c, .014) for c in co]
             fs = [[v.index + n * k for v in f.verts] for k in (0, 1) for f in bm.faces]
             fs += [(e.verts[0].index, e.verts[1].index, e.verts[1].index + n, e.verts[0].index + n) for e in bm.edges if e.is_boundary]
-            bm.free(); add(f"Membrane_{tag}", vs, fs, "Membrane", sharp=80)
+            # pressurised membrane clamped at the seam: tension * laplacian(w) = -pressure, solved on the triangles
+            nb = [[(e.other_vert(v).index, 1 / e.calc_length()) for e in v.link_edges] for v in bm.verts]; free = [not v.is_boundary for v in bm.verts]; w = [0.] * n
+            for _ in range(500):
+                for i in range(n):
+                    if free[i]: w[i] += 1.7 * ((sum(k * w[j] for j, k in nb[i]) + .01) / sum(k for _, k in nb[i]) - w[i])       # over-relaxed Gauss-Seidel
+            top = max(w); skin = add(f"Membrane_{tag}", vs, fs, "Membrane", sharp=80); bm.free()
+            skin.shape_key_add(name="Basis"); sk = skin.shape_key_add(name="Breath"); sk.slider_min = -1
+            for i in range(2 * n): sk.data[i].co.y -= BULGE * w[i % n] / top
             tube(f"Cell_Rim_{tag}", [V((p.x, PLATE - .015, p.y)) for p in rim], .03, "Rubber", 8, True)
             w = [at(p, .02) for p in smooth([mir(p).to_3d() for p in weld], 10)]
             stitches(f"Membrane_Weld_{tag}A", w, .05, .008)
@@ -74,6 +82,7 @@ def build(g):
             # skeleton seen through the membrane
             c = mir(node)
             for i, e in enumerate(ends):
+                ARMS.append((f"{tag}{i+1}", mir(e), c))
                 flat(f"Bone_{tag}{i+1}", capsule(c, mir(e), .115 - .012 * i), .02, .115 + .008 * i, "Bone", .02)
                 for j, q in enumerate((mir(e), c.lerp(mir(e), .55))):
                     lathe(f"Bone_Peg_{tag}{i+1}{j+1}", [(.05, 0), (.05, .062 - .02 * j), (.15, .062 - .02 * j), (.15, 0)], (q.x, PLATE, q.y), out, "Black", 20, .008)

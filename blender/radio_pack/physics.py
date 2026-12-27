@@ -2,7 +2,7 @@
 
   python physics.py      prints the numbers and runs the self-checks
 """
-import math
+import functools, math
 
 G, BU = 9.81, .075                          # gravity; metres per Blender unit
 FPS, LOOP = 30, 8.
@@ -11,7 +11,7 @@ FPS, LOOP = 30, 8.
 RHO, MU, SIGMA, CONTACT = 1235., .219, .064, math.radians(20)     # density, viscosity, surface tension, assumed contact angle
 NU = MU / RHO
 R_VIAL, H_VIAL = .262 * BU, 1.155 * BU      # inner radius, mean depth
-STIR = 2 * math.pi * 3                      # magnetic stirrer, 180 rpm
+STIR = 2 * math.pi * 1.5                    # magnetic stirrer, 90 rpm: slow, so the bubbles are not all drawn into the axis
 XI = 1.8412                                 # first root of J1'
 
 
@@ -77,16 +77,83 @@ def drift(d):
     return rise_speed(d) * STIR ** 2 / G
 
 
-# ---- U-tube manometer (dyed water) reading the pressure difference between the upper and lower cover cells
-F_AIR = 30 / 80                             # the air circuit's cycle, Hz
+# ---- boiling: gas is released at the floor in beats, grows on the way up and bursts at the surface
+BEAT = 1.                                   # s between beats; each is a strong burst and a weaker one (assumed)
+ATTACH, GROW = .14, 1.                      # s a bubble sits on the wall; growth time once free (assumed)
+
+
+@functools.lru_cache(None)
+def _speed(n): return rise_speed(n * 1e-4)
+
+
+def speed(d): n = d * 1e4; i = int(n); return _speed(i) + (n - i) * (_speed(i + 1) - _speed(i))
+
+
+def rise(d0, depth, z0=0., dt=1 / 600):
+    """[(time, height of the centre, diameter)] from nucleation (on the floor, or on the wall at height z0) to the surface.  Diffusion-limited growth, diameter ~ sqrt(time) (Plesset-Zwick)."""
+    t, out = 0., []
+    while t < ATTACH: d = d0 * math.sqrt(t / ATTACH); out.append((t, z0 + d / 2, d)); t += dt
+    z = z0 + d0 / 2
+    while True:
+        d = d0 * math.sqrt(1 + (t - ATTACH) / GROW)
+        if z + d / 2 >= depth: return out
+        out.append((t, z, d)); z += speed(d) * dt; t += dt
+
+
+def ripple(bursts, k, depth, n):
+    """Standing wave of wave number k on the surface, metres per frame.  bursts: [(time, diameter)].  A bubble under the surface lifts a dome; when it bursts the dome falls back."""
+    w2 = (G * k + SIGMA * k ** 3 / RHO) * math.tanh(k * depth); c = 4 * NU * k * k; q = v = 0.; m = 40; dt = 1 / FPS / m; T = n / FPS; out = []
+    for i in range(2 * n):                  # second pass: periodic
+        if i >= n: out.append(q)
+        for j in range(m):
+            t = (i + j / m) / FPS; lift = max([.45 * d for tb, d in bursts if (tb - t) % T < .1], default=0.)
+            v += (w2 * (lift - q) - c * v) * dt; q += v * dt
+    return out
+
+
+# ---- parts driven by a spring actuator between two end stops
+def latch(on, off, window, n, zeta=.4, bounce=.3):
+    """Opening 0..1 of a part released at frame `on` and called back at `off`: mass, spring, damper, and stops that return a share of the impact speed.
+    Gives the position per frame and the acceleration per sub-step (40 per frame)."""
+    m = 40; dt = 1 / FPS / m; w = 2 * math.pi * .85 / (window / FPS); x = v = 0.; X, A = [], []; ramp = window * .35
+    for i in range(n * m):
+        f = 1 + i / m
+        if i % m == 0: X.append(x)
+        u = min(1, max(0, (f - on) / ramp)) - min(1, max(0, (f - off) / ramp)); v0 = v
+        v += (w * w * (u - x) - 2 * zeta * w * v) * dt; x += v * dt
+        if x < 0 or x > 1: x = min(1., max(0., x)); v = -bounce * v if abs(v) * dt > 2e-6 else 0.
+        A.append((v - v0) / dt)
+    return X, A
+
+
+# ---- breathing of the cover cells
+T_AIR, INHALE, HOLD, TAU = 80 / 30, 1.05, .12, .36      # s: 22 breaths a minute; drawn in, held, then let out through the valve (time constant)
+
+
+def breath(t):
+    """Air drawn in, 0..1: steady pump stroke, short hold, passive exponential outflow."""
+    t %= T_AIR
+    if t < INHALE: return (1 - math.cos(math.pi * t / INHALE)) / 2
+    e = lambda q: math.exp(-q / TAU); end = e(T_AIR - INHALE - HOLD)
+    return 1. if t < INHALE + HOLD else (e(t - INHALE - HOLD) - end) / (1 - end)
+
+
+def flow(t): return (breath(t + .005) - breath(t - .005)) / .01
+
+
+# ---- U-tube manometer (dyed water) reading the pressure in the cover cells against its mean
 DP = 294.                                   # pressure amplitude, Pa (assumed pump setting)
 R_TUBE, L_COLUMN = .045 * BU, 1.468 * BU    # bore radius, length of the liquid column
 
 
-def manometer(t):
-    """Level change (m) in one leg: rho L x'' + friction + 2 rho g x = dP, steady state, Poiseuille friction."""
-    w = 2 * math.pi * F_AIR; w0 = math.sqrt(2 * G / L_COLUMN); c = 8 * 1.0e-6 / R_TUBE ** 2; a, b = w0 ** 2 - w * w, c * w
-    return DP / (998. * L_COLUMN) / math.hypot(a, b) * math.sin(w * t - math.atan2(b, a))
+def manometer(amp, n):
+    """Level change (m) in one leg per frame: rho L x'' + friction + 2 rho g x = p(t), Poiseuille friction; amp(frame) scales the breath."""
+    c = 8 * 1.0e-6 / R_TUBE ** 2 + 6.; x = v = 0.; m = 40; dt = 1 / FPS / m; out = []        # + 6 /s: loss at the open ends (assumed)
+    for i in range(3 * n):
+        if i >= 2 * n: out.append(x)
+        for k in range(m):
+            t = (i % n + k / m) / FPS; v += (DP * (2 * breath(t) - 1) * amp(i % n + 1) / (998. * L_COLUMN) - c * v - 2 * G / L_COLUMN * x) * dt; x += v * dt
+    return out
 
 
 # ---- sprung load
@@ -143,12 +210,14 @@ WALK = walk()
 if __name__ == "__main__":
     w, z = sloshing(); mm = 1000
     print(f"liquid {math.pi * R_VIAL ** 2 * H_VIAL * 1e6:.0f} mL, kinematic viscosity {NU:.2e} m2/s, capillary length {CAP * mm:.1f} mm, wall rise {RISE * mm:.1f} mm")
-    print(f"vortex depth {(vortex(R_VIAL) - vortex(0)) * mm:.1f} mm at 180 rpm;  spin-up time {R_VIAL ** 2 / (5.78 * NU):.2f} s")
+    print(f"vortex depth {(vortex(R_VIAL) - vortex(0)) * mm:.1f} mm at {STIR * 30 / math.pi:.0f} rpm;  spin-up time {R_VIAL ** 2 / (5.78 * NU):.2f} s")
     n = 4000; v = sum(vortex((i + .5) / n * R_VIAL) * 2 * math.pi * ((i + .5) / n * R_VIAL) * R_VIAL / n for i in range(n)); print(f"  volume error of the vortex surface {v * 1e6:.1e} mL"); assert abs(v) < 1e-9
     print(f"slosh {w / 2 / math.pi:.2f} Hz, damping ratio {z:.2f}")
     s = slosh_response(lambda t: 1., 300)[-1]; e = -2 / (XI ** 2 - 1) * R_VIAL / G; print(f"  static check: {s * mm:.3f} vs {e * mm:.3f} mm"); assert abs(s / e - 1) < .01
-    for T in (2, 8 / 3, 4): d = bubble_for(H_VIAL, T); print(f"bubble {d * mm:.2f} mm: {rise_speed(d) * 100:.1f} cm/s, Re {rise_speed(d) * d / NU:.2f}")
-    print(f"manometer: natural {math.sqrt(2 * G / L_COLUMN) / 2 / math.pi:.2f} Hz, level +/-{max(manometer(i / 100) for i in range(300)) * mm:.1f} mm for +/-{DP:.0f} Pa (static {DP / (2 * 998 * G) * mm:.1f} mm)")
+    for d in (.0045, .007): r = rise(d, H_VIAL); print(f"boiling bubble {d * mm:.1f} mm grows to {r[-1][2] * mm:.1f} mm, surface after {r[-1][0]:.2f} s, Re {speed(r[-1][2]) * r[-1][2] / NU:.1f}")
+    X, A = latch(48, 166, 14, 240); print(f"drawer: opening stays within 0..1 ({min(X):.2f}..{max(X):.2f}), at rest at both ends of the loop ({X[0]:.4f}, {X[-1]:.4f})"); assert min(X) >= 0 and max(X) <= 1 and X[-1] < 1e-3
+    b = [breath(i / 100) for i in range(268)]; print(f"breath: {60 / T_AIR:.1f} per minute, {min(b):.2f}..{max(b):.2f}, peak inflow {max(flow(i / 100) for i in range(260)):.1f} /s, outflow {min(flow(i / 100) for i in range(260)):.1f} /s")
+    q = manometer(lambda f: 1., 240); print(f"manometer: natural {math.sqrt(2 * G / L_COLUMN) / 2 / math.pi:.2f} Hz, level {min(q) * mm:.1f} to {max(q) * mm:.1f} mm for +/-{DP:.0f} Pa (static {DP / (2 * 998 * G) * mm:.1f} mm)")
     k0 = stiffness(SPEED); print(f"cord strain at rest {100 * STRAIN:.0f} %, the same at every setting"); assert STRAIN < 1
     for v in (4., 4.8, 5.6, 6.4):
         k = stiffness(v); a, b = bounce(v, k), bounce(v, k0); L = cord_length(v) * BU

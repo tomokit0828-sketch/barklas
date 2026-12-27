@@ -1,4 +1,4 @@
-"""Film: turntable of all clips, close-up of the liquid mechanisms in real time, then the suspension adapting to the walking pace.
+"""Film: turntable of all clips, close-ups of the liquid mechanisms and of the breathing cover in real time, then the suspension adapting to the walking pace.
 python render_motion.py radio_pack.blend out.mp4   (needs ffmpeg; frames are kept in out_frames/, so a stopped run resumes)"""
 import math, os, subprocess, sys
 import bpy
@@ -23,6 +23,8 @@ sc.camera = bpy.data.objects["Cam_Panel"]; sc.camera.data.lens = 31; sc.cycles.s
 for f in range(1, 241, 2): shot(f"d{f:03d}", f, 2)
 sc.camera = bpy.data.objects["Cam_Mech"]; sc.cycles.samples = 16
 for f in range(40, 136): shot(f"b{f:03d}", f, 1)
+sc.camera = cam; cam.data.lens = 46; look(cam, (8.6, -8.4, 5.3), (-.05, -1.6, 3.75)); sc.cycles.samples = 12      # the cover: shallow breaths, then deep ones
+for f in range(30, 150): shot(f"e{f:03d}", f, 1)
 # walking: the Walk clip replaces the others where it has a track, the rest keeps idling
 for o in [*sc.objects, *bpy.data.shape_keys]:
     tr = o.animation_data.nla_tracks if o.animation_data else []

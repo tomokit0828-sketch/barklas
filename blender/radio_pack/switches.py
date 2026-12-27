@@ -4,19 +4,19 @@ All times are frames of the 8 s loop. `on` / `off` = the frame the control begin
 """
 THROW = 6
 # label, on, off, joint it operates, frame the mechanism leaves / regains its stowed position
-ROCKERS = (("ANT", 13, 153, "Antenna_Lower", 20, 218),          # raise / lower the antenna
+ROCKERS = (("ANT", 13, 143, "Antenna_Lower", 20, 218),          # raise / lower the antenna
            ("FIN", 16, 143, "Fin_1", 24, 196),                  # lift the cooling fins off the radio
-           ("TILT", 22, 164, "Display_Tilt", 30, 204),          # tip the display toward the reader
-           ("VIAL", 40, 158, "Vial_Drawer", 48, 180))           # liquid drawer out / in
+           ("TILT", 22, 158, "Display_Tilt", 30, 204),          # tip the display toward the reader
+           ("VIAL", 40, 150, "Vial_Drawer", 48, 187))           # liquid drawer out / in
 TOGGLES = (("SUSP", 1, 241, "Suspension_Lock", 1, 241),         # suspension locked / adaptive: up only while walking (Walk clip)
-           ("AIR", 36, 184, "Cell_Upper_L", 44, 206),           # air circuit of the cover; the U-tube shows its pressure
+           ("AIR", 44, 150, "Breath", 50, 176),                 # the cover breathes all the time: lever down = shallow, up = deep; the U-tube shows it
            ("LENS", 28, 152, "Lens_Zoom", 36, 192),             # lens forward / back
            ("FEED", 53, 179, "Canister_1", 61, 185))            # capsule pumps
 BUTTONS = (("TEL", 43, None, "Handset", 50, 188),               # unlatches the handset
            ("GRIP", 83, None, "Handle_Fold", 90, 180))          # unlatches the carry handle
 PAGES = ("HOME", "LOAD", "PACE", "FLUID")                       # keys: page shown on the display
 KEYS = ((20, 1), (60, 2), (104, 0), (150, 3), (200, 0))         # (frame pressed, page)
-AIR = (44, 60, 190, 206)                                        # air pump runs up / runs down
+AIR, SHALLOW = (50, 70, 156, 176), .55                          # change to deep breathing and back; share of a full breath when shallow
 
 
 def page(f):
@@ -34,5 +34,6 @@ def lamp(i, f):
 
 
 def air(f):
+    """Depth of breath, SHALLOW..1."""
     s = lambda u: (lambda q: q * q * (3 - 2 * q))(min(1, max(0, u)))
-    return s((f - AIR[0]) / (AIR[1] - AIR[0])) * (1 - s((f - AIR[2]) / (AIR[3] - AIR[2])))
+    return SHALLOW + (1 - SHALLOW) * s((f - AIR[0]) / (AIR[1] - AIR[0])) * (1 - s((f - AIR[2]) / (AIR[3] - AIR[2])))

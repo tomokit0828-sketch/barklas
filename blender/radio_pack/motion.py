@@ -2,13 +2,13 @@
 
 Four clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same joint:
   Deploy    wings, antenna, display, vial drawer, lens, fins, handset
-  Idle      tank rings, canister carousel and pumps, spine ripple, drill tip, lens iris, membrane cells   (seamless loop)
+  Idle      tank rings, boiling liquids, breathing cover with its ribs and valves, canister carousel and pumps, spine ripple, drill tip, lens iris, membrane cells   (seamless loop)
   Walk      sprung load carriage, 5 to 6 km/h and back, 15 steps in 8 s; the cord clamps follow the pace (muted in the .blend: unmute the Walk tracks to see it)
   Controls  keys, rockers, toggles, square buttons, lamps, display pages, carry handle, quick-release hub (what each does: switches.py)
 Frame 1 is the compact pose used for wearing; frame DEPLOYED is fully open.
 """
 import math, re, sys
-import mechanisms, physics, switches
+import mechanisms, membrane, physics, switches
 import bpy
 from mathutils import Euler, Matrix, Vector as V
 
@@ -80,6 +80,12 @@ def out_back(a, b, c, d, loc=O, rot=O):
     return [(1, O, O), (a, O, O), (b, loc, rot), (c, loc, rot), (d, O, O), (END, O, O)]
 
 
+def sprung(a, b, c, loc=O, rot=O, zeta=.4, bounce=.3):
+    """Released at a (stroke b - a frames), called back at c: spring, damper and end stops, sampled from physics.latch."""
+    X = physics.latch(a, c, b - a, END, zeta, bounce)[0]; X[-1] = X[0]
+    return [(f + 1, tuple(q * x for q in loc), tuple(q * x for q in rot)) for f, x in enumerate(X)]
+
+
 def shut(keys, rot):
     """closed pose differs from the modelled one: the part folds flat for wearing"""
     return [(f, l, rot if r == O and l == O else r) for f, l, r in keys]
@@ -108,17 +114,22 @@ def build(PANEL, parts, scene, hard):
         # swing off the frame, then fan out: axes are world-vertical yaw and the blade's own hinge
         joint(f"Blade_{L}", rf"Blade_(Joint_)?{L}", piv, "Deploy",
               ks, Matrix.Rotation(-s * R(yaw), 3, "Z"))
-    # antenna: retracted at frame 1, three nested tubes
-    for k, (nme, d) in enumerate((("Lower", 1.9), ("Middle", 3.8), ("Upper", 5.5))):
-        dn = (0, 0, -d)
-        joint(f"Antenna_{nme}", rf"Antenna_{nme}" + (r"|Antenna_Tip" if k == 2 else ""), (hard["AX"], hard["AY"], 9.8 + k * 2), "Deploy",
-              [(1, dn, O), (20, dn, O), (78, O, O), (160, O, O), (218, dn, O), (END, dn, O)])
-    joint("Display_Tilt", r"Display_(Housing|Bezel|Screen|Hood|Hinge|Strut_\d)", pp(.34, 3.2, .0), "Deploy", out_back(30, 62, 172, 204, rot=(-13, 0, 0)), P3)
+    # antenna: three nested tubes run out one after another; every stop sets the whip swinging (first mode as a hinge at the base, 1.2 Hz, 6 % damping)
+    stop = (40, 60, 80); ext = [physics.latch(20 + 20 * k, 150 + 14 * (2 - k), 24, END, .8, .1)[0] for k in range(3)]; q = v = 0.; whip = []
+    for f in range(END):
+        whip.append(q * ((ext[0][f] + ext[1][f] + ext[2][f]) / 3) ** 2)
+        for i in range(20): v += (-(7.54 ** 2) * q - .9 * v + (260 if any(0 <= f + 1 - s_ < 2 for s_ in stop) else 0)) / 600; q += v / 600
+    ext = [[sum(e[f] * d for e, d in zip(ext[:k + 1], (1.9, 1.9, 1.7))) - sum((1.9, 1.9, 1.7)[:k + 1]) for f in range(END)] for k in range(3)]; whip[-1] = whip[0]
+    print("antenna whip, degrees:", round(max(map(abs, whip)), 1))
+    for k, nme in enumerate(("Lower", "Middle", "Upper")):
+        ext[k][-1] = ext[k][0]
+        joint(f"Antenna_{nme}", rf"Antenna_{nme}" + (r"|Antenna_Tip" if k == 2 else ""), (hard["AX"], hard["AY"], 9.8), "Deploy", [(f + 1, (0, 0, ext[k][f]), (whip[f] * .4, whip[f], 0)) for f in range(END)])
+    joint("Display_Tilt", r"Display_(Housing|Bezel|Screen|Hood|Hinge|Strut_\d)", pp(.34, 3.2, .0), "Deploy", sprung(30, 54, 166, rot=(-13, 0, 0)), P3)
     for i in range(5):
-        joint(f"Fin_{i+1}", rf"Heatsink_Fin_{i+1}", pp(-2.4 + i * .275, 1.6), "Deploy", out_back(24 + i * 6, 44 + i * 6, 150 + i * 6, 172 + i * 6, loc=(0, 0, .17)), P3)
-    joint("Vial_Drawer", r"Vial_Strap_\d|Vial_Slide_\d|Vial_LED_.*|VialLiquid_Fluid", (2.88, -.72, 2.6), "Deploy", out_back(*mechanisms.DRAW, loc=(.03, -.8, .035)))
+        joint(f"Fin_{i+1}", rf"Heatsink_Fin_{i+1}", pp(-2.4 + i * .275, 1.6), "Deploy", sprung(24 + i * 6, 40 + i * 6, 150 + i * 6, loc=(0, 0, .17)), P3)
+    joint("Vial_Drawer", r"Vial_Strap_\d|Vial_Slide_\d|Vial_LED_.*|VialLiquid_Fluid", (2.88, -.72, 2.6), "Deploy", sprung(*mechanisms.DRAW, loc=(.03, -.8, .035), zeta=.6, bounce=.15))
     joint("Vial_Spin", r"Vial_VOID.*", (2.88, -.72, 4.0), "Deploy", [(1, O, O), (82, O, O), (124, O, (0, 0, 360)), (END, O, (0, 0, 360))], parent="Vial_Drawer")
-    joint("Lens_Zoom", r"Lens_(Barrel|Inner)", (-3.1, CY, CZ), "Deploy", out_back(36, 70, 160, 192, loc=(-.26, 0, 0)))
+    joint("Lens_Zoom", r"Lens_(Barrel|Inner)", (-3.1, CY, CZ), "Deploy", sprung(36, 60, 160, loc=(-.26, 0, 0), zeta=1.))
     joint("Handset", r"Handset_(Body|Earpiece|Mouthpiece)", (2.8, -.98, 5.92), "Deploy", [(1, O, O), (50, O, O), (57, (.1, 0, 0), O), (68, (.14, -.3, .12), O), (90, (.14, -.3, .12), (0, 10, 0)), (150, (.14, -.3, .12), (0, 10, 0)), (170, (.14, -.3, .12), O), (181, (.1, 0, 0), O), (188, O, O), (END, O, O)])
 
     # ---------------------------------------------------------------- Idle (start == end)
@@ -140,11 +151,14 @@ def build(PANEL, parts, scene, hard):
     joint("Spine_Drill", r"Spine_Tip", (-.1, 1.36, 1.2), "Idle", spin(2, 2))
 
     F3 = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))                   # z axis pointing out of the front cover
-    vol = {c: sum(-p.normal.y * p.area * (-1.47 - (bpy.data.objects[f"Membrane_{c}_L"].matrix_world @ p.center).y) for p in bpy.data.objects[f"Membrane_{c}_L"].data.polygons if p.normal.y < 0) for c in ("Upper", "Lower")}
-    for i, n in enumerate(("Upper_L", "Upper_R", "Lower_L", "Lower_R")):    # closed air circuit: what leaves the upper cells fills the lower ones
-        amp = .06 if i < 2 else -.06 * vol["Upper"] / vol["Lower"]
-        joint(f"Cell_{n}", rf"Membrane_{n}|Membrane_(Weld|Slot)_{n}[AB]?" + ("|Membrane_Logo" if n == "Lower_L" else ""), (-.03, -1.47, 3.8), "Idle",
-              [(f, O, O, 1 + amp * switches.air(f) * math.sin(2 * math.pi * (f - 1) / 80)) for f in range(1, END + 1, 5)], F3)
+    lift = lambda f, tag: mechanisms.lungs(f, tag) + .2 * switches.air(f); fr = range(1, END + 1, 2)
+    for tag in ("Upper_L", "Upper_R", "Lower_L", "Lower_R"):       # skeleton under the membrane: arms hinge at the seam and lift like ribs; the node is the valve, open while air flows
+        c = next(n for a, _, n in membrane.ARMS if a.startswith(tag)); lag = .12 if tag.startswith("Lower") else 0; top = max(abs(physics.flow(t / 100)) for t in range(260))
+        joint(f"Valve_{tag}", rf"Bone_Node_{tag}", (c.x, membrane.PLATE, c.y), "Idle", [(f, (0, 0, .2 * lift(f, tag) + .06 * switches.air(f) * abs(physics.flow((f - 1) / 30 - lag)) / top), O) for f in fr], F3, size=.1)
+        for a, tip, n in membrane.ARMS:
+            if not a.startswith(tag): continue
+            x = V((n.x - tip.x, 0, n.y - tip.y)); L = x.length; x /= L; z = V((0, -1, 0)); y = z.cross(x)
+            joint(f"Rib_{a}", rf"Bone_{a}", (tip.x, membrane.PLATE - .06, tip.y), "Idle", [(f, (0, 0, .13 * (.2 * lift(f, tag) / L)), (0, -math.degrees(math.asin(.2 * lift(f, tag) / L)), 0)) for f in fr], Matrix((x, y, z)).transposed(), size=.1)
 
     # ---------------------------------------------------------------- Controls
     joint("Quick_Release", r"Hub_.*", (-.03, -1.47, 3.8), "Controls", [(1, O, O), (60, O, O), (72, (0, 0, .06), (0, 0, 60)), (150, (0, 0, .06), (0, 0, 60)), (164, O, O), (END, O, O)], F3)
@@ -172,7 +186,7 @@ def build(PANEL, parts, scene, hard):
     for i in range(5): joint(f"Lamp_{i+1}", rf"LED_On_{i+1}", pp(-.86 + i * .34, .19), "Controls", steps(lambda f: switches.lamp(i, f), (O, O, (1, 1, 1)), (O, O, (.01,) * 3)), P3, size=.06)
     for i, n in enumerate(switches.PAGES):      # pages not in use wait behind the display housing
         if i: joint(f"Page_{n}", rf"Display_Page_{n}", pp(.34, 2.32, .2), "Controls", steps(lambda f: switches.page(f) == i, (O, O), ((0, 0, -.18), O)), P3, parent="Display_Tilt", size=.1)
-    joint("Handle_Fold", r"Handle_(Tube|Grip|Pivot_\d)", (0, hard["FY"], 9.36), "Controls", out_back(90, 116, 150, 180, rot=(50, 0, 0)))
+    joint("Handle_Fold", r"Handle_(Tube|Grip|Pivot_\d)", (0, hard["FY"], 9.36), "Controls", sprung(90, 106, 150, rot=(50, 0, 0), zeta=.25, bounce=.4))
 
     J = JOINTS["Suspension"]                    # the rest of the payload
     for o in [o for c in bpy.data.collections if c.name not in ("Studio", "Joints") for o in c.objects]:
