@@ -47,6 +47,41 @@ def finish(items=None):
             r.inputs['To Min'].default_value=max(.02,r0-rw); r.inputs['To Max'].default_value=min(1,r0+rw)
             nt.links.new(c.outputs['Object'],t2.inputs['Vector']); nt.links.new(t2.outputs[0],r.inputs['Value']); nt.links.new(r.outputs[0],b.inputs['Roughness'])
         if ct: b.inputs['Coat Weight'].default_value=ct; b.inputs['Coat Roughness'].default_value=.22
+        wear_dust(nt,b,c,n)
+def wear_dust(nt,b,co,name):
+    """角の擦れと、上向きの面に積もる粉じん。平らな単色のままだと模型に見えるので、
+    どこが触られ、どこに埃が乗るかを形から決める (角の尖りと面の向きで出し分ける)"""
+    L=nt.links.new; N=nt.nodes.new; g=N('ShaderNodeNewGeometry')
+    base=b.inputs['Base Color']; col=tuple(base.default_value); src=base.links[0].from_socket if base.links else None
+    rough=b.inputs['Roughness']; rsrc=rough.links[0].from_socket if rough.links else None; r0=rough.default_value
+    # 角: 尖った稜線ほど塗膜が薄く、地の色が出て粗くなる
+    pw=N('ShaderNodeMapRange'); L(g.outputs['Pointiness'],pw.inputs['Value'])
+    pw.inputs['From Min'].default_value=.516; pw.inputs['From Max'].default_value=.56
+    pw.inputs['To Min'].default_value=0.; pw.inputs['To Max'].default_value=.38
+    mx=N('ShaderNodeMix'); mx.data_type='RGBA'; L(pw.outputs[0],mx.inputs[0])
+    if src: L(src,mx.inputs[6])
+    else: mx.inputs[6].default_value=col
+    lt=min(1,col[0]*.72+.11),min(1,col[1]*.72+.11),min(1,col[2]*.72+.105),1      # 角は地の金属が出て少し明るい
+    mx.inputs[7].default_value=lt
+    # 上向きの面: 粉じん。むらは雑音で切る
+    sp=N('ShaderNodeSeparateXYZ'); L(g.outputs['Normal'],sp.inputs[0])
+    up=N('ShaderNodeMapRange'); L(sp.outputs['Z'],up.inputs['Value'])
+    up.inputs['From Min'].default_value=.45; up.inputs['From Max'].default_value=.95
+    up.inputs['To Min'].default_value=0.; up.inputs['To Max'].default_value=.13
+    nz=N('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=12; nz.inputs['Detail'].default_value=7; L(co.outputs['Object'],nz.inputs['Vector'])
+    nr=N('ShaderNodeMapRange'); L(nz.outputs[0],nr.inputs['Value']); nr.inputs['From Min'].default_value=.35; nr.inputs['From Max'].default_value=.72
+    ml=N('ShaderNodeMath'); ml.operation='MULTIPLY'; L(up.outputs[0],ml.inputs[0]); L(nr.outputs[0],ml.inputs[1])
+    mx2=N('ShaderNodeMix'); mx2.data_type='RGBA'; L(ml.outputs[0],mx2.inputs[0]); L(mx.outputs[2],mx2.inputs[6])
+    mx2.inputs[7].default_value=(.34,.33,.31,1)
+    L(mx2.outputs[2],base)
+    # 粗さも、角と埃のぶんだけ上げる
+    ad=N('ShaderNodeMath'); ad.operation='ADD'; L(pw.outputs[0],ad.inputs[0]); L(ml.outputs[0],ad.inputs[1])
+    sc2=N('ShaderNodeMath'); sc2.operation='MULTIPLY'; L(ad.outputs[0],sc2.inputs[0]); sc2.inputs[1].default_value=.35
+    rr=N('ShaderNodeMath'); rr.operation='ADD'; L(sc2.outputs[0],rr.inputs[1])
+    if rsrc: L(rsrc,rr.inputs[0])
+    else: rr.inputs[0].default_value=r0
+    cl=N('ShaderNodeClamp'); L(rr.outputs[0],cl.inputs[0]); cl.inputs[1].default_value=.03; cl.inputs[2].default_value=1.
+    L(cl.outputs[0],rough)
 fr=lambda M,y=0,s=1:(lambda u,v,h:M@Vector((u*s,y-h*s,v)))                    # 正面(-Y)へ盛る板。s=-1 は背面
 def pl(p,M,P,y,h,m,c=1.5,r=0,s=1): p.add(plate(rnd(Polygon(P),r) if r else (P if hasattr(P,'exterior') else Polygon(P)),fr(M,y,s),h,0,c,0),m)
 def oct_(w,h,c,x=0,z=0): return [(x-w/2+c,z-h/2),(x+w/2-c,z-h/2),(x+w/2,z-h/2+c),(x+w/2,z+h/2-c),(x+w/2-c,z+h/2),(x-w/2+c,z+h/2),(x-w/2,z+h/2-c),(x-w/2,z-h/2+c)]

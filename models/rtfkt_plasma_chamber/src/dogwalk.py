@@ -9,8 +9,19 @@ import os,math,bpy
 from mathutils import Vector,Matrix,Euler
 STRIDE=.220; CYCLE=8; SRC=25.      # 歩幅 [m] / 1周期のフレーム数 / 素材側の1周期
 def speed(fps=24): return STRIDE*fps/CYCLE
-def install(coll,P0,P1,fps=24,phase=0.,name='Robot_dog'):
-    """P0 から P1 [m] へ一定速度で歩かせる。戻り値 = 診断の辞書 (素材が無ければ None)"""
+def route(pts,r=.9,n=24):
+    """折れ線の角を半径 r で丸めた道にする (歩きながら曲がれるように)"""
+    P=[Vector(q) for q in pts]; out=[P[0]]
+    for i in range(1,len(P)-1):
+        a,b,c=P[i-1],P[i],P[i+1]; u=(a-b); v=(c-b)
+        if u.length<1e-6 or v.length<1e-6: continue
+        u.normalize(); v.normalize(); d=min(r,(a-b).length*.45,(c-b).length*.45)
+        s_,e_=b+u*d,b+v*d; m=b
+        out+= [s_]+[ (1-t)**2*s_+2*(1-t)*t*m+t*t*e_ for t in [k/n for k in range(1,n)] ]+[e_]
+    out.append(P[-1]); return out
+def install(coll,pts,fps=24,phase=0.,name='Robot_dog',loop=True):
+    """pts (m) を順に歩き回る。角は丸めて歩きながら曲がる。loop=True で最後から最初へ戻る"""
+
     path=os.environ.get('DOG')
     if not path or not os.path.exists(path): return None
     with bpy.data.libraries.load(path,link=False) as (a,b):
@@ -19,8 +30,9 @@ def install(coll,P0,P1,fps=24,phase=0.,name='Robot_dog'):
     rig=next(o for c in b.collections for o in c.objects if o.type=='ARMATURE')
     rig.name=name+'_rig'
     ac=next((x for x in bpy.data.actions if x.name.startswith('Trot_Loop')),None)
-    P0,P1=Vector(P0),Vector(P1); d=P1-P0; L=d.length; v=speed(fps); n=max(2,int(round(L/v*fps)))
-    rig.rotation_mode='XYZ'; rig.rotation_euler=Euler((0,0,math.atan2(d.y,d.x)),'XYZ')      # 素材は +X が前
+    Q=route(list(pts)+([pts[0]] if loop else []))
+    seg=[(Q[i+1]-Q[i]).length for i in range(len(Q)-1)]; L=sum(seg); v=speed(fps); n=max(4,int(round(L/v*fps)))
+    rig.rotation_mode='XYZ'
     ad=rig.animation_data or rig.animation_data_create()
     # 素材の歩容を一度読み取り、3倍速で繰り返す形に焼き直す (NLA を使わないので素材側の作りに左右されない)
     key=('location','rotation_quaternion','rotation_euler','scale'); nm=[]
@@ -44,10 +56,14 @@ def install(coll,P0,P1,fps=24,phase=0.,name='Robot_dog'):
                 pb=rig.pose.bones[k]
                 for q,val in zip(key,src[t][k]):
                     setattr(pb,q,val); pb.keyframe_insert(q,frame=f)
-        rig.location=P0+d*((f-1)/(n-1)); rig.keyframe_insert('location',frame=f)
+        s_=L*(f-1)/(n-1); k=0                                        # 道のりで位置と向きを決める (等速)
+        while k<len(seg)-1 and s_>seg[k]: s_-=seg[k]; k+=1
+        t=s_/seg[k] if seg[k]>1e-9 else 0.; d=Q[k+1]-Q[k]
+        rig.location=Q[k]+d*t; rig.keyframe_insert('location',frame=f)
+        rig.rotation_euler=Euler((0,0,math.atan2(d.y,d.x)),'XYZ'); rig.keyframe_insert('rotation_euler',frame=f)
     _linear(rig)
     return {'素材の歩容':ac.name if ac else None,'動かす骨':nm,'歩幅_m':STRIDE,'歩調_Hz':fps/CYCLE,
-            '速度_m_s':round(v,3),'距離_m':round(L,2),'フレーム数':n,'rig':rig.name}
+            '速度_m_s':round(v,3),'一周の距離_m':round(L,2),'一周のフレーム数':n,'立ち寄り先':len(pts),'rig':rig.name}
 def _fcurves(A):
     if hasattr(A,'fcurves'): return list(A.fcurves)
     F=[]

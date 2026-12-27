@@ -143,5 +143,6 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     for M,s,t in ((T(X0+4,-7600,1900)@WEST,'CARBON FIBER','RESPIRATOR REQUIRED'),(T(X0+4,-2900,1900)@WEST,'FIBER GROWTH','NO OPEN CHAMBER WHILE HOT'),(T(-2150,Y1-6,1900)@NORTH,'RAW GAS','C2H2 / NO FLAME')): p.add(box(760,420,6,4),'sign',M); p.add(box(760,110,7,2),'mk_k',M@T(0,155,0)); text(p,s,58,'logo_w',M@T(0,155,4)); text(p,t,38,'mk_k',M@T(0,-20,3.5)); logo(p,110,'logo_p',lambda u,v,h,M=M:M@Vector((u+290,v-130,3+h)),0,1)
     for x,y,s in ((-300,-2900,'1  LOAD'),(2350,-650,'3  DRAW'),(-2900,-4700,'4  INSPECT')): text(p,s,230,'h_tape',T(x,y,.8))
     p.done()
-    import dogwalk as _DW; _DW.install(cP,(3.0,-2.6,0),(3.0,.4,0))      # 搬送路を歩く点検ロボット
+    import dogwalk as _DW                                  # 点検ロボット: 工程の順路を見回る
+    _DW.install(cP,[(2.8,-2.4,0),(2.8,-.9,0),(.6,-2.0,0),(-1.8,-2.5,0),(-3.0,-4.4,0),(-.8,-3.4,0),(1.8,-3.0,0)])
     import gear as _GF; _GF.finish_all()      # 仕上げ: 全材質に細かい凹凸と粗さのムラ
