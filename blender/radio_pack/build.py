@@ -619,12 +619,7 @@ for i, (x, y, t) in enumerate(((1.88, .85, .5), (2.25, .85, -.3), (1.88, .36, .6
     d = V((t * .5, .28 * (1 if i % 2 else -1), 1)).normalized()
     tube(f"Toggle_Lever_{i+1}", [V((x, y, .12)) + d * q for q in (0, .08, .17)], [.022, .026, .04], "Metal_Bright", 10, cap_round=True)
 
-if RT:                                   # calm relief instead of small controls: a stepped panel, a louvred speaker, a lower shelf
-    prism("Face_Step", rrect(1.06, 2.78, .16, 1.9, 1.47, 10), 0, .1, "Paint_Body", .03)
-    prism("Face_Speaker_Bed", rrect(.8, 1.3, .1, 1.9, 2.05, 10), .09, .108, "Recess", .004)
-    for i in range(7): prism(f"Face_Louvre_{i+1}", [(1.50 + i * .176 - .05, .105), (1.50 + i * .176 + .045, .19), (1.50 + i * .176 + .06, .175), (1.50 + i * .176 - .02, .105)], 1.54, 2.26, "Metal_Dark", .006, "x")
-    frame("Face_Speaker_Rim", rrect(.92, 1.42, .14, 1.9, 2.05, 10), rrect(.78, 1.28, .09, 1.9, 2.05, 10), .09, .17, "Metal_Dark", .012)
-    prism("Face_Shelf", rrect(2.2, .66, .14, .2, .46, 10), 0, .1, "Paint_Body", .03)
+if RT: prism("Face_Shelf", rrect(2.3, .9, .14, .2, .5, 10), 0, .04, "Paint_Body", .015)       # shallow raised panel that groups dials and lamps
 
 # --- microphones / jacks
 for i, x in enumerate((-.54, .0, 1.14)):
