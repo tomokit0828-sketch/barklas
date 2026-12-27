@@ -8,6 +8,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 sc.unit_settings.system='METRIC'; sc.unit_settings.length_unit='MILLIMETERS'
 fp='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 if os.path.exists(fp): kit.FONT=bpy.data.fonts.load(fp); kit.FONT.pack()
+kit.FONT_LOGO=bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts','Anybody-UltraExpandedBlack.ttf')); kit.FONT_LOGO.pack()
 
 # ===== 設計パラメータ (mm) =====
 ZC=1350; RI=500; TS=8; RP=540; TP=4        # 球心高さ / 容器内半径 / 板厚 / 外装パネル外半径 / 板厚

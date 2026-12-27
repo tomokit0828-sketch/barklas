@@ -189,11 +189,11 @@ def plate(poly,mp,top,bot,c=0,step=25):
     else:
         for a,b in B: f.append((id[b],id[a],id[a]+n,id[b]+n))
     return v,f
-FONT=None
-def textpoly(s,h):
+FONT=None; FONT_LOGO=None
+def textpoly(s,h,font=None):
     """文字列→ポリゴン群(高さh, 中央揃え)"""
     cu=bpy.data.curves.new('t','FONT'); cu.body=s; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.size=h*1.35; cu.resolution_u=3
-    if FONT: cu.font=FONT
+    if font or FONT: cu.font=font or FONT
     ob=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
     me=ob.to_mesh(); r=([v.co.copy() for v in me.vertices],[tuple(p.vertices) for p in me.polygons]); ob.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu); return r
 def text(p,s,h,m,M=None,mp=None):
@@ -201,10 +201,10 @@ def text(p,s,h,m,M=None,mp=None):
     v=[mp(q.x,q.y,.7) if mp else q+Vector((0,0,.4)) for q in v]; p.add((v,f),m,M or Matrix())
 LOGO=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'logo.json')))
 def logo(p,w,m,mp0,h0=-.6,h1=.8,sub='Industry'):
-    """ロゴ+下段文字。全体の中心が原点に来る(高さ≒0.87w)"""
-    dy=.08*w; mp=lambda u,v,h:mp0(u,v+dy,h)
-    v,f=textpoly(sub,.125*w); x0=min(q.x for q in v); x1=max(q.x for q in v); y1=max(q.y for q in v); k=.90*w/(x1-x0)
-    p.add(([mp((q.x-(x0+x1)/2)*k,(q.y-y1)-.395*w,h1) for q in v],f),m)
+    """ロゴ+下段文字(ロゴと同幅・等倍)。全体の中心が原点に来る(高さ≒0.89w)"""
+    dy=.09*w; mp=lambda u,v,h:mp0(u,v+dy,h)
+    v,f=textpoly(sub,.125*w,FONT_LOGO); x0=min(q.x for q in v); x1=max(q.x for q in v); y1=max(q.y for q in v); k=w/(x1-x0)
+    p.add(([mp((q.x-(x0+x1)/2)*k,(q.y-y1)*k-.400*w,h1) for q in v],f),m)
     for i,s in enumerate(LOGO['shapes']):
         g=Polygon([(x*w,y*w) for x,y in s['outer']],[[(x*w,y*w) for x,y in h] for h in s['holes']]).buffer(0)
         p.add(plate(g,mp,h1,h0,0,w*.05),m)

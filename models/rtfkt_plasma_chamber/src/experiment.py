@@ -89,6 +89,7 @@ for i in range(-4,5):
     p.add(box(60,1180,3300,6),'lab_wall',T(-3000,i*1200-200,1690)); p.add(box(1180,60,3300,6),'lab_wall',T(i*1200+1600,4000,1690))
 p.add(box(20,12000,3400,0),'lab_dark',T(-3040,-400,1700)); p.add(box(12000,20,3400,0),'lab_dark',T(1500,4040,1700))
 p.add(box(30,12000,30,0),'lab_lamp',T(-2950,-400,3330)); p.add(box(12000,30,30,0),'lab_lamp',T(1500,3950,3330))
+kit.FONT_LOGO=next(f for f in bpy.data.fonts if 'Anybody' in f.filepath or 'Anybody' in f.name) if any('Anybody' in f.name+f.filepath for f in bpy.data.fonts) else bpy.data.fonts.load(H+'/fonts/Anybody-UltraExpandedBlack.ttf')
 logo(p,860,'lab_dark',lambda u,v,h:Vector((-2969+h,u-560,2560+v)),-.5,2); p.done()
 p=Part('Floor_zone_line',cP); p.add(ring(1880,1930,0,1.5,128,0),'lab_dark',T(0,300,0)); p.done()
 
