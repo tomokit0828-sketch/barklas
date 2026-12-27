@@ -27,7 +27,7 @@ def need():
 def cmats():
     smats()
     if 'cl_glass' in MATS: return
-    mat('cl_glass','#e8ecee',0,.04,'none',trans=.94,ior=1.52)      # 合わせガラス
+    mat('cl_glass','#eef1f3',0,.012,'none',trans=.97,ior=1.52)   # 透明板ガラス (曇らせない)      # 合わせガラス
     mat('cl_gown','#e6e7e4',0,.78,'none')                          # 不織布のガウン
     mat('cl_mat','#2b2d33',0,.62,'rubber')                         # 粘着マット
     mat('cl_lamp','#9cff c0'.replace(' ',''),0,.3,'none',emit=2.2) # インターロックの表示灯
