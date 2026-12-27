@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion, simplify, switches, sync
+import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, maker, motion, simplify, switches, sync
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -50,6 +50,8 @@ THEME = {} if args.theme == "olive" else {
     "Rubber": ("1c1b1f",), "White_Plastic": ("cfcad9",), "Red_Plastic": ("8a22f0",), "Blue_Plastic": ("d9d4e6",),
     "Red_LED": ("9a2cff",), "Blue_LED": ("e4dcff",),
 }
+
+if RT: THEME.update(maker.THEME)
 
 
 def lin(h):
@@ -143,7 +145,7 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
          grain=(1, 1, 1)):
     """Painted / oxidised metal with bright chipped edges and scratches."""
     col, col2, edge_col = THEME.get(name, (col, col2, edge_col))
-    if RT: wear, scratch = .22, 0                   # light edge wear, no scratches
+    if RT: wear, scratch = .5 if name == 'Paint_Body' else .22, 0                   # light edge wear, no scratches
     m, nt, b = new_mat(name); g = G(nt)
     blot = g.ramp(g.noise(1.6, 3 if RT else 8), .38, .66, 0., .4 if RT else 1.)
     c = g.mix(blot, lin(col), lin(col2))
@@ -234,10 +236,10 @@ if RT:
     picture("Tank_Fluid", tex["tank"], .7, .3, .15); picture("Vial_Panel", tex["vial"], 1., .35, .1)
 else:
     scr_png, lens_png = textures.make(TEX)
-worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", .82 if RT else 0., .42 if RT else .5, .7, .75, .03)
+worn("Paint_Body", "3b3f2f", "2e3226", "b4b5a8", 0., .5, .7, .75, .03)
 worn("Metal_Fin", "6c6b70", "545358", "e0e0e0", .92 if RT else .65, .42, .8, .8, .025)
 worn("Metal_Tube", "a2a3a5", "6c6c6f", "d8d8d8", .95, .28, .3, .5, .02)
-worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .92 if RT else .6, .4, .85, .4, .035)
+worn("Metal_Dark", "4a4a4f", "343438", "dcdcdc", .6, .55 if RT else .4, .85, .4, .035)
 worn("Metal_Box", "66686a", "454749", "cfcfcf", .92 if RT else .6, .45, .7, .7, .035)
 worn("Metal_Bright", "b9babb", "8d8e90", "f0f0f0", .95, .28, .5, .3, .02)
 cloth("Canvas", "4f3e39", "40322d", "251d1a")
@@ -260,7 +262,8 @@ plain("Red_LED", "c81a1a", 0, .15, 1, .25)
 plain("Blue_LED", "2a62c8", 0, .15, 1, .25)
 picture("Screen_Map", scr_png, *((1., .4, .1) if RT else (.22,)))
 picture("Lens_Glass", lens_png, .5)
-if RT: materials.apply()
+plain("Clip_Brass", "7d5a1f", .85, .5)
+if RT: maker.materials(globals()); materials.apply()
 
 # ------------------------------------------------------------------ geometry
 COL = {}
@@ -590,7 +593,7 @@ dense.append(path[-1])
 
 
 def hood_depth(y):
-    ks = ((1.42, .34), (2.0, .34), (2.28, .52), (2.5, .52), (2.75, .7), (3.3, .74))
+    ks = ((1.42, .3), (1.75, .3), (2.55, .3 + .8 * math.tan(math.radians(30))), (3.3, .78))
     for (a, p), (b, q) in zip(ks, ks[1:]):
         if y <= b: return p + (q - p) * max(0, (y - a) / (b - a))
     return ks[-1][1]
@@ -999,7 +1002,7 @@ if RT:
     box("Suspension_Lock_Lever", (.1, .1, .62), (2.3, 1.5, 4.96), "Paint_Body", .03)
 
 # ------------------------------------------------------------------ studio
-if RT: simplify.apply()
+if RT: maker.build(globals()); simplify.apply(); maker.finish()
 model = [o for c_ in COL.values() for o in c_.objects]
 if RT: print("JOINTS", motion.build(PANEL, rtfkt_parts.PIVOTS, scene, globals()))
 group("Studio")

@@ -14,10 +14,12 @@ for path, pre in ((os.environ["WEARER"], "Wearer_"), (os.environ["GEAR"], "ACC_"
         sc.collection.objects.link(o)
         if not pre: q = o.data.shape_keys.key_blocks["Pack"]; co = [0.] * (3 * len(o.data.vertices)); q.data.foreach_get("co", co); o.shape_key_clear(); o.data.vertices.foreach_set("co", co)
         o.vertex_groups.clear()
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pocket; pocket.build([o for o in bpy.data.objects if o.name.startswith("Pocket")], sc.collection)
 import importlib.util
 q = importlib.util.spec_from_file_location("goggles_glb", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "goggles", "export_glb.py")); g = importlib.util.module_from_spec(q); q.loader.exec_module(g); g.plain()
 for m in bpy.data.materials:                 # indicator lamps, not neon
     if m.name.startswith("Glow"): e = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]; e.default_value *= .4
+    if m.name in ("M_Spine", "M_Suit_Parts", "ACC_glow_purple"): e = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]; e.default_value *= .35
 px = int(sys.argv[4]) if len(sys.argv) > 4 else 2048
 for i in bpy.data.images:
     if max(i.size) > px: i.scale(max(1, i.size[0] * px // max(i.size)), max(1, i.size[1] * px // max(i.size)))

@@ -26,6 +26,11 @@ for o in bpy.data.collections["Studio"].objects:                                
     if o.type == "LIGHT" or o.name.startswith("Studio_"): o.hide_render = True
 for m in bpy.data.materials:                 # indicator lamps, not neon
     if m.name.startswith("Glow"): q = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]; q.default_value *= .4
+    if m.name in ("M_Spine", "M_Suit_Parts", "ACC_glow_purple"):           # the goggles' X is the one bright thing
+        q = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]; q.default_value *= .35
+        for c_ in m.node_tree.animation_data.action.layers[0].strips[0].channelbags[0].fcurves if m.node_tree.animation_data else ():
+            for k_ in c_.keyframe_points: k_.co.y *= .35
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pocket; pocket.build([o for o in col.objects if o.name.startswith("Pocket")], col, W)
 rig = bpy.data.objects.new("Rig", None); sc.collection.objects.link(rig); mid = W @ V((0, 0, .95)); rig.location = (mid.x, mid.y, 0); LI = float(env("LIGHT", 1))
 wd = bpy.data.worlds.new("Room"); wd.use_nodes = True; b = next(n for n in wd.node_tree.nodes if n.type == "BACKGROUND"); b.inputs[0].default_value = (.62, .64, .67, 1); b.inputs[1].default_value = .55; sc.world = wd
 for loc, sx, sy, e, c in (((-13, -24, 17), 11, 13, 9200, (1, .955, .9)), ((20, -14, 9), 16, 20, 2600, (.93, .96, 1)), ((13, 17, 21), 4, 16, 5200, (1, .98, .95))):
@@ -35,7 +40,7 @@ m = bpy.data.materials.new("Paper"); m.use_nodes = True; b = next(n for n in m.n
 if env("SAVE"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(env("SAVE")))
 cam = bpy.data.objects["Cam_Hero"]; cam.data.dof.use_dof = True; cam.data.dof.focus_object = None; cam.data.dof.aperture_fstop = 5.6 * H.CM / 100; sc.camera = cam; r = sc.render; sc.cycles.samples = int(sys.argv[4]) if len(sys.argv) > 4 else 24; r.use_persistent_data = True; sc.frame_set(int(env("FRAME", 130))); out = os.path.abspath(sys.argv[3]); os.makedirs(out, exist_ok=True)
 # angle round the wearer (0 = in front of the face), distance, camera height, target (x, y, z) in metres, lens, size
-VIEWS = {"worn_front": (28, 4.1, 1.15, (0, .04, .86), 52, (900, 1200)), "worn_side": (88, 4.1, 1.1, (0, .12, .86), 52, (900, 1200)), "worn_back": (152, 4.1, 1.25, (0, .1, .86), 52, (900, 1200)),
+VIEWS = {"buckle": (8, .7, 1.27, (0, -.1, 1.2), 85, (1000, 1000)), "pack": (158, 2.1, 1.5, (0, .3, 1.13), 62, (1000, 1000)), "repair": (118, 1.7, 1.45, (.05, .3, 1.25), 70, (1000, 1000)), "worn_front": (28, 4.1, 1.15, (0, .04, .86), 52, (900, 1200)), "worn_side": (88, 4.1, 1.1, (0, .12, .86), 52, (900, 1200)), "worn_back": (152, 4.1, 1.25, (0, .1, .86), 52, (900, 1200)),
          "chest": (14, 1.35, 1.3, (0, -.08, 1.14), 70, (1000, 1000)), "face": (24, 1.15, 1.52, (0, -.05, 1.47), 85, (1000, 1000)), "nape": (128, 1.5, 1.62, (0, .06, 1.42), 70, (1000, 1000)), "ear": (62, 1.4, 1.5, (0, .02, 1.42), 70, (1000, 1000)), "waist": (24, 1.4, 1.1, (0, -.05, .95), 70, (1000, 1000)), "shoulder": (-38, 1.35, 1.5, (-.04, -.02, 1.22), 70, (1000, 1000))}
 for n in (sys.argv[5].split(",") if len(sys.argv) > 5 else VIEWS):
     a, d, z, t, lens, res = VIEWS[n]; a = math.radians(a); p = V((d * math.sin(a), -d * math.cos(a), z)); cam.location = W @ p; look = (W @ V(t)) - cam.location; cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler(); cam.data.lens = lens; cam.data.dof.focus_distance = look.length - (1.3 if d < 2 else 0); rig.rotation_euler.z = math.pi + a

@@ -99,9 +99,9 @@ def twill(n=512, cm=1.6, ribs=16):
     im = bpy.data.images.new("Twill", n, n); im.colorspace_settings.name = "Non-Color"; im.pixels.foreach_set(np.dstack([v * .5 + .5, np.ones_like(h)]).astype(np.float32).ravel()); im.pack(); return im
 
 
-M = {"Cloth": mat("Cloth", "f1f0f4", .78, .9, .25, note="Cotton/polyester twill 240 g/m2, white"), "Lining": mat("Lining", "3c0d86", .42, .25, .3, note="Cupro twill lining, violet"),
-     "Thread": mat("Thread", "b9b0cf", .6, note="Polyester thread, pale lilac"), "Button": mat("Button", "0d0b12", .28, note="Urea resin, black"),
-     "Emblem": mat("Emblem", "5a16c8", .5, .4, .5, note="Satin-stitch embroidery, violet")}
+M = {"Cloth": mat("Cloth", "f2f1ee", .82, .9, .25, note="Cotton/polyester twill 240 g/m2, white"), "Lining": mat("Lining", "bdb9b1", .6, .25, .2, note="Cupro twill lining, grey"),
+     "Thread": mat("Thread", "cdcbc6", .7, note="Polyester thread, tone on tone"), "Button": mat("Button", "0d0b12", .28, note="Urea resin, black"),
+     "Emblem": mat("Emblem", "dcdad5", .5, .4, .5, note="Piping and satin stitch, tone on tone")}
 
 
 def add(name, shapes, faces, m, uv=None, smooth=True):
