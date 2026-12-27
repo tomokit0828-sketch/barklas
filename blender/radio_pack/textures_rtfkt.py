@@ -1,5 +1,6 @@
 """Images for the RTFKT edition: dot-matrix screen, lens HUD, clone tank, VOID vial, circuit-space sky."""
 import json, math, os, random
+import physics
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from textures import _fbm
 
@@ -36,6 +37,31 @@ def screen(path, n=1024):
             if lo.getpixel((x, y)) > 100:
                 d.rectangle((x * q + 1, y * q + 1, x * q + q - 2, y * q + q - 2), fill=(236, 226, 255))
     glow(im, 12, .7).save(path)
+
+
+def page(kind):
+    """Display pages behind the keys. Fixed read-outs of this model's own calculations (ergo_check.py, physics.py), not live data."""
+    def draw(path, n=1024):
+        im = Image.new("RGB", (n, n), (7, 2, 16)); d = ImageDraw.Draw(im); W, V = (240, 232, 255), (176, 92, 255); D = (70, 34, 120)
+        t = lambda x, y, s, size, c=W, a="mm": d.text((x, y), s, font=ImageFont.load_default(size), fill=c, anchor=a)
+        t(n / 2, 120, kind, 84, V)
+        if kind == "LOAD":                     # side balance: the load sits 1.3 cm right of centre
+            t(n / 2, 330, "13.2 kg", 190)
+            d.rounded_rectangle((132, 540, 892, 580), 20, fill=D); d.rectangle((508, 510, 516, 610), fill=W)
+            x = 512 + 1.3 / 6 * 380; d.ellipse((x - 42, 518, x + 42, 602), fill=V); t(100, 560, "L", 70); t(924, 560, "R", 70)
+            t(n / 2, 740, "1.3 cm RIGHT", 96); t(n / 2, 870, "SHIFT CARGO LEFT", 84, V)
+        if kind == "PACE":                     # cord stiffness follows the walking speed
+            t(n / 2, 310, f"{physics.SPEED} km/h", 180)
+            vs = (4., 4.8, 5.6, 6.4)
+            for i, v in enumerate(vs):
+                h = physics.stiffness(v) * .62; x = 212 + i * 200; d.rounded_rectangle((x - 62, 800 - h, x + 62, 800), 14, fill=V if v == physics.SPEED else D); t(x, 850, f"{v:g}", 60)
+            t(n / 2, 940, f"CORD {round(physics.stiffness(physics.SPEED), -1):.0f} N/m", 84, V)
+        if kind == "FLUID":                    # stirrer speed, air pressure of the cover
+            t(n / 2, 310, f"{physics.STIR * 60 / 2 / math.pi:.0f} rpm", 180); d.line((180, 450, 844, 450), fill=D, width=8)
+            t(n / 2, 590, f"\u00b1{physics.DP:.0f} Pa", 160); t(n / 2, 740, "COVER AIR", 84, V)
+            for i in range(4): d.rounded_rectangle((292 + (i % 2) * 230, 800 + (i // 2) * 74, 502 + (i % 2) * 230, 860 + (i // 2) * 74), 22, fill=V if i < 2 else D)
+        glow(im, 10, .5).save(path)
+    return draw
 
 
 def lens(path, n=512):
@@ -91,6 +117,6 @@ def sky(path, w=2048, h=1024):
 
 def make(folder):
     os.makedirs(folder, exist_ok=True); out = {}
-    for n, fn, ext in (("screen", screen, "png"), ("lens", lens, "png"), ("tank", tank, "jpg"), ("vial", vial, "png"), ("sky", sky, "jpg")):
+    for n, fn, ext in (("screen", screen, "png"), ("lens", lens, "png"), ("tank", tank, "jpg"), ("vial", vial, "png"), ("sky", sky, "jpg"), *((k, page(k), "png") for k in ("LOAD", "PACE", "FLUID"))):
         out[n] = os.path.join(folder, f"rtfkt_{n}.{ext}"); fn(out[n])
     return out

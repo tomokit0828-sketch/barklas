@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion, simplify
+import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion, simplify, switches
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -206,6 +206,8 @@ if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
     plain("Bone", "7a2be0", 0, .42, .2, .22); plain("Hub", "a77bff", 0, .35, .4); 
+    plain("Label", "cbb8f2", 0, .5, 0, .35); plain("Ink_Dark", "140a26", 0, .5); plain("Lamp_Off", "24123f", 0, .15, 1); plain("Glow_White", "f1eaff", 0, .3, .3, 2.)
+    for k_ in switches.PAGES[1:]: picture(f"Page_{k_}", tex[k_], 1., .4, .1)
     plain("Thread_Dim", "5d3a96", 0, .8)            # tone-on-tone stitching
     plain("PE_Sheet", "1b1226", 0, .42)
     plain("Glow_Soft", "b266ff", 0, .4, 0, .9); plain("PTFE", "eceaf0"); plain("Ink", "f4f2f8", 0, .4, 0, .25)
@@ -563,6 +565,18 @@ for j in range(N + 1):
         uv.append((i / N, j / N))
 fs = [(j * (N + 1) + i, j * (N + 1) + i + 1, (j + 1) * (N + 1) + i + 1, (j + 1) * (N + 1) + i) for j in range(N) for i in range(N)]
 add("Display_Screen", vs, fs, "Screen_Map", uv=uv, sharp=180)
+if RT:                                   # one layer per key; motion.py brings the chosen page to the front
+    for k in switches.PAGES[1:]: add(f"Display_Page_{k}", [(x, y, z + .004) for x, y, z in vs], fs, f"Page_{k}", uv=uv, sharp=180)
+
+
+def label(name, text, x, y, z, size=.062, mat="Label"):
+    """Flat lettering on the control panel."""
+    cu = bpy.data.curves.new("t", "FONT"); cu.body = text; cu.size = size / .7; cu.align_x = "CENTER"; cu.align_y = "CENTER"; cu.offset = .001; cu.space_character = 1.08
+    ob = bpy.data.objects.new("t", cu); bpy.context.scene.collection.objects.link(ob); me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    vs = [(x + v.co.x, y + v.co.y, z) for v in me.vertices]; fs = [tuple(p.vertices) for p in me.polygons]
+    bpy.data.objects.remove(ob); add(f"Label_{name}", vs, fs, mat, sharp=180)
+
+
 # hood: U-shaped sheet, deep at the brow, stepped back on the cheeks
 hw = .93
 path = fillet([(SX - hw, 1.42, 0), (SX - hw, 3.24, 0), (SX + hw, 3.24, 0), (SX + hw, 1.42, 0)], .22, 8)
@@ -602,7 +616,7 @@ for nme, y, m in (("Blue", 2.62, "Blue_Plastic"), ("Red", 2.31, "Red_Plastic")):
 prism("Rocker_Bed", rrect(.9, .56, .02, 1.97, 1.72), .05, .075, "Black", .005)
 for i in range(4):
     # concave rocker caps, alternately tipped
-    x = 1.97 + (i - 1.5) * .215; up = i % 2; prof = []
+    x = 1.97 + (i - 1.5) * .215; up = 1 if RT else i % 2; prof = []             # RT: all rest in the OFF position
     for k in range(9):
         t = k / 8; h = .11 + .1 * (2 * t - 1) ** 2 + (.05 if up else -.05) * (2 * t - 1)
         prof.append((1.46 + .52 * t, h))
@@ -616,7 +630,7 @@ ribbon("Toggle_Rim", rim, (0, 0, 1), .16, .05, "Metal_Dark", bevel=.012)
 for i, (x, y, t) in enumerate(((1.88, .85, .5), (2.25, .85, -.3), (1.88, .36, .6), (2.25, .36, .4))):
     prism(f"Toggle_Tag_{i+1}", rrect(.11, .34, .02, x, y), .03, .05, "Metal_Bright", .006)
     lathe(f"Toggle_Nut_{i+1}", [(.04, .1), (.09, .1), (.1, .08), (.1, .055), (.15, .055), (.15, 0)], (x, y, 0), (0, 0, 1), "Metal_Bright", 6 if i % 2 else 8, .006)
-    d = V((t * .5, .28 * (1 if i % 2 else -1), 1)).normalized()
+    d = V((0 if RT else t * .5, .28 * (1 if i % 2 and not RT else -1), 1)).normalized()
     tube(f"Toggle_Lever_{i+1}", [V((x, y, .12)) + d * q for q in (0, .08, .17)], [.022, .026, .04], "Metal_Bright", 10, cap_round=True)
 
 if RT: prism("Face_Shelf", rrect(2.3, .9, .14, .2, .5, 10), 0, .04, "Paint_Body", .015)       # shallow raised panel that groups dials and lamps
@@ -642,7 +656,14 @@ for i in range(5):
     x = -.86 + i * .34
     lathe(f"LED_Nut_{i+1}", [(0, .1), (.045, .1), (.055, .085), (.055, .06)], (x, .19, 0), (0, 0, 1), "Metal_Dark", 6, .005)
     lathe(f"LED_{i+1}", [(.03, .066), (.09, .066), (.125, .055), (.148, .032), (.155, 0)], (x, .19, 0), (0, 0, 1),
-          "Blue_LED" if i == 4 else "Red_LED", 20)
+          "Lamp_Off" if RT else "Blue_LED" if i == 4 else "Red_LED", 20)
+    if RT: lathe(f"LED_On_{i+1}", [(.03, .069), (.092, .069), (.128, .058), (.152, .034), (.159, 0)], (x, .19, 0), (0, 0, 1), "Glow_White" if i == 4 else "Glow", 20)
+if RT:                                   # every control carries the name of what it does (switches.py)
+    for i, n in enumerate(switches.PAGES): label(f"Key_{i+1}", n, SX - .04 + (i - 1.5) * .31, 1.385, .0625)
+    for i, q in enumerate(switches.ROCKERS): label(f"Rocker_{i+1}", q[0], 1.97 + (i - 1.5) * .215, 1.392, .0625, .054); label(f"Lamp_{i+1}", q[0], -.86 + i * .34, .335, .0425, .05)
+    label("Lamp_5", "WEAR OK", .54, .335, .0425, .05)
+    for i, (q, (x, y)) in enumerate(zip(switches.TOGGLES, ((1.88, .85), (2.25, .85), (1.88, .36), (2.25, .36)))): label(f"Toggle_{i+1}", q[0], x, y + .232, .0375, .056)
+    for q, n, y in zip(switches.BUTTONS, ("Blue", "Red"), (2.62, 2.31)): label(f"Button_{n}", q[0], 2.27, y, .1515, .06, "Ink_Dark")
 logo("Logo_Radio", lambda u, v, t: (.57 + u * .56, .60 + v * .56, .002 + .006 * t), "Paint_White", 1)
 XF[0] = Matrix.Identity(4)
 
@@ -1034,6 +1055,7 @@ cams = {
     "logo": (camera("Cam_Logo", (-2.6, -10.5, 6.4), (-.1, -1, 5.2), 40), (1200, 1200)),
     "hero": (camera("Cam_Hero", (8.2, -16.0, 6.6), (.15, 0, 5.75), 31), (1200, 1500)),
     "susp": (camera("Cam_Susp", (5.5, 15.5, 7.4), (-.1, 1.1, 5.9), 40), (1200, 1500)),
+    "panel": (camera("Cam_Panel", (-.5, -10.5, 8.6), (.75, -.9, 7.0), 38), (1200, 1500)),
     "mech": (camera("Cam_Mech", (11.6, -9.6, 4.9), (3.0, -.3, 3.55), 60), (1200, 1500)),
     "back": (camera("Cam_Back", (7.5, 14.5, 8.5) if RT else (11, 7.5, 8.5), (0, 0, 5.6), 27 if RT else 24), (1000, 1250)),
 }
@@ -1061,7 +1083,7 @@ if not args.no_render:
     os.makedirs(os.path.join(OUT, "renders"), exist_ok=True)
     for n in args.views.split(","):
         cam, res = cams[n]
-        if RT: scene.frame_set(63 if n == "mech" else motion.DEPLOYED if n in OPEN else 1)
+        if RT: scene.frame_set(63 if n == "mech" else 90 if n == "panel" else motion.DEPLOYED if n in OPEN else 1)
         COL["Back_Harness"].hide_render = n == "susp"      # cutaway: pads and straps off, to show the suspension
         scene.camera = cam; r.resolution_x, r.resolution_y = res
         r.filepath = os.path.join(OUT, "renders", n + ".png")

@@ -4,11 +4,11 @@ Four clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same jo
   Deploy    wings, antenna, display, vial drawer, lens, fins, handset
   Idle      tank rings, canister carousel and pumps, spine ripple, drill tip, lens iris, membrane cells   (seamless loop)
   Walk      sprung load carriage, 5 to 6 km/h and back, 15 steps in 8 s; the cord clamps follow the pace (muted in the .blend: unmute the Walk tracks to see it)
-  Controls  keys, rockers, toggles, square buttons, carry handle, quick-release hub
+  Controls  keys, rockers, toggles, square buttons, lamps, display pages, carry handle, quick-release hub (what each does: switches.py)
 Frame 1 is the compact pose used for wearing; frame DEPLOYED is fully open.
 """
 import math, re, sys
-import mechanisms, physics
+import mechanisms, physics, switches
 import bpy
 from mathutils import Euler, Matrix, Vector as V
 
@@ -130,7 +130,7 @@ def build(PANEL, parts, scene, hard):
     for i, (p, ax) in enumerate(hard["CANS"]):
         ph = i * 12; up = (0, 0, .13)
         joint(f"Canister_{i+1}", rf"Canister_(Glow_|Glass_|Rim_)?{i+1}", p, "Idle",
-              [(1, O, O), (1 + ph, O, O)][: 1 if ph == 0 else 2] + [q for c in range(3) for q in ((21 + ph + c * 60, up, O), (41 + ph + c * 60, O, O))] + [(END, O, O)],
+              [(1, O, O), (61 + ph, O, O)] + [q for c in (1, 2) for q in ((21 + ph + c * 60, up, O), (41 + ph + c * 60, O, O))] + [(END, O, O)],
               ax.to_track_quat("Z", "Y").to_matrix(), parent="Canister_Carousel")
         joint(f"Canister_Level_{i+1}", rf"Canister_Liquid_{i+1}", p, "Idle", mechanisms.level_keys(ax), ax.to_track_quat("Z", "Y").to_matrix(), parent=f"Canister_{i+1}", size=.1)
     mechanisms.animate(sys.modules[__name__])
@@ -144,7 +144,7 @@ def build(PANEL, parts, scene, hard):
     for i, n in enumerate(("Upper_L", "Upper_R", "Lower_L", "Lower_R")):    # closed air circuit: what leaves the upper cells fills the lower ones
         amp = .06 if i < 2 else -.06 * vol["Upper"] / vol["Lower"]
         joint(f"Cell_{n}", rf"Membrane_{n}|Membrane_(Weld|Slot)_{n}[AB]?" + ("|Membrane_Logo" if n == "Lower_L" else ""), (-.03, -1.47, 3.8), "Idle",
-              [(f, O, O, 1 + amp * math.sin(2 * math.pi * (f - 1) / 80)) for f in range(1, END + 1, 10)], F3)
+              [(f, O, O, 1 + amp * switches.air(f) * math.sin(2 * math.pi * (f - 1) / 80)) for f in range(1, END + 1, 5)], F3)
 
     # ---------------------------------------------------------------- Controls
     joint("Quick_Release", r"Hub_.*", (-.03, -1.47, 3.8), "Controls", [(1, O, O), (60, O, O), (72, (0, 0, .06), (0, 0, 60)), (150, (0, 0, .06), (0, 0, 60)), (164, O, O), (END, O, O)], F3)
@@ -152,17 +152,26 @@ def build(PANEL, parts, scene, hard):
         ks = [(1, O, O)]
         for f in frames: ks += [(f, O, O), (f + 4, (0, 0, -d), O), (f + 10, O, O)]
         joint(name, pat, pp(x, y, .1), "Controls", ks + [(END, O, O)], P3, size=.12)
-    for i in range(4): press(f"Key_{i+1}", rf"Key_{i+1}", .30 + (i - 1.5) * .31, 1.18, (14 + i * 9, 70 + (i * 23) % 40, 180 + i * 7))
-    for i, (n, y) in enumerate((("Blue", 2.62), ("Red", 2.31))): press(f"Button_{n}", rf"Square_Button_{n}", 2.27, y, (30 + i * 60, 140 + i * 50), .035)
+    for i in range(4): press(f"Key_{i+1}", rf"Key_{i+1}", .30 + (i - 1.5) * .31, 1.18, [f for f, k in switches.KEYS if k == i])
+    for i, (n, y) in enumerate((("Blue", 2.62), ("Red", 2.31))): press(f"Button_{n}", rf"Square_Button_{n}|Label_Button_{n}", 2.27, y, (switches.BUTTONS[i][1],), .035)
     for i in range(4):
-        a = -13 if i % 2 else 13; f = 24 + i * 14
+        a = -13; _, f, g, *_ = switches.ROCKERS[i]
         joint(f"Rocker_{i+1}", rf"Rocker_{i+1}", pp(1.97 + (i - 1.5) * .215, 1.72, .08), "Controls",
-              [(1, O, O), (f, O, O), (f + 6, O, (a, 0, 0)), (f + 130, O, (a, 0, 0)), (f + 136, O, O), (END, O, O)], P3, size=.12)
+              [(1, O, O), (f, O, O), (f + 6, O, (a, 0, 0)), (g, O, (a, 0, 0)), (g + 6, O, O), (END, O, O)], P3, size=.12)
     for i, (x, y) in enumerate(((1.88, .85), (2.25, .85), (1.88, .36), (2.25, .36))):
-        a = -34 if i % 2 else 34; f = 40 + i * 12
-        a = -a
+        a = -34; _, f, g, *_ = switches.TOGGLES[i]
+        if i == 0:                              # rest = locked; in the Walk clip it is up, together with the lock lever
+            joint("Toggle_1", r"Toggle_Lever_1", pp(x, y, .12), "Walk", [(1, O, (a, 0, 0)), (END, O, (a, 0, 0))], P3, size=.12); continue
         joint(f"Toggle_{i+1}", rf"Toggle_Lever_{i+1}", pp(x, y, .12), "Controls",
-              [(1, O, O), (f, O, O), (f + 4, O, (a, 0, 0)), (f + 120, O, (a, 0, 0)), (f + 124, O, O), (END, O, O)], P3, size=.12)
+              [(1, O, O), (f, O, O), (f + 4, O, (a, 0, 0)), (g, O, (a, 0, 0)), (g + 4, O, O), (END, O, O)], P3, size=.12)
+    def steps(fn, a, b):                        # two-state part: switches within one frame
+        ks = [(1, *(a if fn(1) else b))]
+        for f in range(2, END + 1):
+            if fn(f) != fn(f - 1): ks += [(f - 1, *(a if fn(f - 1) else b)), (f, *(a if fn(f) else b))]
+        ks.append((END, *(a if fn(END) else b))); return [k for i, k in enumerate(ks) if i == 0 or k[0] != ks[i - 1][0]]
+    for i in range(5): joint(f"Lamp_{i+1}", rf"LED_On_{i+1}", pp(-.86 + i * .34, .19), "Controls", steps(lambda f: switches.lamp(i, f), (O, O, (1, 1, 1)), (O, O, (.01,) * 3)), P3, size=.06)
+    for i, n in enumerate(switches.PAGES):      # pages not in use wait behind the display housing
+        if i: joint(f"Page_{n}", rf"Display_Page_{n}", pp(.34, 2.32, .2), "Controls", steps(lambda f: switches.page(f) == i, (O, O), ((0, 0, -.18), O)), P3, parent="Display_Tilt", size=.1)
     joint("Handle_Fold", r"Handle_(Tube|Grip|Pivot_\d)", (0, hard["FY"], 9.36), "Controls", out_back(90, 116, 150, 180, rot=(50, 0, 0)))
 
     J = JOINTS["Suspension"]                    # the rest of the payload

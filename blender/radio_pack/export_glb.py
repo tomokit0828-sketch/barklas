@@ -131,5 +131,12 @@ bpy.context.view_layer.update()
 pick([root] + [o for o in sc.objects if o is not root and o.type in ("MESH", "EMPTY")])
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_apply=False,
                           export_image_format="JPEG", export_image_quality=88,
-                          export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_frame_step=1, export_extras=True)
+                          export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True, export_optimize_animation_keep_anim_object=True, export_frame_step=1, export_extras=True)
+# the exporter stores the Walk pose as the resting pose of these two; at rest the suspension is locked and its switch is down
+import json, struct
+b = open(dst, "rb").read(); n = struct.unpack("<I", b[12:16])[0]; j = json.loads(b[20:20 + n]); rest = b[20 + n:]
+for q in j["nodes"]:
+    if q["name"] in ("JNT_Toggle_1", "JNT_Suspension_Lock"): q.pop("rotation", None)
+t_ = json.dumps(j, separators=(",", ":")).encode(); t_ += b" " * (-len(t_) % 4)
+open(dst, "wb").write(b[:8] + struct.pack("<II", 20 + len(t_) + len(rest), len(t_)) + b[16:20] + t_ + rest)
 print("GLB", round(os.path.getsize(dst) / 1e6, 1), "MB")

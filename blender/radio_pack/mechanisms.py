@@ -4,6 +4,7 @@ import bpy
 from mathutils import Matrix, Vector as V
 import motion
 import physics as P
+import switches
 pi = math.pi
 AXIS, Z0, FLOOR = (2.88, -.72), 2.6, .475   # vial axis, vial foot, inside bottom of the glass
 RI, RO, DEPTH = .262, .292, P.H_VIAL / P.BU
@@ -240,7 +241,7 @@ def animate(M):
     shape_track(J["VialLiquid_Fluid"], "Walk", {"Slosh": walk_slosh}, True)
     for i, (_, ax) in enumerate(CANS): shape_track(J[f"Canister_Liquid_{i+1}"], "Idle", pitch(ax))
     N1 = range(N)
-    shape_track(J["Manometer_Liquid"], "Idle", {"Level": [P.manometer(f / 30) / P.BU / .1 for f in N1]})
+    shape_track(J["Manometer_Liquid"], "Idle", {"Level": [switches.air(f + 1) * P.manometer(f / 30) / P.BU / .1 for f in N1]})
 
 
 DRAW = (48, 62, 166, 180)                   # vial drawer snaps out / in between these frames

@@ -38,6 +38,9 @@ TABLE = {
     "Piping":        ("TPU-coated cord",                                "satin",                         1200, 1.50, .5),
     "Thread":        ("Bonded nylon thread, Tex 70",                    "",                              1140, 1.53, .7),
     "Ink":           ("Ceramic glass ink",                              "fired, white",                  None, 1.52, .4),
+    "Label":         ("Pad-printed epoxy ink",                          "pale violet",                   None, 1.55, .5),
+    "Ink_Dark":      ("Pad-printed epoxy ink",                          "black",                         None, 1.55, .5),
+    "Lamp_Off":      ("Polycarbonate LED lens",                         "violet, unlit",                 1200, 1.585, .15),
     "Screen_Map":    ("Aluminosilicate cover glass on OLED",            "polished",                      2450, 1.51, None),
     "Lens_Glass":    ("Optical glass N-BK7",                            "coated",                        2510, 1.517, None),
 }

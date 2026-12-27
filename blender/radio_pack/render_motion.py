@@ -19,6 +19,8 @@ def look(cam, loc, to): cam.location = loc; cam.rotation_euler = (V(to) - cam.lo
 cam = bpy.data.objects["Cam_Hero"]; sc.camera = cam; cam.data.lens = 26; sc.cycles.samples = 10
 for f in range(1, 241, 2):
     a = math.radians(-62) + 2 * math.pi * (f - 1) / 240; look(cam, (18.5 * math.cos(a), 18.5 * math.sin(a), 7.2), (0, .3, 5.9)); shot(f"a{f:03d}", f, 2)
+sc.camera = bpy.data.objects["Cam_Panel"]; sc.camera.data.lens = 31; sc.cycles.samples = 12       # each switch, then what it does
+for f in range(1, 241, 2): shot(f"d{f:03d}", f, 2)
 sc.camera = bpy.data.objects["Cam_Mech"]; sc.cycles.samples = 16
 for f in range(40, 136): shot(f"b{f:03d}", f, 1)
 # walking: the Walk clip replaces the others where it has a track, the rest keeps idling
