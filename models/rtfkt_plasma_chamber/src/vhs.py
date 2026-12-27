@@ -12,18 +12,21 @@ def glitch(t):
     g=.9*bump(t,.15,.35)+.35*bump(t,5.1,.12)+1.0*bump(t,IGN+.05,.22)+.45*bump(t,11.7,.1)+.3*bump(t,14.0,.15)+.5*bump(t,16.3,.12)
     if t>17.6: g+=.25+.5*max(0,math.sin(t*9.7)*math.sin(t*4.1))
     return g+1.3*bump(t,OFF+.05,.25)+max(0,(t-21.2)*3)
+def focus(t): return .5+2.6*bump(t,9.5,.35)+1.8*bump(t,14.6,.28)*(1+math.sin(t*20))+2.0*bump(t,18.3,.25)
+def rf(t): return IGN-.1<t<OFF+.3
+def stamp(t): return STAMP
 def rgb2yiq(a): return a@np.array([[.299,.596,.211],[.587,-.274,-.523],[.114,-.322,.312]])
 def yiq2rgb(a): return a@np.array([[1,1,1],[.956,-.272,-1.106],[.621,-.647,1.703]])
 def osd(t):
     im=Image.new('L',(W,H)); d=ImageDraw.Draw(im)
-    d.text((44,H-104),STAMP[0],255,F); d.text((44,H-76),STAMP[1],255,F)
+    A,B=stamp(t); d.text((44,H-104),A,255,F); d.text((44,H-76),B,255,F)
     if t<3.4: d.text((44,34),'PLAY',255,F); d.polygon([(112,43),(112,61),(126,52)],255); d.text((W-88,34),'SP',255,F)
     return np.asarray(im,float)/255
 def load(p): return np.asarray(Image.open(p).convert('RGB').resize((W,H),Image.BICUBIC),float)/255
 def tape(a,b,t,rng,play=True):
     """a=現フィールド, b=次フィールド"""
     x=a.copy(); x[1::2]=.45*a[1::2]+.55*b[1::2]                                     # インターレース
-    foc=.5+2.6*bump(t,9.5,.35)+1.8*bump(t,14.6,.28)*(1+math.sin(t*20))+2.0*bump(t,18.3,.25); x=g2(x,(foc*.7,foc*.7,0))        # AFの迷い
+    foc=focus(t); x=g2(x,(foc*.7,foc*.7,0))        # AFの迷い
     lum=x.max(2); hot=np.clip((lum-.86)/.14,0,1); x+=(hot.mean(0)**.8)[None,:,None]*np.array([.20,.17,.24])*min(1,1.2); bl=g2(hot,13)+.6*g2(hot,38); x+=bl[...,None]*np.array([.24,.18,.32])   # CCDスミアとハレーション
     dark=1-min(1,x.mean()*3.2); n=rng.normal(0,1,(H,W)); x+=(gf(n,.8,axis=1)*(.022+.045*dark))[...,None]+g2(rng.normal(0,1,(H,W,3)),(1,2.5,0))*(.05+.12*dark)   # 高感度ノイズ
     x=np.clip(x,0,1.15); q=rgb2yiq(x); Y,I,Q=q[...,0],q[...,1],q[...,2]
@@ -47,7 +50,7 @@ def tape(a,b,t,rng,play=True):
     nb=np.clip(band*1.0+hs*.55-.25,0,1)[:,None]; st=gf(rng.normal(0,1,(H,W)),2.2,axis=1)*1.7; hit=(st>.75-.55*nb)*nb; Y=Y*(1-.45*nb)+hit*.8; I*=1-nb*.8; Q*=1-nb*.8
     for _ in range(rng.poisson(.7+7*g)):                                          # ドロップアウト
         r=int(rng.integers(0,H)); c=int(rng.integers(0,W)); L=int(rng.integers(12,110)); Y[r:r+1+(rng.random()<.3),c:c+L]=np.linspace(1,.4,len(Y[0,c:c+L]))*(.75+.25*rng.random())
-    if IGN-.1<t<OFF+.3: ph=t*2.3; Y*=1+.055*np.sin(6.283*(y/H*1.5+ph))[:,None]; Y+=(.012+.03*g)*np.sin(np.arange(W)[None]*1.9+y[:,None]*.7+t*90)  # 高周波の混信
+    if rf(t): ph=t*2.3; Y*=1+.055*np.sin(6.283*(y/H*1.5+ph))[:,None]; Y+=(.012+.03*g)*np.sin(np.arange(W)[None]*1.9+y[:,None]*.7+t*90)  # 高周波の混信
     Y=.055+.90*np.tanh(np.clip(Y,0,2)*1.18)/math.tanh(1.18)*.99
     return np.clip(yiq2rgb(np.stack([Y,I,Q],-1))*np.array([1.0,.985,1.0]),0,1)
 def out(a):
@@ -86,22 +89,25 @@ def sound(n):
     x=lp(hp(x,85),6500); wow=t+.0011*np.sin(6.283*.7*t)+.00018*np.sin(6.283*7*t); x=np.interp(wow,t,x)
     e=END; x[t>e]=0; m=(t>e)&(t<e+.55); x[m]=lp(no(),7000)[m]*.16; x+=lp(no(),5000)*.0035; q=t-e-.55; m=q>0; x[m]+=.35*np.sin(6.283*110*q[m])*np.exp(-q[m]*45)
     return (np.clip(x*.8/np.abs(x).max()*1.05,-1,1)*32767).astype('<i2'),sr
+def one(f):
+    src,st,keep,NF=JOB; rng=np.random.default_rng(f)
+    if f>=NF: return np.asarray(out(tailframe(f-NF,rng))).tobytes()
+    a=load(f'{src}/{f:04d}.png'); b=load(f'{src}/{f+1:04d}.png'); im=out(tape(a,b,f/FPS,rng))
+    if st and f in keep: im.save(f'{st}/vhs_{f:04d}.png')
+    return np.asarray(im).tobytes()
+def run(src,dst,st,keep,snd=None):
+    global JOB
+    import imageio_ffmpeg,wave
+    from multiprocessing import get_context
+    NF=int(END*FPS); NT=NF+int(TAIL*FPS); JOB=(src,st,keep,NF)
+    x,sr=(snd or sound)(NT); w=wave.open(dst+'.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes()); w.close()
+    p=subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s','1440x1080','-r',str(FPS),'-i','-','-i',dst+'.wav','-c:v','libx264','-preset','medium','-crf','21','-maxrate','14M','-bufsize','20M','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',dst],stdin=subprocess.PIPE)
+    with get_context('fork').Pool(4) as pool:
+        for b in pool.imap(one,range(NT),chunksize=4): p.stdin.write(b)
+    p.stdin.close(); p.wait(); os.remove(dst+'.wav'); print('done',NT)
 if __name__=='__main__':
     if sys.argv[1]=='--test':
         ims=[]
         for f in map(int,sys.argv[4].split(',')): a=load(f'{sys.argv[2]}/{f:04d}.png'); ims.append(Image.fromarray((tape(a,a,f/FPS,np.random.default_rng(f))*255).astype('uint8')))
         s=Image.new('RGB',(W*3,H*-(-len(ims)//3))); [s.paste(m,(i%3*W,i//3*H)) for i,m in enumerate(ims)]; s.save(sys.argv[3]); sys.exit()
-    import imageio_ffmpeg,wave
-    from multiprocessing import Pool
-    src,dst=sys.argv[1:3]; st=sys.argv[3] if len(sys.argv)>3 else None; NF=int(END*FPS); NT=NF+int(TAIL*FPS); keep={45,205,272,292,372,470,548,600}
-    def one(f):
-        rng=np.random.default_rng(f)
-        if f>=NF: return np.asarray(out(tailframe(f-NF,rng))).tobytes()
-        a=load(f'{src}/{f:04d}.png'); b=load(f'{src}/{f+1:04d}.png'); im=out(tape(a,b,f/FPS,rng))
-        if st and f in keep: im.save(f'{st}/vhs_{f:04d}.png')
-        return np.asarray(im).tobytes()
-    x,sr=sound(NT); w=wave.open(dst+'.wav','wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.tobytes()); w.close()
-    p=subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(),'-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s','1440x1080','-r',str(FPS),'-i','-','-i',dst+'.wav','-c:v','libx264','-preset','medium','-crf','21','-maxrate','14M','-bufsize','20M','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',dst],stdin=subprocess.PIPE)
-    with Pool(4) as pool:
-        for b in pool.imap(one,range(NT),chunksize=4): p.stdin.write(b)
-    p.stdin.close(); p.wait(); os.remove(dst+'.wav'); print('done',NT)
+    run(sys.argv[1],sys.argv[2],sys.argv[3] if len(sys.argv)>3 else None,{45,205,272,292,372,470,548,600})
