@@ -3,7 +3,7 @@ python cables.py body.npz out.npz"""
 import sys,math,numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro
-RI=.455; ZB,ZT=.49,1.63; ZC=1.06; T=8.; FP=15; NP=30      # ガラス内半径 / 下・上のポート面 / 標本中心 / 揺れの周期
+RI=.455; ZB,ZT=.49,1.63; ZC=1.06; T=8.; FP=15; NP=30; LV=1.545      # LV=液面 / ガラス内半径 / 下・上のポート面 / 標本中心 / 揺れの周期
 def pose(t,v):
     w=2*math.pi*t/T; a=v*2.1; R=Ro.from_euler('zyx',[(.09*math.sin(w+a)),.022*math.sin(w+a+1),.030*math.sin(w+a+2.2)]).as_matrix(); return R,np.array([.006*math.sin(w+a),.006*math.cos(w+a),ZC+.010*math.sin(w+a+.7)])
 def gland(k,r): return dict(spine=.030,umb=.052,head=.040,limb=.040,small=.030)[k]
@@ -43,10 +43,11 @@ def sim(d,v):
             P[:,0]=a; P[:,1]=a+na*l; P[:,-1]=b; P[:,-2]=b+nb*l
         Q=((P-c)@R).reshape(-1,3); dd,i=tree.query(Q,distance_upper_bound=.09); ok=np.isfinite(dd); rr=np.repeat(r,NP)+.003; mk=np.ones((n,NP),bool); mk[:,:2]=0; mk[ib>=0,-2:]=0; ok&=mk.ravel(); h=np.einsum('ij,ij->i',Q[ok]-S[i[ok]],nn[i[ok]]); z=np.maximum(0,rr[ok]-h); Q[ok]+=nn[i[ok]]*z[:,None]; P=(Q@R.T+c).reshape(P.shape)
         rad=np.hypot(P[...,0],P[...,1]); mx=(RI-r-.004)[:,None]; k=np.minimum(1,mx/np.maximum(rad,1e-6)); P[...,0]*=k; P[...,1]*=k; return P,(z>1e-4).sum()
+    # 液中=浮力と粘性 / 液面より上=重力
     nw=int(6*FP); tot=nw+int(T*FP)
     for fr in range(tot):
         for q in range(6):
-            t=(fr-nw+q/6)/FP; V[...,2]+=buoy[:,None]*dt; V*=.93; O=P.copy(); P=P+V*dt; P,h=cons(P,*ends(t)); V=(P-O)/dt; sp=np.linalg.norm(V,axis=2,keepdims=True); V*=np.minimum(1,.8/np.maximum(sp,1e-6))
+            t=(fr-nw+q/6)/FP; wet=P[...,2]<LV; V[...,2]+=np.where(wet,buoy[:,None],-6.)*dt; V*=np.where(wet,.93,.985)[...,None]; O=P.copy(); P=P+V*dt; P,h=cons(P,*ends(t)); V=(P-O)/dt; sp=np.linalg.norm(V,axis=2,keepdims=True); V*=np.minimum(1,.8/np.maximum(sp,1e-6))
         if fr>=nw: out.append(P.astype('f4').copy()); hit=max(hit,h)
     out=np.array(out); m=12; w=np.linspace(0,1,m)[:,None,None,None]; out[-m:]=out[-m:]*(1-w*.5)+out[:m]*(w*.5) if 0 else out[-m:]
     rad=np.hypot(out[...,0],out[...,1]).max(); R,c=pose((tot-nw-1)/FP,v); Q=((out[-1]-c)@R)[:,3:-3].reshape(-1,3); dd,i=tree.query(Q); pen=np.einsum('ij,ij->i',Q-S[i],nn[i]); print(v,'cables',n,'maxR',rad.round(3),'penetrating pts',int((pen[dd<.03]<0).sum()),'/',len(Q),'loop gap mm',(np.abs(out[-1]-out[0]).max()*1e3).round(1),'stretch',(np.linalg.norm(np.diff(out[-1],axis=1),axis=2).sum(1)/L).max().round(3),'nan',np.isnan(out).any()); return out,r,ia,ib,top,pt

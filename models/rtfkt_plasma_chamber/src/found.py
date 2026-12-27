@@ -50,7 +50,7 @@ if product.has():
     for i,s_ in enumerate((1,-1)): PAIR+=[o for o in product.dunk(f'Dunk_it_{i}',cP,Matrix.Translation((FX[0]-e.y*.12*s_,FX[1]+e.x*.12*s_,0))@Matrix.Rotation(a_+.12*s_,4,'Z'),1-i,.30,3.5,500,.008,.035,70+i,.0004) if o]
 import capsule; capsule.install(cP)
 for x_,y_,_ in capsule.AT:       # 培養カプセルの照明: 無停電電源につながっていて、停電しても消えない
-    l_=bpy.data.lights.new('cap','AREA'); l_.shape='DISK'; l_.size=.7; l_.energy=5; o_=bpy.data.objects.new('cap',l_); o_.location=(x_,y_,capsule.cb.ZT-.02); cP.objects.link(o_); o_.visible_camera=o_.visible_glossy=False
+    l_=bpy.data.lights.new('cap','AREA'); l_.shape='DISK'; l_.size=.7; l_.energy=5; o_=bpy.data.objects.new('cap',l_); o_.location=(x_,y_,capsule.cb.LV-.03); cP.objects.link(o_); o_.visible_camera=o_.visible_glossy=False
 SPOOL=bpy.data.objects['Winder_spool']; SP0=SPOOL.matrix_world.copy()
 # 除振ばねの上にある物はまとめて揺らす
 SHK=[o for o in bpy.data.objects if o.type=='MESH' and o.parent is None and o.users_collection and o.users_collection[0].name[:2] in('02','04')]+[bpy.data.objects['LIFT_ctrl']]
