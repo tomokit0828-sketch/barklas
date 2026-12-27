@@ -15,7 +15,7 @@ CELLS = 1.3                                 # both batteries
 STEP, HIP = 1.875, 3.0                      # steps/s at 5.6 km/h, hip half-amplitude cm
 RATIO = 1.89                                # step rate / natural frequency of the sprung load
 
-bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1])); sc = bpy.context.scene; sc.frame_set(1); dg = bpy.context.evaluated_depsgraph_get()
+bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1])); sc = bpy.context.scene; H.use(sc.get("wearer")); sc.frame_set(1); dg = bpy.context.evaluated_depsgraph_get()
 pts, cen = {}, {}
 for c in bpy.data.collections:
     if c.name not in KG: continue
