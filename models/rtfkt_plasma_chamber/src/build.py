@@ -17,15 +17,17 @@ MAST_Y=1350; LIFT=350; SWING=100            # 昇降マスト位置 / 揚程 / �
 C=Vector((0,0,ZC))
 UP=[-90+72*k for k in range(5)]; LO=[-54+72*k for k in range(5)]; PLAT=math.degrees(math.atan(.5))  # 正20面体頂点 26.565°
 
-mat('white','#e9eaec',0,.27,'alu',coat=.5,wear=.10); mat('purple',LOGO['color'],0,.30,'alu',coat=.6,wear=.08)
-mat('frame',LOGO['color'],.2,.36,'steel',coat=.3,wear=.12); mat('dark','#23262c',.9,.38,'steel',wear=.14); mat('jacket','#15171b',.6,.5,'alu',wear=.1)
+mat('white','#e9eaec',0,.27,'alu',coat=.5,wear=.10); mat('purple','#26282d',0,.34,'alu',coat=.4,wear=.08)
+mat('frame','#6b6e75',.35,.38,'steel',coat=.3,wear=.12); mat('dark','#23262c',.9,.38,'steel',wear=.14); mat('jacket','#15171b',.6,.5,'alu',wear=.1)
 mat('gun','#4b515b',1,.30,'alu',wear=.12); mat('sus','#b9bcc2',1,.24,'sus',wear=.12); mat('steel_b','#8d939d',1,.25,'steel',wear=.1)
-mat('bolt','#a5a9b1',1,.28,'steel'); mat('gold','#c78a2c',1,.25,'alu',wear=.12); mat('brass','#caa055',1,.24,'steel',wear=.1)
-mat('copper','#d2763f',1,.22,'copper',wear=.08); mat('hose','#6b7079',.85,.42,'rubber'); mat('cable','#101113',0,.45,'rubber')
-mat('cable_v','#6a35ff',0,.4,'rubber'); mat('red','#c3121f',0,.3,'alu',coat=.5,wear=.08); mat('yellow','#f2c40f',0,.4,'none'); mat('black','#0a0a0c',0,.35,'plastic')
+mat('bolt','#a5a9b1',1,.28,'steel'); mat('gold','#b4b6bb',1,.40,'alu',wear=.12); mat('brass','#a9abb0',1,.26,'steel',wear=.1)
+mat('copper','#8d8885',1,.26,'copper',wear=.08); mat('hose','#6b7079',.85,.42,'rubber'); mat('cable','#101113',0,.45,'rubber')
+mat('cable_v','#34363b',0,.4,'rubber'); mat('red','#2b2d32',0,.32,'alu',coat=.4,wear=.08); mat('yellow','#d9dade',0,.4,'none'); mat('black','#0a0a0c',0,.35,'plastic')
 mat('ink','#1b1d22',0,.5,'none'); mat('logo_w','#ffffff',0,.35,'none'); mat('logo_p',LOGO['color'],0,.35,'none')
-mat('cyan','#18d8ff',0,.3,'none',emit=5); mat('redglow','#ff2a1a',0,.3,'none',emit=4); mat('screen','#8a5cff',0,.3,'none',emit=2.2)
+mat('cyan','#b7a4ff',0,.3,'none',emit=1.6); mat('redglow','#b7a4ff',0,.3,'none',emit=1.6); mat('screen','#b7a4ff',0,.3,'none',emit=1.2)
 mat('quartz','#eef4ff',0,.03,'quartz',trans=1,ior=1.46); mat('lens','#06070c',0,.04,'quartz',coat=1); mat('plasma','#8f86ff',0,.5,'none',emit=9); mat('glow','#5a3cff',0,.5,'none',emit=.9,alpha=.14)
+
+mat('accent',LOGO['color'],0,.30,'alu',coat=.6,wear=.08); mat('estop','#b3141c',0,.35,'plastic')   # 色は紫(ロゴ)と非常停止のみ
 
 def coll(n):
     c=bpy.data.collections.new(n); sc.collection.children.link(c); return c
@@ -117,6 +119,7 @@ for t in faces: panel(t)
 def nozzle(cc,par,name,d):
     p=Part(name+'_nozzle',cc,par); M=frame(d,0,C); s=math.sqrt(RI**2-NRO**2)
     p.add(rev([(NRI,s),(NRO,s),(NRO,616),(126.5,616),(126.5,640),(NRI,640)],72),'sus',M)
+    p.add(torus(NRO-1,6,s+1,72,10),'sus',M)      # 内面溶接ビード
     a=math.sqrt(528**2-182**2)
     p.add(rev([(182,a),(188,a+8),(184,a+16),(150,a+34),(116,a+62),(108,a+62),(108,a+54),(144,a+26),(176,a+4)],72,0),'dark',M)   # 皿形カラー
     bolts(p,10,166,a+24,8,'bolt',M@Matrix(),18)
@@ -259,7 +262,7 @@ p=Part('Cage_nameplates',cU,lift)
 for az in (-90,30,150):   # ケージの銘板
     g=Polygon([(-150,-52),(150,-52),(150,52),(-150,52)]).buffer(6); q=bandmp(RC+12,983,az)
     if az==-90:
-        p.add(plate(g,q,3,0,1,16),'purple')
+        p.add(plate(g,q,3,0,1,16),'accent')
         logo(p,102,'logo_w',lambda u,v,h:q(u-84,v,h),2.6,3.8)
         text(p,'PLASMA CHAMBER',15,'logo_w',mp=lambda u,v,h:q(u+58,v+20,3+h)); text(p,'SPC-1000 / 10 PORT',10,'logo_w',mp=lambda u,v,h:q(u+58,v-4,3+h)); text(p,'WLL 750 kg',10,'yellow',mp=lambda u,v,h:q(u+58,v-26,3+h))
     p.add(ring(RC+8,RC+13,928,934,96,1),'frame',M) if az==-90 else None; p.add(ring(RC+8,RC+13,1032,1038,96,1),'frame',M) if az==-90 else None
@@ -327,7 +330,7 @@ for k in range(10):
 p.done()
 # 正面銘板 (円弧プレート)
 p=Part('Front_logo_plate',cS); az=-90; q=lambda u,v,h:Vector(((548+h)*math.cos(math.radians(az)+u/548),(548+h)*math.sin(math.radians(az)+u/548),400+v))
-g=Polygon([(-190,-88),(190,-88),(190,88),(-190,88)]).buffer(10,quad_segs=5); p.add(plate(g,q,4,-1,1.2,20),'purple'); logo(p,196,'logo_w',q,3.6,5)
+g=Polygon([(-190,-88),(190,-88),(190,88),(-190,88)]).buffer(10,quad_segs=5); p.add(plate(g,q,4,-1,1.2,20),'accent'); logo(p,196,'logo_w',q,3.6,5)
 for x in (-180,180):
     for y in (-78,78): c=q(x,y,4); p.add(bolt(7),'bolt',frame(Vector((c.x,c.y,0)),0,c))
     p.add(beam(q(x*.72,-70,-3),Vector((q(x*.72,0,-60).x,q(x*.72,0,-60).y,Z2+6)),30,8,1.5),'dark')
@@ -342,6 +345,7 @@ for k in range(5):
         st=N@Vector((sg*math.cos(math.radians(SIDE))*(r+18),math.sin(math.radians(SIDE))*(r+18),z)); o=N@Vector((sg*(r+75),-30,z-15)); az=LO[k]+sg*13; e=sph(az,0)*(R1+44); e.z=Z1+2
         mid=(o*.45+e*.55); mid.z=min(o.z,e.z+120)-90+30*sg*0; mid+=sph(LO[k]+sg*9,0)*60
         hose(p,[st,o,mid,e+sph(az,0)*70+Vector((0,0,-14)),e],8,'hose' if sg>0 else 'cable',rib=1 if sg>0 else 0)
+p.done(); p=Part('Floor_trunk',cS)
 for k,az in enumerate((60,66,72,108,114,120)):   # 床配線トランク
     a=sph(az,0); hose(p,[a*(R1+40)+Vector((0,0,Z1)),a*560+Vector((0,0,560)),a*600+Vector((0,0,250)),a*690+Vector((0,0,125)),Vector(((-1 if az>90 else 1)*(95+6*(k%3)*3),MAST_Y-120,140+k%3*8))],8,('cable','cable_v','cable')[k%3],rib=0,step=14)
 p.done()
@@ -354,7 +358,7 @@ for i in range(6): p.add(beam((86,0,240),(170,0,112),12,22,2),'frame',T(0,MAST_Y
 bolts(p,8,205,105,20,'bolt',T(0,MAST_Y,0),22.5); p.add(ring(84,100,1790,1850,64,3),'dark',T(0,MAST_Y,0)); p.add(ring(84,86,1700,1760,64,0),'yellow',T(0,MAST_Y,0)); wrap(p,86,1700,1760,10,'ink',T(0,MAST_Y,0))
 p.done()
 p=Part('Control_cabinet',cH,mass=65.0); K=T(0,MAST_Y+190,0)
-p.add(box(460,230,900,10),'purple',K@T(0,20,800)); p.add(box(430,8,870,4),'white',K@T(0,137,800)); p.add(box(200,6,130,3),'screen',K@T(-70,142,1110)); p.add(cyl(26,0,30,28),'red',K@T(140,140,1130)@R(-90,'X')); p.add(cyl(36,0,8,28),'yellow',K@T(140,139,1130)@R(-90,'X'))
+p.add(box(460,230,900,10),'purple',K@T(0,20,800)); p.add(box(430,8,870,4),'white',K@T(0,137,800)); p.add(box(200,6,130,3),'screen',K@T(-70,142,1110)); p.add(cyl(26,0,30,28),'estop',K@T(140,140,1130)@R(-90,'X')); p.add(cyl(36,0,8,28),'yellow',K@T(140,139,1130)@R(-90,'X'))
 for sx in (-1,1): logo(p,190,'logo_w',lambda u,v,h,sx=sx:K@Vector((sx*(230+h),20+sx*u,860+v)),-.5,1)
 logo(p,250,'logo_p',lambda u,v,h:K@Vector((-u,141+h,760+v)),-.5,1)
 for z in range(6): p.add(box(300,6,8,1),'dark',K@T(0,142,470+z*18))

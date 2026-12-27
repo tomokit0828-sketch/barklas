@@ -362,11 +362,11 @@
 {
 "name": "U0_viewport_eye_nozzle",
 "coll": "01_UPPER_hemisphere (lifts)",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
 0.0,
--497.1,
-1598.6
+-495.1,
+1597.5
 ]
 },
 {
@@ -382,11 +382,11 @@
 {
 "name": "U1_ECR_source_nozzle",
 "coll": "01_UPPER_hemisphere (lifts)",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
-472.8,
--153.6,
-1598.6
+470.9,
+-153.0,
+1597.5
 ]
 },
 {
@@ -402,11 +402,11 @@
 {
 "name": "U2_ECR_source_nozzle",
 "coll": "01_UPPER_hemisphere (lifts)",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
-292.2,
-402.2,
-1598.6
+291.0,
+400.5,
+1597.5
 ]
 },
 {
@@ -422,11 +422,11 @@
 {
 "name": "U3_ECR_source_nozzle",
 "coll": "01_UPPER_hemisphere (lifts)",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
--292.2,
-402.2,
-1598.6
+-291.0,
+400.5,
+1597.5
 ]
 },
 {
@@ -442,11 +442,11 @@
 {
 "name": "U4_ECR_source_nozzle",
 "coll": "01_UPPER_hemisphere (lifts)",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
--472.8,
--153.6,
-1598.6
+-470.9,
+-153.0,
+1597.5
 ]
 },
 {
@@ -462,11 +462,11 @@
 {
 "name": "L0_manipulator_nozzle",
 "coll": "02_LOWER_hemisphere",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
-292.2,
--402.2,
-1101.4
+291.0,
+-400.5,
+1102.5
 ]
 },
 {
@@ -482,11 +482,11 @@
 {
 "name": "L1_detector_nozzle",
 "coll": "02_LOWER_hemisphere",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
-472.8,
-153.6,
-1101.4
+470.9,
+153.0,
+1102.5
 ]
 },
 {
@@ -502,11 +502,11 @@
 {
 "name": "L2_relief_gauge_nozzle",
 "coll": "02_LOWER_hemisphere",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
 -0.0,
-497.1,
-1101.4
+495.1,
+1102.5
 ]
 },
 {
@@ -522,11 +522,11 @@
 {
 "name": "L3_detector_nozzle",
 "coll": "02_LOWER_hemisphere",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
--472.8,
-153.6,
-1101.4
+-470.9,
+153.0,
+1102.5
 ]
 },
 {
@@ -542,11 +542,11 @@
 {
 "name": "L4_manipulator_nozzle",
 "coll": "02_LOWER_hemisphere",
-"kg": 15.53,
+"kg": 16.09,
 "cg": [
--292.2,
--402.2,
-1101.4
+-291.0,
+-400.5,
+1102.5
 ]
 },
 {
@@ -752,11 +752,21 @@
 {
 "name": "Lower_hoses",
 "coll": "02_LOWER_hemisphere",
-"kg": 6.38,
+"kg": 3.27,
 "cg": [
--0.1,
-347.2,
-585.9
+-0.2,
+-41.1,
+835.1
+]
+},
+{
+"name": "Floor_trunk",
+"coll": "03_SUPPORT_pedestal",
+"kg": 3.11,
+"cg": [
+0.0,
+754.7,
+324.3
 ]
 },
 {
@@ -774,9 +784,9 @@
 "coll": "05_HOIST_mast",
 "kg": 65.0,
 "cg": [
-0.1,
-1562.0,
-721.3
+0.0,
+1561.9,
+721.2
 ]
 },
 {

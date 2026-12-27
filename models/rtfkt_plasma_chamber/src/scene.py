@@ -6,12 +6,12 @@ def setup(sc,zc):
     def area(n,loc,t,sx,sy,w,col):
         l=bpy.data.lights.new(n,'AREA'); l.shape='RECTANGLE'; l.size=sx; l.size_y=sy; l.energy=w; l.color=col; o=bpy.data.objects.new(n,l); o.location=loc; look(o,t); c.objects.link(o)
     T=(0,0,zc)
-    area('Key',(-3.4,-3.6,4.2),T,2.4,2.4,380,(1,.96,.92)); area('Rim_R',(3.8,1.6,2.8),T,.7,3.2,260,(.72,.70,1)); area('Rim_L',(-3.9,1.8,2.2),T,.6,3.2,200,(.62,.45,1))
-    area('Fill',(3.2,-4.2,1.6),T,2.6,2.6,170,(.85,.9,1)); area('Top',(0,-.6,5.2),T,3.5,1.2,150,(1,1,1))
-    m=bpy.data.materials.new('floor'); b=next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(.030,.030,.036,1); b.inputs['Roughness'].default_value=.62
+    area('Key',(-3.4,-3.6,4.2),T,2.4,2.4,380,(1,.99,.98)); area('Rim_R',(3.8,1.6,2.8),T,.7,3.2,260,(.95,.96,1)); area('Rim_L',(-3.9,1.8,2.2),T,.6,3.2,200,(.95,.96,1))
+    area('Fill',(3.2,-4.2,1.6),T,2.6,2.6,170,(1,1,1)); area('Top',(0,-.6,5.2),T,3.5,1.2,150,(1,1,1))
+    m=bpy.data.materials.new('floor'); b=next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(.16,.16,.165,1); b.inputs['Roughness'].default_value=.62
     n=48; prof=[(-12,0),(9,0)]+[(9+3*math.sin(math.radians(a)),3-3*math.cos(math.radians(a))) for a in range(6,91,6)]+[(12,14)]
     v=[(x,y,z) for y,z in prof for x in (-40,40)]; me=bpy.data.meshes.new('floor'); me.from_pydata(v,[],[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(prof)-1)]); me.shade_smooth(); me.materials.append(m); o=bpy.data.objects.new('Floor',me); c.objects.link(o)
-    w=bpy.data.worlds.new('W'); sc.world=w; bg=next(n for n in w.node_tree.nodes if n.type=='BACKGROUND'); bg.inputs[0].default_value=(.05,.052,.07,1); bg.inputs[1].default_value=1.1
+    w=bpy.data.worlds.new('W'); sc.world=w; bg=next(n for n in w.node_tree.nodes if n.type=='BACKGROUND'); bg.inputs[0].default_value=(.06,.06,.063,1); bg.inputs[1].default_value=1.1
     def cam(n,loc,t,lens,ortho=None):
         k=bpy.data.cameras.new(n); k.lens=lens; o=bpy.data.objects.new(n,k); o.location=loc; look(o,t); c.objects.link(o); k.clip_end=100
         if ortho: k.type='ORTHO'; k.ortho_scale=ortho

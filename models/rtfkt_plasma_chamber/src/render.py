@@ -5,7 +5,7 @@ bpy.ops.wm.open_mainfile(filepath=os.path.join(H,'..','rtfkt_plasma_chamber.blen
 sc.camera=bpy.data.objects[a[0]]; sc.frame_set(int(a[2] or 1)); r=sc.render; r.resolution_x=int(a[3] or 1600); r.resolution_y=int(a[4] or 1600); sc.cycles.samples=int(a[5] or 128)
 if a[6]:   # x=0 面で切断した断面モデル
     from mathutils import Vector
-    m=bpy.data.materials.new('cutface'); b=next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(.75,.06,.04,1); b.inputs['Roughness'].default_value=.6
+    m=bpy.data.materials.new('cutface'); b=next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'); b.inputs['Base Color'].default_value=(.40,.27,.95,1); b.inputs['Roughness'].default_value=.6
     for o in list(sc.objects):
         if o.type!='MESH' or o.name=='Floor': continue
         me=o.data.copy(); me.transform(o.matrix_world); o.parent=None; o.animation_data_clear(); o.matrix_world.identity(); o.data=me
