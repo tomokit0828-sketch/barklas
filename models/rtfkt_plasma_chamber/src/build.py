@@ -2,13 +2,11 @@
 import sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import bpy,random
 from kit import *
-import kit
+import kit,hydra,mech
 OUT=os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 sc.unit_settings.system='METRIC'; sc.unit_settings.length_unit='MILLIMETERS'
-fp='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
-if os.path.exists(fp): kit.FONT=bpy.data.fonts.load(fp); kit.FONT.pack()
-kit.FONT_LOGO=bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts','Anybody-UltraExpandedBlack.ttf')); kit.FONT_LOGO.pack()
+kit.FONT=kit.FONT_LOGO=kit.font()
 
 # ===== 設計パラメータ (mm) =====
 ZC=1350; RI=500; TS=8; RP=540; TP=4        # 球心高さ / 容器内半径 / 板厚 / 外装パネル外半径 / 板厚
@@ -33,6 +31,7 @@ mat('accent',LOGO['color'],0,.30,'alu',coat=.6,wear=.08); mat('estop','#b3141c',
 def coll(n):
     c=bpy.data.collections.new(n); sc.collection.children.link(c); return c
 cU=coll('01_UPPER_hemisphere (lifts)'); cL=coll('02_LOWER_hemisphere'); cS=coll('03_SUPPORT_pedestal'); cV=coll('04_VACUUM_pump'); cH=coll('05_HOIST_mast'); cX=coll('06_PLASMA_fx')
+hydra.mats()
 lift=bpy.data.objects.new('LIFT_ctrl',None); lift.empty_display_size=.3; lift.location=(0,MAST_Y*S,0); cH.objects.link(lift); bpy.context.view_layer.update()
 
 # ===== 1. 真空容器・赤道フランジ・下地ジャケット =====
@@ -191,7 +190,7 @@ def mod_manip(cc,par,name):  # 手動直線導入機 (ハンドル1回転=5mm)
     for i in range(5): p.add(beam((12,0,0),(58,0,0),9,7,1.5),'gun',H@R(72*i))
     p.add(cyl(18,-10,12,24),'red',H); p.add(cyl(7,0,40,12),'steel_b',H@T(45,0,6))
     for a in (90,210): # 側面点検フランジ
-        N=R(a)@T(78,0,850)@R(90,'Y'); p.add(cyl(38,0,16,40),'gun',N); bolts(p,8,30,16,5,'bolt',N); p.add(cyl(20,16,18,24,0),'purple',N)
+        N=R(a)@T(78,0,850)@R(90,'Y'); p.add(cyl(40,-6,6,40),'gun',N); hydra.cap_latch(p,N@T(0,0,6),42)
     p.add(cyl(8,160,1010,16),'sus'); p.add(cyl(14,120,175,20),'sus')
     conn(p,955,82,SIDE); conn(p,955,82,180-SIDE); return p
 def wrap(p,r,z0,z1,n,m,M=Matrix()):   # 斜め警告縞
@@ -295,7 +294,7 @@ jb.done(); p.done()
 D=T(0,0,ZC)@R(180,'X')
 p=Part('Pump_port',cL); p.add(rev([(125,s),(132,s),(132,560),(168,560),(168,584),(125,584)],72),'sus',D); bolts(p,16,152,560,8,'bolt',D,0,True); p.add(rev([(205,a0),(210,a0+8),(150,a0+50),(140,a0+50),(140,a0+40),(195,a0+4)],72,0),'dark',D); p.done()
 p=Part('Gate_valve_turbo_pump',cV,mass=118.0)
-p.add(box(360,300,64,6),'gun',D@T(20,0,616)); p.add(cyl(30,0,60,24),'steel_b',D@T(200,0,616)@R(90,'Y')); p.add(cyl(38,60,150,28),'purple',D@T(200,0,616)@R(90,'Y'))
+p.add(box(360,300,64,6),'gun',D@T(20,0,616)); p.add(cyl(30,0,60,24),'steel_b',D@T(200,0,616)@R(90,'Y')); hydra.barrel(p,D@T(200,0,616)@R(90,'Y')@R(180),142,32,'std',own=False); hydra.cap_plain(p,D@T(200,0,616)@R(90,'Y')@T(0,0,141),30)
 pr=[(125,648)]
 for i in range(6): z=650+i*10; pr+=[(130,z),(146,z+3),(146,z+6),(130,z+9)]
 p.add(rev(pr+[(125,712)],72,0),'sus',D)
@@ -320,10 +319,7 @@ for k in range(5):
     for da in (-19,19): N=T(*(sph(A+da,0)*R1))@T(0,0,Z1+18); p.add(bolt(16),'bolt',N)
 p.done()
 p=Part('Spring_isolators',cS)
-for k in range(5):
-    q=sph(LO[k],0)*R2; N=T(q.x,q.y,0); p.add(cyl(60,Z3-6,Z3+8,40),'dark',N); p.add(cyl(60,Z2-26,Z2-12,40),'dark',N)
-    p.add(helix(44,6,Z3+14,Z2-32,6,12,36),'sus',N); p.add(cyl(24,Z3+8,Z3+96,28),'gun',N); p.add(cyl(13,Z3+96,Z2-26,20),'sus',N); p.add(ring(24,28,Z3+86,Z3+96,28),'red',N); p.add(bolt(16),'bolt',N@T(0,0,Z2+12))
-p.done()
+mech.isolators(p,LO,R2,Z2,Z3); p.done()
 p=Part('Base_ring',cS)
 p.add(rev([(340,36),(760,36),(760,58),(742,64),(650,64),(600,Z3-6),(400,Z3-6),(372,64),(340,64)],128,2),'dark'); p.add(ring(756,764,42,52,128,0),'purple')
 bolts(p,20,705,64,20,'bolt',Matrix(),9)
@@ -358,7 +354,7 @@ p=Part('Mast_static',cH)
 for x in (-1,1): p.add(beam((x*150,690,50),(x*150,MAST_Y+230,50),80,60,4),'frame')
 p.add(box(520,460,26,4),'dark',T(0,MAST_Y+20,92)); p.add(ring(74.15,84.15,104,1850,64),'frame',T(0,MAST_Y,0)); p.add(ring(84,130,105,129,48),'dark',T(0,MAST_Y,0))
 for i in range(6): p.add(beam((86,0,240),(170,0,112),12,22,2),'frame',T(0,MAST_Y,0)@R(60*i+30))
-bolts(p,8,205,105,20,'bolt',T(0,MAST_Y,0),22.5); p.add(ring(84,100,1790,1850,64,3),'dark',T(0,MAST_Y,0)); p.add(ring(84,86,1700,1760,64,0),'yellow',T(0,MAST_Y,0)); wrap(p,86,1700,1760,10,'ink',T(0,MAST_Y,0))
+bolts(p,8,205,105,20,'bolt',T(0,MAST_Y,0),22.5); p.add(ring(84,100,1790,1850,64,3),'dark',T(0,MAST_Y,0)); p.add(ring(84,86,1120,1180,64,0),'yellow',T(0,MAST_Y,0)); wrap(p,86,1120,1180,10,'ink',T(0,MAST_Y,0))
 p.done()
 p=Part('Control_cabinet',cH,mass=65.0); K=T(0,MAST_Y+190,0)
 p.add(box(460,230,900,10),'purple',K@T(0,20,800)); p.add(box(430,8,870,4),'white',K@T(0,137,800)); p.add(box(200,6,130,3),'screen',K@T(-70,142,1110)); p.add(cyl(26,0,30,28),'estop',K@T(140,140,1130)@R(-90,'X')); p.add(cyl(36,0,8,28),'yellow',K@T(140,139,1130)@R(-90,'X'))
@@ -368,18 +364,19 @@ for z in range(6): p.add(box(300,6,8,1),'dark',K@T(0,142,470+z*18))
 for x in (-150,150): p.add(box(60,200,230,4),'dark',K@T(x,10,240))
 p.done()
 p=Part('Arm_moving',cH,lift); A0=2640
-p.add(ring(60,73,1300,A0+40,56),'sus',T(0,MAST_Y,0)); p.add(ring(73,108,A0-110,A0+60,56,4),'dark',T(0,MAST_Y,0)); p.add(cyl(108,A0+60,A0+76,56),'gun',T(0,MAST_Y,0))
+p.add(ring(60,73,1300,A0+40,56),'sus',T(0,MAST_Y,0)); p.add(ring(73,108,A0-110,A0+60,56,4),'dark',T(0,MAST_Y,0)); hydra.cap_bolt(p,T(0,MAST_Y,A0+60),112,10)
 for x in (-1,1): p.add(beam((x*52,MAST_Y-60,A0),(x*52,-110,A0),16,130,3),'frame')
 p.add(beam((0,MAST_Y-90,A0+58),(0,-110,A0+58),116,14,3),'frame'); p.add(beam((0,MAST_Y-90,A0-58),(0,160,A0-58),116,14,3),'frame')
-p.add(beam((0,MAST_Y-90,A0-300),(0,MAST_Y-430,A0-60),60,44,4),'frame'); p.add(ring(73.5,100,A0-350,A0-250,56,3),'dark',T(0,MAST_Y,0))
+p.add(ring(73.5,100,A0-350,A0-250,56,3),'dark',T(0,MAST_Y,0))
 for sx in (-1,1): logo(p,132,'logo_w',lambda u,v,h,sx=sx:Vector((sx*(60+h),560+sx*u,A0+v)),-.5,1)
 p.add(cyl(40,-46,46,40),'steel_b',T(0,0,A0+5)@R(90,'Y')); p.add(cyl(12,-70,70,20),'bolt',T(0,0,A0+5)@R(90,'Y')); p.add(cyl(16,A0-72,A0,24),'steel_b'); p.add(box(50,34,30,4),'yellow',T(0,0,A0-76))
 hk=[Vector((0,0,A0-84))]+[Vector((26*math.sin(math.radians(a)),0,A0-107+22*math.cos(math.radians(a)))) for a in range(0,250,25)]; p.add(sweep(hk,7,12),'steel_b')
-p.add(box(130,150,120,8),'purple',T(0,190,A0+122)); p.add(cyl(46,0,150,36),'dark',T(0,270,A0+126)@R(-90,'X'))
-for i in range(6): p.add(ring(44,51,20+i*20,28+i*20,36,.5),'gun',T(0,270,A0+126)@R(-90,'X'))
+p.add(box(130,150,120,8),'purple',T(0,190,A0+122)); hydra.canister(p,T(0,270,A0+126)@R(-90,'X'),190,50)
 for i,x in enumerate((-30,-8,14)):
     hose(p,[C+Vector((-150+18*i,120,665)),Vector((-215+10*i,330+10*i,ZC+800)),Vector((-150+10*i,390,ZC+1120)),Vector((x-60,470,A0+78)),Vector((x*.8,800,A0+76)),Vector((x*.8,MAST_Y-120,A0+76))],9,('cable','cable_v','hose')[i],rib=0 if i<2 else 1,step=9)
 p.done()
+
+mech.hoist(cH,lift,MAST_Y,A0); mech.transfer(coll('07_TRANSFER_arm'))
 
 # ===== 10. 内部: 試料ステージ =====
 p=Part('Sample_stage',cL); p.add(cyl(80,-26,-14,64),'sus',T(0,0,ZC-40)); p.add(ring(60,84,-14,-8,64),'copper',T(0,0,ZC-40)); p.add(cyl(48,-14,-9,48),'alumina',T(0,0,ZC-40))
@@ -420,6 +417,7 @@ sc.frame_set(1)
 
 # ===== 台帳 → 工学検算 =====
 json.dump([dict(name=a,coll=b,kg=round(k,2),cg=[round(x,1) for x in c]) for a,b,k,c in REG],open(os.path.join(OUT,'src','mass.json'),'w'),indent=0)
+w_=lambda f:sum(q[2] for q in REG if f(q)); json.dump(mech.load(w_(lambda q:q[1][:2]=='01'),w_(lambda q:q[0] in('Arm_moving','Hoist_crosshead'))),open(os.path.join(OUT,'src','mech.json'),'w'),ensure_ascii=False,indent=1)
 import scene; scene.setup(sc,ZC*S)
 import real; real.machine()      # 使用感のある材質へ
 nt=sum(len(o.data.loop_triangles) or sum(len(q.vertices)-2 for q in o.data.polygons) for o in sc.objects if o.type=='MESH')

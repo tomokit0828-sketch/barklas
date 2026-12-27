@@ -80,6 +80,7 @@ def machine():
     paint('red',.42,.6,.06,.4,.05); paint('accent',.38,.35,.05,.25,.10); paint('black',.45,.3,.04,.4,0); paint('estop',.35,.1,.02,.2,.2)
     metal('sus','#b4b3b0',.27,.55); metal('steel_b','#96969a',.30,.5); metal('gun','#565a61',.40,.35,.25); metal('dark','#303236',.46,.25,.3); metal('jacket','#24262a',.5,.2,.3)
     metal('bolt','#a3a3a4',.33,.2,.2,.8); metal('gold','#a6a6a7',.38,.7); metal('brass','#a2a1a0',.32,.3); metal('copper','#94796a',.34,.4,.1,.7)
+    if 'hy_blk' in bpy.data.materials: paint('hy_blk',.42,.45,.04,.28,.05); paint('hy_blk2',.44,.5,.05,.28,.05); metal('hy_rod','#cfcfce',.10,.12,.05,.25); rubber('hy_hose',.42,.25)
     for n,r in (('hose',.5),('cable',.55),('cable_v',.52)): rubber(n,r)
     bpy.data.materials['hose'].node_tree.nodes['Principled BSDF' if 'Principled BSDF' in bpy.data.materials['hose'].node_tree.nodes else 0].inputs['Metallic'].default_value=.6
     if 'cf' in bpy.data.materials: rubber('cf',.42,.12)
@@ -217,7 +218,7 @@ def hall(cP):
     P=smooth(P,16); p.add(sweep(resample(P,5),27,18,3.5),'sus'); p.add(cyl(38,-10,14,28),'steel_b',frame(P[1]-P[0],0,P[0])); pipe(p,[M@Vector((90,400,300)),M@Vector((110,560,40)),Vector((-1900,2300,14)),Vector((X0+760,2900,14)),Vector((X0+600,3100,60))],9,'cable',30); p.done()
     # 床の区画線と壁ロゴ
     p=Part('Hall_floor_marking',cP); p.add(ring(1880,1940,0,1.2,160,0),'h_tape',T(0,300,0)); p.done()
-    mat('h_logo','#4b4c50',0,.7); g=G(MATS['h_logo'][0]); F=g.noise(14,9,.75); g.o(Alpha=g.rng(F,.30,.36,.35,.97)); kit.FONT_LOGO=bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts','Anybody-UltraExpandedBlack.ttf'),check_existing=True)
+    mat('h_logo','#4b4c50',0,.7); g=G(MATS['h_logo'][0]); F=g.noise(14,9,.75); g.o(Alpha=g.rng(F,.30,.36,.35,.97)); kit.FONT=kit.FONT_LOGO=kit.font()
     p=Part('Hall_wall_logo',cP); logo(p,1050,'h_logo',lambda u,v,h:Vector((X0+1+h,u-1050,2180+v)),-.3,.6); p.done()
     import process; process.lab(cP,X0,X1,Y0,Y1,H0)
 

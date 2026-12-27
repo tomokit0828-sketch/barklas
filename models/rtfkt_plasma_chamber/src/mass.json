@@ -472,11 +472,11 @@
 {
 "name": "L0_manipulator",
 "coll": "02_LOWER_hemisphere",
-"kg": 66.41,
+"kg": 66.85,
 "cg": [
-443.3,
--610.5,
-973.1
+443.1,
+-610.7,
+973.2
 ]
 },
 {
@@ -552,11 +552,11 @@
 {
 "name": "L4_manipulator",
 "coll": "02_LOWER_hemisphere",
-"kg": 66.41,
+"kg": 66.85,
 "cg": [
--443.6,
+-443.9,
 -610.2,
-973.1
+973.2
 ]
 },
 {
@@ -704,9 +704,9 @@
 "coll": "04_VACUUM_pump",
 "kg": 118.0,
 "cg": [
-8.3,
+11.8,
 1.7,
-531.3
+533.9
 ]
 },
 {
@@ -722,11 +722,11 @@
 {
 "name": "Spring_isolators",
 "coll": "03_SUPPORT_pedestal",
-"kg": 23.62,
+"kg": 34.98,
 "cg": [
 -0.0,
--0.0,
-190.0
+0.0,
+179.1
 ]
 },
 {
@@ -792,11 +792,91 @@
 {
 "name": "Arm_moving",
 "coll": "05_HOIST_mast",
-"kg": 204.6,
+"kg": 212.69,
 "cg": [
 -0.9,
-948.5,
-2432.5
+958.9,
+2454.7
+]
+},
+{
+"name": "Hoist_base",
+"coll": "05_HOIST_mast",
+"kg": 362.86,
+"cg": [
+-137.3,
+1781.3,
+322.1
+]
+},
+{
+"name": "Hoist_swivel",
+"coll": "05_HOIST_mast",
+"kg": 62.25,
+"cg": [
+-0.0,
+1357.0,
+1512.5
+]
+},
+{
+"name": "Hoist_crosshead",
+"coll": "05_HOIST_mast",
+"kg": 63.65,
+"cg": [
+-0.0,
+1266.6,
+2401.8
+]
+},
+{
+"name": "Lift_ram_L_barrel",
+"coll": "05_HOIST_mast",
+"kg": 23.23,
+"cg": [
+-190.0,
+1348.4,
+1763.0
+]
+},
+{
+"name": "Lift_ram_L_rod",
+"coll": "05_HOIST_mast",
+"kg": 12.85,
+"cg": [
+-190.0,
+1350.0,
+1975.2
+]
+},
+{
+"name": "Lift_ram_R_barrel",
+"coll": "05_HOIST_mast",
+"kg": 23.23,
+"cg": [
+190.0,
+1348.4,
+1763.0
+]
+},
+{
+"name": "Lift_ram_R_rod",
+"coll": "05_HOIST_mast",
+"kg": 12.85,
+"cg": [
+190.0,
+1350.0,
+1975.2
+]
+},
+{
+"name": "Transfer_arm",
+"coll": "07_TRANSFER_arm",
+"kg": 448.91,
+"cg": [
+-1147.9,
+-882.4,
+682.5
 ]
 },
 {

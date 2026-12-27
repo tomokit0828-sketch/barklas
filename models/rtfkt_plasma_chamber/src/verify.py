@@ -3,7 +3,7 @@ import json,math,os,bpy
 from mathutils.bvhtree import BVHTree
 H=os.path.dirname(os.path.abspath(__file__)); m=json.load(open(H+'/mass.json')); pi=math.pi; g=9.81; o={}
 W=lambda f:sum(r['kg'] for r in m if f(r)); CG=lambda rs:[sum(r['kg']*r['cg'][i] for r in rs)/sum(r['kg'] for r in rs) for i in range(3)]
-up=[r for r in m if r['coll'][:2]=='01']; mv=[r for r in m if r['name']=='Arm_moving']; W1=sum(r['kg'] for r in up)
+up=[r for r in m if r['coll'][:2]=='01']; mv=[r for r in m if r['name'] in('Arm_moving','Hoist_crosshead')]; W1=sum(r['kg'] for r in up)
 P=.101325; E=193000; t=8; Ro=508; Rm=504
 o['総質量_kg']=W(lambda r:1); o['上半球吊り質量_kg']=W1; o['大気圧による分割面荷重_kN']=pi*515**2*P/1e3
 o['膜応力_MPa']=P*Rm/(2*t); o['許容外圧_MPa(ASME VIII UG-28式 0.0625E/(Ro/t)^2)']=.0625*E/(Ro/t)**2; o['座屈余裕(対1atm)']=.0625*E/(Ro/t)**2/P
@@ -19,12 +19,12 @@ b,h=16,130; Ia=2*b*h**3/12; o['アーム応力_MPa(側板2枚のみ)']=W1*g*1240
 a=math.radians(-100); rot=lambda c:[c[0]*math.cos(a)-(c[1]-1350)*math.sin(a),1350+c[0]*math.sin(a)+(c[1]-1350)*math.cos(a),c[2]+350]
 al=[dict(r,cg=rot(r['cg'])) if r in up or r in mv else r for r in m]; c=CG(al); o['全体重心_閉_mm']=CG(m); o['全体重心_開_mm']=c
 # 支持多角形 = ベース円 ∪ スキッド(x±190,y<=1580) の凸包
-from shapely.geometry import Point,box; hull=Point(0,0).buffer(760).union(box(-190,690,190,1580)).convex_hull
+from shapely.geometry import Point,MultiPoint; hull=Point(0,0).buffer(760).union(MultiPoint([(-190,690),(190,690),(-560,1800),(560,1800)]).convex_hull).convex_hull
 pt=Point(c[0],c[1]); o['開時 転倒余裕距離_mm(アンカー無し)']=(1 if hull.contains(pt) else -1)*hull.exterior.distance(pt)
 bpy.ops.wm.open_mainfile(filepath=H+'/../rtfkt_plasma_chamber.blend'); sc=bpy.context.scene
 def under(ob):
     while ob: 
-        if ob.name=='LIFT_ctrl': return True
+        if ob.name in('LIFT_ctrl','SWIVEL'): return True
         ob=ob.parent
 ms=[x for x in sc.objects if x.type=='MESH' and x.name!='Floor' and not x.name.startswith(('Core','ICP_s','ICP_g'))]
 local={x.name:([v.co.copy() for v in x.data.vertices],[p.vertices[:] for p in x.data.polygons]) for x in ms}
@@ -40,7 +40,7 @@ for f in [1,34,38,42,46,50,55,60,65,70,76,82,88,94,100,106,112,120]:
                 if k: hit.setdefault(f'{x.name} x {n}',[]).append((f,k))
 o['可動×固定の干渉']=hit
 # 閉状態: 別モジュール間
-sc.frame_set(1); mod=[x for x in ms if x.name[0] in 'ULP' and x.name[1].isdigit() and 'nozzle' not in x.name]+[x for x in ms if x.name in('Mast_static','Control_cabinet','Guard_cage_lift_frame','Junction_boxes','Upper_hoses','Lower_hoses','Support_pads_ring','Gate_valve_turbo_pump','Sample_stage','ICP_quartz_tube','ICP_RF_coil','Front_logo_plate','Spring_isolators','Base_ring')]
+sc.frame_set(1); mod=[x for x in ms if x.name[0] in 'ULP' and x.name[1].isdigit() and 'nozzle' not in x.name]+[x for x in ms if x.name in('Mast_static','Control_cabinet','Guard_cage_lift_frame','Junction_boxes','Upper_hoses','Lower_hoses','Support_pads_ring','Gate_valve_turbo_pump','Sample_stage','ICP_quartz_tube','ICP_RF_coil','Front_logo_plate','Spring_isolators','Base_ring','Transfer_arm','Hoist_base')]
 B={x.name:bvh(x) for x in mod}; N=list(B); o['モジュール間接触']={f'{a} x {b}':len(B[a].overlap(B[b])) for i,a in enumerate(N) for b in N[i+1:] if B[a].overlap(B[b])}
 rnd=lambda v:round(v,2) if isinstance(v,float) else [round(x) for x in v] if isinstance(v,list) and v and isinstance(v[0],float) else v
 o={k:rnd(v) for k,v in o.items()}; json.dump(o,open(H+'/verify.json','w'),ensure_ascii=False,indent=1); print(json.dumps(o,ensure_ascii=False,indent=0))

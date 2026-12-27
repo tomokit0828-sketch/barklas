@@ -55,17 +55,17 @@ def machine(cL,ZC):
 # ---------- 表示器 ----------
 SEG={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg',' ':''}
 def digits(p,M,h,n):
-    w=h*.52; t=h*.10
+    """成長長さの表示。書体を揃えた 0-9 を桁ごとに用意し、見せる数字だけ表示する"""
+    if 'cnt' not in MATS: mat('cnt','#ffeccc',0,.4,'none',emit=2.6)
     for i in range(n):
-        for s,(x,y,a) in dict(a=(0,h/2,0),b=(w/2,h/4,1),c=(w/2,-h/4,1),d=(0,-h/2,0),e=(-w/2,-h/4,1),f=(-w/2,h/4,1),g=(0,0,0)).items():
-            k=f'seg_{i}_{s}'; mat(k,'#1d1f21',0,.4,'none') if k not in MATS else 0; p.add(box(t if a else w-t,(h/2-t) if a else t,1.6,.3),k,M@T((i-(n-1)/2)*h*.86,0,0)@T(x,y,0))
+        for d in '0123456789': q=Part(f'cnt_{i}_{d}',CP); text(q,d,h*.8,'cnt',M@T((i-(n-1)/2)*h*.98,0,0)); q.done().hide_render=(d!='0' or i<n-1)
+CP=None
 def counter(v,e=2.2,n=6):
     s=f'{int(v):>{n}d}'[-n:]
     for i,c in enumerate(s):
-        for q in 'abcdefg':
-            m=bpy.data.materials.get(f'seg_{i}_{q}')
-            if not m: return
-            b=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED').inputs; on=q in SEG[c]; b['Emission Color'].default_value=(1,.93,.80,1); b['Emission Strength'].default_value=e if on else 0
+        for d in '0123456789':
+            o=bpy.data.objects.get(f'cnt_{i}_{d}')
+            if o: o.hide_render=d!=c
 def dressing(cP,X0):
     """机・ブラウン管・箱・紙・ケーブルなど、使われている場所の痕跡"""
     import real,numpy as np; rng=np.random.default_rng(21)
@@ -73,14 +73,14 @@ def dressing(cP,X0):
     P_=Part('Set_dressing',cP); r_=random.Random(5)
     def carton(x,y,z,a,sx,sy,sz):
         M=T(x,y,z+sz/2)@R(a); P_.add(box(sx,sy,sz,5),'p_card',M); P_.add(box(sx+1.5,52,sz+1.5,1),'p_tapeb',M); P_.add(box(sx*.30,1.5,sz*.35,0),'p_paper',M@T(sx*.15,-sy/2-.6,sz*.05))
-    for q in ((-3650,-7950,0,4,620,430,420),(-3640,-7930,420,-7,560,400,360),(-3600,-7960,780,12,420,330,250),(-2980,-8250,0,-14,520,420,380),(5150,-8350,0,8,640,480,460),(5180,-8330,460,-4,520,420,330),(4450,-8450,0,-11,480,400,350),(3650,3500,0,-9,520,400,420)): carton(*q)
+    for q in ((-3650,-7950,0,4,620,430,420),(-3640,-7930,420,-7,560,400,360),(-3600,-7960,780,12,420,330,250),(-2980,-8250,0,-14,520,420,380),(7750,-8450,0,8,640,480,460),(7770,-8430,460,-4,520,420,330),(3560,2750,0,-9,520,400,420)): carton(*q)
     M=T(1850,-8280,0)@R(183)                                               # 折り畳み机とブラウン管
     P_.add(box(1800,700,28,4),'h_wood',M@T(0,0,715)); [P_.add(cyl(14,0,702,12),'h_galv',M@T(x,y,0)) for x in(-820,820) for y in(-280,280)]; [P_.add(beam((x,-280,160),(x,280,160),18,18,2),'h_galv',M) for x in(-820,820)]
     Q=M@T(-420,40,729); P_.add(box(400,300,340,14),'p_crt',Q@T(0,-60,190)); P_.add(box(290,190,250,20),'p_crt',Q@T(0,150,175)); P_.add(box(318,8,236,18),'p_glass',Q@T(0,-209,205)); P_.add(box(300,240,22,4),'p_crt',Q@T(0,-30,11)); P_.add(box(440,160,28,5),'p_crt',M@T(-400,-250,743))
     P_.add(box(430,400,150,6),'p_crt',M@T(180,60,804)); [P_.add(box(210,297,3+q*4,0),'p_paper',M@T(560+q*30,-60+q*40,732+q*3)@R(q*17-9)) for q in range(4)]; P_.add(rev([(0,0),(30,0),(40,92),(37,92),(28,5),(0,5)],24,0),'p_paper',M@T(250,-240,729))
     M=T(1500,-7350,0)@R(-32)                                             # 椅子
     P_.add(box(420,410,30,12),'p_chair',M@T(0,0,450)); P_.add(box(410,24,260,10),'p_chair',M@T(0,215,760)); [P_.add(beam((x,-190,0),(x,-170,440),22,22,3),'h_galv',M) for x in(-195,195)]; [P_.add(beam((x,200,0),(x,205,880),22,22,3),'h_galv',M) for x in(-195,195)]
-    P_.add(rev([(0,0),(150,0),(190,600),(182,600),(145,8),(0,8)],32,0),'p_bin',T(3250,-8350,0))
+    P_.add(rev([(0,0),(150,0),(190,600),(182,600),(145,8),(0,8)],32,0),'p_bin',T(2900,-8650,0))
     M=T(X0+130,-3450,480); P_.add(rev([(0,0),(72,0),(76,20),(76,430),(50,490),(20,505),(0,505)],28,0),'p_red',M); P_.add(cyl(18,505,560,14),'black',M); P_.add(sweep(smooth([(20,0,540),(95,0,500),(105,0,300),(80,0,150)],8),9,8),'cable',M)
     for i in range(13):                                                  # 床の紙
         P_.add(box(210,297,.8,0),'p_paper',T(r_.uniform(-3300,3800),r_.choice((r_.uniform(-8300,-6300),r_.uniform(-5200,-2300))),1.6+i*.05)@R(r_.uniform(0,180)))
@@ -91,18 +91,21 @@ def dressing(cP,X0):
     P_.done()
 WEST=R(90)@R(90,'X'); SOUTH=R(180)@R(90,'X'); NORTH=R(90,'X')
 def lab(cP,X0,X1,Y0,Y1,H0):
-    materials(); dressing(cP,X0); pen=bpy.data.fonts.load(os.path.join(HERE,'fonts','PermanentMarker-Regular.ttf'),check_existing=True); r=random.Random(9)
+    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
     def hand(p,s,h,m,M,x=0,y=0):      # 手書き: 行ごとに少し傾く。左揃え
-        v,f=textpoly(s,h,pen); x0=min(q.x for q in v); p.add(([q+Vector((-x0,0,0)) for q in v],f),m,M@T(x,y,.8)@R(r.uniform(-1.2,1.2)))
+        v,f=textpoly(s,h*.62,pen); x0=min(q.x for q in v); p.add(([q+Vector((-x0,0,0)) for q in v],f),m,M@T(x,y,.8)@R(r.uniform(-1.2,1.2)))
     # 巻取機
     p=Part('Fiber_winder',cP); M=T(*WIND)@R(18)
     p.add(box(620,760,60,5),'h_dark',M@T(0,0,90)); [p.add(cyl(28,0,60,16),'cable',M@T(x,y,0)) for x in(-260,260) for y in(-330,330)]
     p.add(box(260,700,620,8),'white',M@T(120,0,430)); p.add(box(200,560,20,3),'h_dark',M@T(120,0,750)); p.add(box(30,90,560,4),'frame',M@T(-120,300,1010)); p.add(box(30,90,560,4),'frame',M@T(-120,-300,1010)); [p.add(box(200,90,40,4),'frame',M@T(-20,y,745)) for y in(-300,300)]
     Q=M@T(-120,0,1010)@R(90,'X'); p.add(cyl(15,-340,340,20),'steel_b',Q); q=Part('Winder_spool',cP); spool(q,T(0,0,-150),1.0,150,300); q=q.done(); L_=Q.copy(); L_.translation*=S; q.matrix_world=L_
     p.add(box(150,170,190,8),'gun',M@T(-120,410,1010)); [p.add(box(154,4,176,0),'h_dark',M@T(-120,340+i*16,1010)) for i in range(9)]
-    for y in(-300,300): p.add(box(20,36,150,2),'frame',M@T(-228,y,870))
+    import hydra as hy, mech as me; hy.mats(); yw=M.to_3x3()@Vector((0,1,0))      # 張力を一定に保つ振り子腕(折れリンク+ばねダンパ)
+    for y in(-300,300):
+        A,B=M@Vector((-120,y,1010)),M@Vector((-262,y,880)); hy.link(p,me.ax(A,B,yw),(B-A).length,20,22,dog=-26); A,B=M@Vector((-256,y*.86,846)),M@Vector((-24,y*.86,640)); hy.coil(p,me.ax(A,B,yw),(B-A).length,27,6,8,16); hy.fork(p,me.ax(B,B+M.to_3x3()@Vector((1,0,0)),yw),17,18,7,24,34)
+    p.add(cyl(9,-275,275,16),'steel_b',M@T(-256,0,846)@R(90,'X'))
     p.add(cyl(9,-310,310,16),'steel_b',M@T(-262,0,880)@R(90,'X')); p.add(cyl(26,-60,60,28),'alumina',M@T(-262,-60,880)@R(90,'X'))      # ガイドローラ
-    B=M@T(-40,0,1400)@R(-56)@R(90,'X'); p.add(box(560,230,90,8),'h_dark',B@T(0,0,-46)); p.add(box(24,24,320,2),'frame',M@T(20,0,1260)); p.add(box(520,120,3,0),'seg_off',B@T(0,18,.5)); digits(p,B@T(0,18,2.4),88,6); text(p,'GROWTH LENGTH   m',24,'logo_w',B@T(0,-78,0)); text(p,'SPC-1000 / DRAW',17,'logo_w',B@T(0,96,0))
+    B=M@T(-40,0,1400)@R(-56)@R(90,'X'); p.add(box(560,230,90,8),'h_dark',B@T(0,0,-46)); hy.link(p,M@T(40,0,1120)@R(90),190,26,30); hy.fork(p,M@T(40,0,1120)@R(90),27,34,10,40,60,sgn=-1); p.add(cyl(24,755,1076,28),'hy_blk',M@T(40,0,0)); hy.fork(p,M@T(40,0,1310)@R(90),27,34,10,34,60); p.add(box(520,120,3,0),'seg_off',B@T(0,18,.5)); digits(p,B@T(0,18,2.4),88,6); text(p,'GROWTH LENGTH   m',24,'logo_w',B@T(0,-78,0)); text(p,'SPC-1000 / DRAW',17,'logo_w',B@T(0,96,0))
     logo(p,300,'logo_p',lambda u,v,h:M@Vector((120+u,-351-h,470+v)),-.5,1); logo(p,150,'logo_p',lambda u,v,h:M@Vector((-11-h,-u,470+v)),-.5,1); p.add(cyl(24,0,26,24),'estop',M@T(120,-352,690)@R(90,'X')); p.done()
     # 予備ボビンの架台
     p=Part('Spool_rack',cP); M=T(3350,1250,0)@R(8)
@@ -126,7 +129,7 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     [p.add(box(400,300,200,5),'p_card' if 'p_card' in MATS else 'h_wood',M@T(x,0,1953)) for x in(-560,120)]; p.done(); q.done()
     # 原料ガス設備: 既存のボンベ列に名札・流量盤
     p=Part('Gas_supply',cP)
-    for x,s in zip((900,1190,1480,1770),('C2H2','NH3','H2','Ar')): p.add(box(230,4,120,2),'sign',T(x,Y1-8,1830)); text(p,s,62,'mk_k',T(x,Y1-10,1830)@NORTH); p.add(cyl(116.8,1130,1190,40,0),{'C2H2':'mk_r','NH3':'logo_w','H2':'h_dark','Ar':'h_mid'}[s],T(x,Y1-300,0))
+    for x,s in zip((900,1190,1480,1770),('C2H2','H2','NH3','Ar')): p.add(cyl(116.8,1130,1190,40,0),{'C2H2':'mk_r','NH3':'logo_w','H2':'h_dark','Ar':'h_mid'}[s],T(x,Y1-300,0))      # 名札は lab.py の収納庫側
     M=T(250,Y1-130,1500); p.add(box(700,220,900,8),'white',M); p.add(box(620,6,420,2),'h_dark',M@T(0,-112,170)); text(p,'GAS / MFC',40,'mk_k',M@T(0,-111,-90)@NORTH)
     for i in range(4): Q=M@T(-220+146*i,-116,200); p.add(cyl(48,0,16,32),'sus',Q@R(90,'X')); p.add(cyl(42,16,17,32,0),'logo_w',Q@R(90,'X')); p.add(box(3,1.5,34,0),'mk_r',Q@T(0,-18,8)@R(r.uniform(-60,60),'Y')); p.add(cyl(16,0,40,20),'gun',Q@T(0,0,-120)@R(90,'X'))
     for i in range(4): p.add(sweep(resample(smooth([Vector((60+126*i,Y1-130,1060)),Vector((60+126*i,Y1-130,60+18*i)),Vector((60+126*i-60*i,Y1-900,30)),Vector((300-22*i,2300,24)),Vector((230-22*i,700,24)),Vector((215-22*i,430,60)),Vector((215-22*i,330,560))],10),45),7,8),'sus')

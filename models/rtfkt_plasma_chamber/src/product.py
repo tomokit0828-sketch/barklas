@@ -31,16 +31,16 @@ def dunk(name,coll,M,side=0,g=0.,glow=0.,fur=0,l0=.01,l1=.03,seed=1,rad=.0004):
     if fur: f=hair(name+'_fiber',coll,o,fur,l0,l1,seed,rad)
     return o,f
 def hair(name,coll,o,n,l0,l1,seed,rad):
-    """甲の表面から生えた炭素繊維。重力で垂れ、床で止まる"""
-    r=random.Random(seed); me=o.data; P=[p for p in me.polygons if p.center.z>.022]; w=[p.area for p in P]; V=[]; F=[]; K=6; R3=o.matrix_world.to_3x3(); z0=o.matrix_world.translation.z
-    for p in r.choices(P,w,k=n):
-        a,b,c=[me.vertices[i].co for i in p.vertices[:3]]; u,v=sorted((r.random(),r.random())); q=o.matrix_world@(a*u+b*(v-u)+c*(1-v)); d=(R3@p.normal).normalized(); d=(d+Vector([r.gauss(0,.45) for _ in range(3)])).normalized(); L=r.uniform(l0,l1)*(1 if r.random()<.93 else 1.9); Q=[]
-        for i in range(K): Q.append(q.copy()); d=(d+Vector((r.gauss(0,.16),r.gauss(0,.16),-.32-L*4))).normalized(); q=q+d*L/(K-1); q.z=max(q.z,z0+.001)
-        for i,x in enumerate(Q):
-            t=(Q[min(i+1,K-1)]-Q[max(i-1,0)]).normalized(); s=t.cross(Vector((.13,.21,.97))).normalized(); y=t.cross(s); k=rad*(1-.6*i/(K-1)); b0=len(V)
-            for j in range(3): e=2*math.pi*j/3; V.append(x+s*k*math.cos(e)+y*k*math.sin(e))
-            if i: F+=[(b0-3+j,b0-3+(j+1)%3,b0+(j+1)%3,b0+j) for j in range(3)]
-    m=bpy.data.meshes.new(name); m.from_pydata(V,[],F); m.shade_smooth(); m.materials.append(bpy.data.materials['cf']); h=bpy.data.objects.new(name,m); coll.objects.link(h); return h
+    """甲の表面から生えた炭素繊維。細い毛が数本ずつ寄り集まり、縮れながら重力で垂れ、床で止まる"""
+    import numpy as np
+    r=random.Random(seed); me=o.data; F=[p for p in me.polygons if p.center.z>.022]; w=[p.area for p in F]; K=9; P=[]; R3=o.matrix_world.to_3x3(); z0=o.matrix_world.translation.z; tuft=7
+    for p in r.choices(F,w,k=n*3//tuft):
+        a,b,c=[me.vertices[i].co for i in p.vertices[:3]]; u,v=sorted((r.random(),r.random())); q0=o.matrix_world@(a*u+b*(v-u)+c*(1-v)); nr=(R3@p.normal).normalized(); d0=(nr*.8+Vector([r.gauss(0,.55) for _ in range(3)])).normalized(); L0=r.uniform(l0,l1)*(1 if r.random()<.92 else 1.8); ax=Vector([r.gauss(0,1) for _ in range(3)]).normalized(); cu=r.gauss(0,.35)
+        for _ in range(tuft):
+            q=q0+Vector([r.gauss(0,.0014) for _ in range(3)]); d=(d0+Vector([r.gauss(0,.16) for _ in range(3)])).normalized(); L=L0*r.uniform(.45,1.1); S_=[]
+            for i in range(K): S_.append((q.x,q.y,max(q.z,z0+.0006))); d=(d+ax.cross(d)*cu+Vector((r.gauss(0,.13),r.gauss(0,.13),-.14-L*2.6))).normalized(); q=q+d*L/(K-1)
+            P.append(S_)
+    P=np.array(P,'f4'); c=bpy.data.hair_curves.new(name); c.add_curves([K]*len(P)); c.set_types(type='CATMULL_ROM'); c.position_data.foreach_set('vector',P.ravel()); q=np.random.default_rng(seed); c.points.foreach_set('radius',(rad*.45*q.lognormal(0,.3,(len(P),1))*np.clip((1-np.linspace(0,1,K)[None])*3,.15,1)).astype('f4').ravel()); c.materials.append(bpy.data.materials.get('fiber') or bpy.data.materials['cf']); h=bpy.data.objects.new(name,c); coll.objects.link(h); return h
 def install(coll,X0=-4.2):
     """装置の台・棚の靴型を Dunk に置き換える。戻り値: 台の上の靴(と繊維)"""
     for n in ('Growth_stage_last','Shelf_lasts'): bpy.data.objects[n].hide_render=True; bpy.data.objects[n].hide_viewport=True

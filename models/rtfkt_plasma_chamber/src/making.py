@@ -3,11 +3,11 @@ import os,sys,wave,numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from found_tape import *
 import found_tape as ft
-F0,F1=630,750; FL=ImageFont.truetype(HERE+'/fonts/VT323-Regular.ttf',34)
+F0,F1=630,750; FL=ImageFont.truetype(ft.FN,22)
 def pick(v,f):      # 検証用に描いた分が無ければ本編のコマを使う
     f=src(f,v); return next(p for p in (f'{ver}/{v}/{f:04d}.exr',f'{film}/{f:04d}.exr') if os.path.exists(p))
 def flat(a,g): a=np.clip(a*g,0,None); a=1-np.exp(-1.25*a) if g!=1 else a.clip(0,1); return np.asarray(Image.fromarray((a.clip(0,1)**(1/2.2)*255).astype('uint8')).resize((W,H),Image.BICUBIC),float)/255
-def tag(im,x,y,s): d=ImageDraw.Draw(im); w=d.textlength(s,font=FL); d.rectangle((x,y,x+w+16,y+38),fill=(12,12,14)); d.text((x+8,y+1),s,font=FL,fill=(235,235,235))
+def tag(im,x,y,s): d=ImageDraw.Draw(im); w=d.textlength(s,font=FL); d.rectangle((x,y,x+w+16,y+38),fill=(12,12,14)); d.text((x+8,y+8),s,font=FL,fill=(235,235,235))
 def quad(a):
     f,g=a; t=tau(f); im=Image.new('RGB',(1440,1080))
     for i,(v,s) in enumerate((('A','A  HANDHELD'),('B','B  CCTV'),('C','C  TRIPOD'),('W','A  WIREFRAME'))):

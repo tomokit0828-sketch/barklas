@@ -190,14 +190,18 @@ def plate(poly,mp,top,bot,c=0,step=25):
         for a,b in B: f.append((id[b],id[a],id[a]+n,id[b]+n))
     return v,f
 FONT=None; FONT_LOGO=None
+def fontfile():
+    """文字はすべて1書体(RTFKT'S DNA Black)。利用者提供のためリポジトリには含めず環境変数 FONT で渡す。無いときは Anybody"""
+    return os.environ.get('FONT') or os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts','Anybody-UltraExpandedBlack.ttf')
+def font(): return bpy.data.fonts.load(fontfile(),check_existing=True)
 def textpoly(s,h,font=None):
     """文字列→ポリゴン群(高さh, 中央揃え)"""
     cu=bpy.data.curves.new('t','FONT'); cu.body=s; cu.align_x='CENTER'; cu.align_y='CENTER'; cu.size=h*1.35; cu.resolution_u=3
-    if font or FONT: cu.font=font or FONT
+    cu.font=font or FONT or globals()['font']()
     ob=bpy.data.objects.new('t',cu); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.update()
     me=ob.to_mesh(); r=([v.co.copy() for v in me.vertices],[tuple(p.vertices) for p in me.polygons]); ob.to_mesh_clear(); bpy.data.objects.remove(ob); bpy.data.curves.remove(cu); return r
 def text(p,s,h,m,M=None,mp=None):
-    v,f=textpoly(s,h)
+    v,f=textpoly(s,h); x=[q.x for q in v]; k=min(1,.80*h*len(s)/(max(x)-min(x)+1e-6)); v=[q*k for q in v]      # 幅の広い書体なので、字数に応じた幅に収める
     v=[mp(q.x,q.y,.7) if mp else q+Vector((0,0,.4)) for q in v]; p.add((v,f),m,M or Matrix())
 LOGO=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'logo.json')))
 def logo(p,w,m,mp0,h0=-.6,h1=.8,sub='Industry'):

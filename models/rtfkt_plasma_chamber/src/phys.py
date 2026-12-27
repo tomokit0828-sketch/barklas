@@ -58,7 +58,7 @@ EX,EY=(np.array([-.35,-4.0])-FX)/np.linalg.norm(np.array([-.35,-4.0])-FX)      #
 LEG=110      # 履き口(高さ約10cm)から立ち上がる太い束
 def standing():
     """背後のもの: 床から持ち上がった太い芯に、繊維が重力で垂れ下がる"""
-    n,K=260,44; z0=rng.uniform(.8,3.15,n); z0[:LEG]=rng.uniform(.30,1.35,LEG); a=rng.uniform(0,6.28,n); L=np.minimum(np.clip(z0*rng.uniform(.5,1.05,n),.45,2.2),np.where(rng.random(n)<.85,z0-.60,9)); L=np.maximum(L,.16); L[:LEG]=z0[:LEG]-.05; r=rng.choice([.003,.005,.008,.013,.024],n,p=[.25,.3,.25,.14,.06]); l=L/(K-1); ph=rng.uniform(0,6.28,(n,2))
+    n,K=260,44; z0=rng.uniform(.8,3.15,n); z0[:LEG]=rng.uniform(.30,1.35,LEG); a=rng.uniform(0,6.28,n); L=np.minimum(np.clip(z0*rng.uniform(.5,1.05,n),.45,2.2),np.where(rng.random(n)<.96,z0-.62,9)); L=np.maximum(L,.16); L[:LEG]=z0[:LEG]-rng.uniform(.09,.16,LEG); r=rng.choice([.003,.005,.008,.013,.024],n,p=[.25,.3,.25,.14,.06]); l=L/(K-1); ph=rng.uniform(0,6.28,(n,2))
     def root(t,z): 
         lean=.35+.65*ss((t-SEEN+.05)/.9); BN=1.55*lean*(z/3.15)**2.4; w=.036+.12*np.clip((z-.7)/.8,0,1)*np.clip((3.3-z)/1.9,0,1); c=np.stack([FX[0]+.13*np.sin(z*2.1+t*1.1)*np.clip(z-.4,0,1)+EX*BN,FX[1]+.10*np.sin(z*2.5-t*.9)*np.clip(z-.4,0,1)+EY*BN],-1); leg=.12*np.clip((1.0-z)/.55,0,1)*np.where(np.arange(n)%2,1,-1); return np.stack([c[...,0]+w*np.cos(a)-EY*leg,c[...,1]+w*np.sin(a)+EX*leg,z-.45*lean*(z/3.15)**4],-1)
     X=root(33.,z0)[:,None]+np.stack([np.cos(a),np.sin(a),0*a],-1)[:,None]*np.linspace(0,1,K)[None,:,None]*.20+np.array([0,0,-1.])*np.linspace(0,1,K)[None,:,None]*L[:,None,None]*.95; X[...,2]=np.maximum(X[...,2],r[:,None]); Xp=X.copy(); fix=np.zeros((n,K),bool); fix[:,0]=True; f0=int(round((SEEN-2.2+PRE)*FPS)); f1=int(round((DROP+.9+PRE)*FPS)); SUB=6; dt=1/FPS/SUB; out=[]

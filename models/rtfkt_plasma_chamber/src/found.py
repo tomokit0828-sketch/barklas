@@ -35,6 +35,10 @@ MV['carton']=movable('Carton_loose',_car,(0,0,0)); tri=MV['tripod']
 bpy.context.view_layer.update()
 Q=Part('CCTV',cP); M=frame(BA-BPOS,0,(BPOS-(BA-BPOS).normalized()*.16)*1000); Q.add(box(90,100,240,10),'p_crt',M); Q.add(beam(BPOS*1000,(8190,-6800,3800),40,40,4),'h_mid'); hide_b=Q.done()
 # スキンバイアル: 原料カプセル。素材は利用者提供のためリポジトリには含めない (環境変数 VIAL に .blend を渡したときだけ載る)
+def fiber_mat(name,rough=.24,col=(.0022,.0021,.0025)):
+    """炭素繊維の毛: 繊維軸に沿った反射(毛用の散乱モデル)。1本ごとに明るさと粗さを変える"""
+    m=bpy.data.materials.new(name); nt=m.node_tree; nt.nodes.clear(); o=nt.nodes.new('ShaderNodeOutputMaterial'); h=nt.nodes.new('ShaderNodeBsdfHairPrincipled'); [setattr(x,'default_value',{'Color':(*col,1),'Roughness':rough,'Radial Roughness':.42,'Random Roughness':.5,'Random Color':.6}[x.name]) for x in h.inputs if x.name in('Color','Roughness','Radial Roughness','Random Roughness','Random Color')]; nt.links.new(h.outputs[0],o.inputs[0]); return m
+FIB=fiber_mat('fiber')
 import product; STG=[]; PAIR=[]; VO=None
 if os.environ.get('VIAL'):      # 検査机の上で磁気浮上し、斜めのまま回り続ける
     VO=product.vial(cP,Matrix.Translation(VP)); Q=Part('Vial_levitator',cP); M=T(VP[0]*1000,VP[1]*1000,741)@R(14)
@@ -43,7 +47,7 @@ def vial_pose(t):
     a=math.radians(200.8)+2*math.pi*(t+3.7)/7; return Matrix.Translation(Vector(VP)+Vector((0,0,.006*math.sin(t*1.9))))@Matrix.Rotation(a,4,'Z')@Matrix.Rotation(math.radians(24),4,'Y')
 if product.has():
     STG=[o for o in product.install(cP) if o]; e=(Vector((-.35,-4.0))-Vector(FX[:2])).normalized(); a_=math.atan2(e.y,e.x)      # 背後の一足: つま先はこちら向き
-    for i,s_ in enumerate((1,-1)): PAIR+=[o for o in product.dunk(f'Dunk_it_{i}',cP,Matrix.Translation((FX[0]-e.y*.12*s_,FX[1]+e.x*.12*s_,0))@Matrix.Rotation(a_+.12*s_,4,'Z'),1-i,.55,5.,900,.01,.06,70+i,.0006) if o]
+    for i,s_ in enumerate((1,-1)): PAIR+=[o for o in product.dunk(f'Dunk_it_{i}',cP,Matrix.Translation((FX[0]-e.y*.12*s_,FX[1]+e.x*.12*s_,0))@Matrix.Rotation(a_+.12*s_,4,'Z'),1-i,.30,3.5,500,.008,.035,70+i,.0004) if o]
 SPOOL=bpy.data.objects['Winder_spool']; SP0=SPOOL.matrix_world.copy()
 # 除振ばねの上にある物はまとめて揺らす
 SHK=[o for o in bpy.data.objects if o.type=='MESH' and o.parent is None and o.users_collection and o.users_collection[0].name[:2] in('02','04')]+[bpy.data.objects['LIFT_ctrl']]
@@ -55,19 +59,42 @@ class Strands:
     def set(s,P,r):
         P=P.astype(float); t=np.gradient(P,axis=1); t/=np.linalg.norm(t,axis=-1,keepdims=True)+1e-9; x=np.cross(t,np.array([.13,.21,.97])); x/=np.linalg.norm(x,axis=-1,keepdims=True)+1e-6; y=np.cross(t,x); c=np.arange(s.nr)*2*math.pi/s.nr
         V=P[:,:,None]+r[:,:,None,None]*(x[:,:,None]*np.cos(c)[None,None,:,None]+y[:,:,None]*np.sin(c)[None,None,:,None]); s.me.vertices.foreach_set('co',V.astype('f4').ravel()); s.me.update(); s.o.hide_render=False
+class Hair:
+    """計算した繊維(芯)のまわりに細い毛を束ねる。毛先のほつれ・縮れ・長さの不揃い・はぐれ毛"""
+    def __init__(s,name,n,K,m,B,wid,friz,seed,loose,mat,KC=36,cut=.45,stag=0):
+        s.n,s.K,s.m,s.KC=n,K,m,KC; q=np.random.default_rng(seed); N_=n*m; s.g=np.repeat(np.arange(n),m); s.c=bpy.data.hair_curves.new(name); s.c.add_curves([KC]*N_); s.c.set_types(type='CATMULL_ROM'); s.c.materials.append(mat); s.o=bpy.data.objects.new(name,s.c); cP.objects.link(s.o); s.o.hide_render=True
+        u=np.linspace(0,1,KC)[None]; e=1-cut*q.random((N_,1))**1.6; e[::m]=1; q0=np.random.default_rng(seed+1); u0=stag*q0.random((N_,1))**1.5; s.u=u0+u*np.maximum(e-u0,.05); a=q.uniform(0,6.283,(N_,1)); rr=np.sqrt(q.random((N_,1))); fly=q.random((N_,1))<.14; rr=rr*np.where(fly,q.uniform(1.5,3.2,(N_,1)),1)
+        gw=q.uniform(1.5,4.5,(n,1))[s.g]; gp=q.uniform(0,6.283,(n,1))[s.g]; prof=loose(s.u)*(1+.35*np.sin(s.u*6.283*gw+gp)); tw=a+(q.normal(0,2.2,(n,1))[s.g]+q.normal(0,.8,(N_,1)))*s.u*2
+        R_=np.asarray(B)[s.g][:,None]*rr*prof; s.x=R_*np.cos(tw); s.y=R_*np.sin(tw); fz=friz*np.where(fly,2.6,q.uniform(.4,1.3,(N_,1)))*np.minimum(u*5,1)*(.5+u)
+        for w,am in ((9,1.),(21,.55),(47,.25)): s.x+=fz*am*np.sin(s.u*w*q.uniform(.7,1.4,(N_,1))+q.uniform(0,6.283,(N_,1))); s.y+=fz*am*np.sin(s.u*w*q.uniform(.7,1.4,(N_,1))+q.uniform(0,6.283,(N_,1)))
+        s.r=(wid*q.lognormal(0,.55,(N_,1))*np.clip((1-u)*5,.12,1)*(np.clip(u*14,.06,1) if stag else 1)).astype('f4'); s.i=np.minimum((s.u*(K-1)).astype(int),K-2); s.f=(s.u*(K-1)-s.i)[...,None]
+    def set(s,P,mask=None):
+        P=P.astype(float); t=np.gradient(P,axis=1); t/=np.linalg.norm(t,axis=-1,keepdims=True)+1e-9
+        # ねじれの少ない枠: 前の節の横方向を引き継ぐ
+        X=np.empty_like(P); x=np.cross(t[:,0],np.array([.13,.21,.97])); x/=np.linalg.norm(x,axis=-1,keepdims=True)+1e-9; X[:,0]=x
+        for k in range(1,P.shape[1]): x=x-(x*t[:,k]).sum(-1,keepdims=True)*t[:,k]; x/=np.linalg.norm(x,axis=-1,keepdims=True)+1e-9; X[:,k]=x
+        Y=np.cross(t,X); g=s.g[:,None]; j=lambda A:A[g,s.i]*(1-s.f)+A[g,s.i+1]*s.f; V=j(P)+j(X)*s.x[...,None]+j(Y)*s.y[...,None]; r=s.r
+        if mask is not None:      # mask: 芯ごとの「ここまで出ている」割合
+            lim=mask[s.g][:,None]; ok=s.u<=lim; k=np.maximum(ok.sum(1)-1,0); last=V[np.arange(len(V)),k][:,None]; V=np.where(ok[...,None],V,last); r=np.where(ok&(lim>.02),s.r,0).astype('f4')
+        V[...,2]=np.maximum(V[...,2],s.r); s.c.position_data.foreach_set('vector',V.astype('f4').ravel()); s.c.points.foreach_set('radius',np.broadcast_to(r,V.shape[:2]).ravel()); s.c.update_tag(); s.o.hide_render=False
 class Sim:
-    def __init__(s,k,nr,taper,crimp=0):
-        s.P=PH[k]; s.r=PH[k+'_r']; n,K=s.P.shape[1:3]; s.o=Strands('It_'+k,n,K,nr); u=np.linspace(0,1,K)[None]; s.rr=s.r[:,None]*taper(u)*(1+.18*np.sin(u*53+np.arange(n)[:,None]*2.4)); s.f0=int(PH[k+'_f0']) if k+'_f0' in PH else 0; s.F=PH.get(k+'_f'); s.S=PH.get(k+'_s'); q=np.random.default_rng(5); x=np.linspace(0,1,K)[None]; s.cr=np.stack([sum(q.normal(0,1,(n,1))*np.sin(x*w+q.uniform(0,6.28,(n,1))) for w in (17,31,58))/2.2 for _ in range(3)],-1)*np.minimum(x*8,1)[...,None]*crimp
+    def __init__(s,k,m,B,wid,friz,loose,wave=0,mt=None,cut=.45,KC=36,stag=0):
+        s.P=PH[k]; s.r=PH[k+'_r']; n,K=s.P.shape[1:3]; s.wire=MODE=='wire'; s.o=Strands('It_'+k,n,K,5) if s.wire else Hair('It_'+k,n,K,m,B(s.r),wid,friz,len(k)*7+n,loose,mt or FIB,KC,cut,stag)      # 線画では計算した芯そのものを見せる
+        s.f0=int(PH[k+'_f0']) if k+'_f0' in PH else 0; s.F=PH.get(k+'_f'); s.S=PH.get(k+'_s'); q=np.random.default_rng(5); x=np.linspace(0,1,K)[None]; s.cr=np.stack([sum(q.normal(0,1,(n,1))*np.sin(x*w+q.uniform(0,6.28,(n,1)))*a_ for w,a_ in ((8,1.),(17,.6),(31,.3))) for _ in range(3)],-1)*np.minimum(x*8,1)[...,None]*wave
     def show(s,f,off=None):
-        i=(f-s.f0) if s.F is None else int(np.searchsorted(s.F,f,'right')-1); 
+        i=(f-s.f0) if s.F is None else int(np.searchsorted(s.F,f,'right')-1)
         if i<0 or (s.F is None and i>=len(s.P)): s.o.o.hide_render=True; return
-        P=s.P[min(i,len(s.P)-1)]+s.cr
-        if s.S is not None:      # まだ通っていない場所の繊維は出さない: 先頭の位置に畳む
-            c=(s.S<=head(tau(f))-.6).sum(1); P=P.copy(); K=P.shape[1]
-            for a in range(len(P)): P[a,c[a]:]=P[a,c[a]-1] if c[a] else (0,0,-5)
-        s.o.set(P if off is None else P+np.array(off),s.rr)
-BODY=Sim('body',6,lambda u:1-.75*np.abs(2*u-1)**2.5,.006); TRAIL=Sim('trail',5,lambda u:np.clip(np.minimum(u,1-u)*14,.15,1)); STAND=Sim('stand',6,lambda u:1-.7*u,.011); CREEP_=Sim('creep',6,lambda u:np.clip(u*9,.25,1)); TOW_=Sim('tow',5,lambda u:1+0*u)
-TOW_.o.me.materials[0]=bpy.data.materials['cf']
+        P=s.P[min(i,len(s.P)-1)]+s.cr; K=P.shape[1]; mk=None
+        if off is not None: P=P+np.array(off)
+        if s.S is not None: mk=((s.S<=head(tau(f))-.6).sum(1)-1)/(K-1)      # まだ通っていない場所の繊維は出さない
+        if not s.wire: s.o.set(P,mk); return
+        if mk is not None:
+            P=P.copy()
+            for a in range(len(P)): c=int(round(mk[a]*(K-1)))+1; P[a,c:]=P[a,c-1] if c else (0,0,-5)
+        s.o.set(P,np.repeat(s.r[:,None]*.45,K,1))
+tip=lambda a,b,c:(lambda u:a+(1-a)*np.minimum(u/b,1)+c*np.clip((u-.72)/.28,0,1)**1.5)
+BODY=Sim('body',44,lambda r:.016+1.1*r,.00085,.0065,lambda u:.35+.65*np.sin(np.pi*np.clip(u*.9+.05,0,1))+1.2*np.clip((u-.75)/.25,0,1)**1.4,.012,cut=.6); TRAIL=Sim('trail',46,lambda r:.010+1.8*r,.0007,.006,lambda u:.55+.45*np.sin(u*23)**2+1.5*np.clip((u-.85)/.15,0,1),.010,KC=90,cut=.7); STAND=Sim('stand',46,lambda r:.013+.9*r,.0008,.007,tip(.4,.25,1.1),.016,cut=.6); CREEP_=Sim('creep',90,lambda r:.010+1.1*r,.00017,.0055,lambda u:.45+.75*np.minimum(u/.35,1),.011,KC=60,cut=.5,stag=.16)
+TOW_=Sim('tow',26,lambda r:0*r+.0042,.0005,.0006,lambda u:1+0*u,0,fiber_mat('fiber_tow',.22),cut=0)
 # 濡れた跡 (床の部分だけ)
 s0=float(SL[np.argmax(D_[:,2]<.03)]); NSM=420; sm=bpy.data.meshes.new('It_smear'); sm.from_pydata([(0,0,-5)]*(NSM*9),[],[(a*9+c,a*9+c+1,a*9+c+10,a*9+c+9) for a in range(NSM-1) for c in range(8)]); sm.shade_smooth(); uv=sm.uv_layers.new(name='uv')
 for lp_ in sm.loops: a,c=divmod(lp_.vertex_index,9); uv.data[lp_.index].uv=(a/NSM*PL,c/4-1)
@@ -135,7 +162,7 @@ def focus(v,t):
     if v=='B': return 9,16
     if v=='X': return (Vector(XS[3:6])-Vector(XS[:3])).length,8
     if v=='C': return 2.7,8
-    if t>DROP+.5: return (1.3 if t<39.3 else .3),5
+    if t>DROP+.5: return 1.3+(.15-1.3)*ss((t-39.0)/.9),5+9*ss((t-39.0)/.9)
     p=hand(t)[0]; 
     if t<-2.6: return (Vector(VP)-p).length,7
     if t<.6: return (Vector(BD)-p).length,8
@@ -144,7 +171,7 @@ def focus(v,t):
     if 10.9<t<16.5: return (Vector(W_)-p).length,7
     return 3.6,8
 if __name__=='__main__':
-    out=os.path.abspath(AV[0]); os.makedirs(out,exist_ok=True); r=sc.render; r.use_motion_blur=not MODE; r.motion_blur_shutter=.5; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'; r.image_settings.exr_codec='DWAA'; sc.cycles.use_denoising=True; k.dof.use_dof=True
+    out=os.path.abspath(AV[0]); os.makedirs(out,exist_ok=True); r=sc.render; r.use_motion_blur=not MODE; sc.cycles_curves.shape='RIBBONS'; r.motion_blur_shutter=.5; r.image_settings.file_format='OPEN_EXR'; r.image_settings.color_depth='16'; r.image_settings.exr_codec='DWAA'; sc.cycles.use_denoising=not os.environ.get('NODN'); k.dof.use_dof=True
     if MODE:
         m=bpy.data.materials.new('CHECK'); nt=m.node_tree; nt.nodes.clear(); o=nt.nodes.new('ShaderNodeOutputMaterial'); e=nt.nodes.new('ShaderNodeEmission'); L=nt.links.new
         if MODE=='wire': w_=nt.nodes.new('ShaderNodeWireframe'); w_.use_pixel_size=True; w_.inputs[0].default_value=.55; mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; L(w_.outputs[0],mx.inputs[0]); mx.inputs[6].default_value=(.012,.013,.016,1); mx.inputs[7].default_value=(.62,.66,.72,1); L(mx.outputs[2],e.inputs[0])

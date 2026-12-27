@@ -4,7 +4,7 @@ import os,sys,math,subprocess,numpy as np,OpenEXR
 from PIL import Image,ImageDraw,ImageFont
 from scipy.ndimage import gaussian_filter as gf,gaussian_filter1d as g1
 from story import *
-W,H=640,480; HERE=os.path.dirname(os.path.abspath(__file__)); FT=ImageFont.truetype(HERE+'/fonts/VT323-Regular.ttf',28); FS=ImageFont.truetype(HERE+'/fonts/VT323-Regular.ttf',22)
+W,H=640,480; HERE=os.path.dirname(os.path.abspath(__file__)); FN=os.environ.get('FONT') or HERE+'/fonts/Anybody-UltraExpandedBlack.ttf'; FT=ImageFont.truetype(FN,19); FS=ImageFont.truetype(FN,15)
 def rd(p):
     with OpenEXR.File(p) as f: c=f.channels(); a=(c['RGB'].pixels if 'RGB' in c else c['RGBA'].pixels[...,:3]).astype('f4')
     return np.nan_to_num(np.clip(a,0,200))
