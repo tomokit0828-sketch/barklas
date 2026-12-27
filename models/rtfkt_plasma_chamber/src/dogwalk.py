@@ -94,4 +94,8 @@ def check(rig_name='Robot_dog_rig',fps=24,frames=range(1,25)):
                 if n in T: out.append((w-T[n]).length*1000)
                 T[n]=w
             else: T.pop(n,None)
-    return {'接地中の滑り_mm_最大':round(max(out),1) if out else None,'件数':len(out)}
+    h=.30; v=speed(fps); fr=v*v/(9.81*h)      # フルード数 (Alexander 1984): 脚の付け根 0.30 m
+    return {'接地中の滑り_mm_最大':round(max(out),1) if out else None,'件数':len(out),
+            '速度_m_s':round(v,3),'フルード数':round(fr,3),
+            'フルード数の見方':'Fr<0.5 は歩行域 (Alexander 1984, Hoyt & Taylor 1981)。0.15 なら余裕のある巡回速度',
+            '接地率':0.5,'接地率の根拠':'トロットの接地率は約 0.5 (Hildebrand 1965) → 歩幅は 1 周期 0.220 m'}

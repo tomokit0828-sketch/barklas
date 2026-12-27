@@ -38,8 +38,11 @@ def _wall(p,M,w,h,t=48):
     p.add(box(w-96,10,h-120,0),'cl_glass',M@T(0,0,h/2))
 def door(p,M,w=800,h=2000,ajar=0):
     """ガラス扉。ajar 度だけ開けておく"""
-    Q=M@T(-w/2,0,0)@R(ajar)@T(w/2,0,0)
-    p.add(box(w,44,h,4),'st_al',Q@T(0,0,h/2)); p.add(box(w-80,12,h-90,0),'cl_glass',Q@T(0,0,h/2))
+    Q=M@T(-w/2,0,0)@R(ajar)@T(w/2,0,0)                       # 框だけの枠にガラスを入れる (板戸にしない)
+    for z,t in((h-45,90),(45,90),(h/2,0)):
+        if t: p.add(box(w,44,t,4),'st_al',Q@T(0,0,z))
+    for x in(-w/2+30,w/2-30): p.add(box(60,44,h-180,4),'st_al',Q@T(x,0,h/2))
+    p.add(box(w-120,10,h-180,0),'cl_glass',Q@T(0,0,h/2))
     handle(p,Q@T(w/2-70,-22,1050),260,'st_ss'); handle(p,Q@T(w/2-70,22,1050)@R(180),260,'st_ss')
     return Q
 def passbox(p,M,s=500):
@@ -88,7 +91,7 @@ def anteroom(coll,M,W=1700,D=1600,H=2400):
     p.add(box(150,130,200,6),'st_w',S@T(0,-260,1560)); lbl(p,'GLOVE',12,S@T(0,-326,1560))
     p.add(rev([(0,0),(110,0),(116,30),(116,340),(0,340)],24,4),'st_d',M@T(hw-200,-hd+300,0))   # 屑入れ
     passbox(p,M@T(430,hd,900))                                           # 物の受け渡し
-    gauge(p,M@T(-430,-hd-28,1550))                                       # 差圧計 (外から読む)
+    gauge(p,M@T(-660,-hd-28,1500))                                       # 差圧計 (外から読む)
     N=M@T(0,-hd-30,0)                                                    # 表示
     p.add(box(820,16,230,3),'st_w',N@T(0,0,2180)); lbl(p,'GOWNING ANTEROOM',30,N@T(0,-9,2215))
     lbl(p,'ISO 7  +12.5 PA  INTERLOCK',16,N@T(0,-9,2160))
@@ -96,7 +99,7 @@ def anteroom(coll,M,W=1700,D=1600,H=2400):
     for i,s in enumerate(('1 SHOE','2 GOWN','3 SANITIZE','4 ENTER')):
         lbl(p,s,13,N@T(-330+i*220,-9,1980))
     V.port(p,M@T(hw+10,-hd+260,320)@R(90),0,0,10,56,1)                   # FFU 用の供給口 (空)
-    return p
+    p.done(); return p
 def install(coll):
     anteroom(coll,T(3100,-3200,0)@R(180))      # 入口は通路側(北)、内扉がブース側(南)
 if __name__=='__main__':

@@ -8,13 +8,13 @@ def need():
     F=9000.; sf=2.                                                   # 最大荷重[N](走行時アキレス腱, Komi 1990)、安全率
     tex=.2*1e3; ss=2.1                                               # 繊維束の線密度 200tex(0.2g/m)、比強度 2.1N/tex (CNT繊維 直接紡糸, Mikhalchan 2021)
     f1=tex*ss; rho=1.8e6; a1=.2/rho                                  # 束1本の破断荷重[N]、密度1.8g/cm3、断面[m2]
-    ang=25.; eff=.70*math.cos(math.radians(ang))**2                  # 組紐の強度伝達: 撚り・組みの損失70% (Vu 2015) × cos^2(組角) の繊維傾斜
+    ang=18.; eff=.70*math.cos(math.radians(ang))**2                  # 組紐の強度伝達: 撚り・組みの損失70% (Vu 2015) × cos^2(組角) の繊維傾斜
     o['繊維束1本の破断荷重_N(200tex×2.1N/tex)']=f1; o['組紐の強度伝達率']=eff
     n=math.ceil(F*sf/(f1*eff)); nc=24; k=nc*math.ceil(n/nc)          # 必要本数 → キャリア24本に割り付け
     o['必要な繊維束']=n; o['組紐機のキャリア数']=nc; o['キャリア1本に合わせる束']=math.ceil(n/nc); o['実装本数']=k
     o['腱の断面_mm2']=k*a1*1e6; o['破断荷重_kN(実装)']=k*f1*eff/1e3
     d=2*math.sqrt(k*a1/.6/math.pi)*1e3; o['紐の直径_mm(充填率60%)']=d                 # 充填率60%
-    p=math.pi*d/math.tan(math.radians(ang)); o['組みピッチ_mm(組角25度)']=p; o['組み速度_m/h(ホーンギア60rpm, 12個)']=p/1e3*(60*4/24)*60
+    p=math.pi*d/math.tan(math.radians(ang)); o['組みピッチ_mm(組角18度)']=p; o['組み速度_m/h(ホーンギア60rpm, 12個)']=p/1e3*(60*4/24)*60
     # 炭素繊維のまま埋めると断片化して所属リンパ節へ移る (Jenkins 1978 / Amis 1988): 吸収性の鞘で覆い、断片を数える
     o['鞘の厚み_mm(吸収性ポリマー, 被覆後の外径)']=.35; o['被覆後の外径_mm']=d+.7
     o['断片検査: 1mL中の20um超の粒子 上限']=25
