@@ -204,6 +204,7 @@ if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
     plain("Bone", "9c22ff", 0, .42, .2, .9); plain("Hub", "a77bff", 0, .35, .4); 
+    plain("PE_Sheet", "1b1226", 0, .42)
     plain("Glow_Soft", "b266ff", 0, .4, 0, .9); plain("PTFE", "eceaf0"); plain("Ink", "f4f2f8", 0, .4, 0, .25)
     plain("Steel", "8d8c94", 1., .2); plain("Glow_Dim", "8a4be0", 0, .5, 0, .35); plain("Glow_Vial", "9a55f0", 0, .5, 0, .5)
     for n_, c_ in (("Glass", "ffffff"), ("Water", "ffffff"), ("Liquid", "ffffff"), ("Liquid_Dark", "ffffff"), ("Bubble", "ffffff")):

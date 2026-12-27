@@ -26,6 +26,7 @@ TABLE = {
     "White_Plastic": ("ASA",                                            "moulded",                       1070, 1.52, .35),
     "Red_Plastic":   ("ABS",                                            "moulded, violet",               1050, 1.54, .3),
     "Blue_Plastic":  ("ABS",                                            "moulded, white",                1050, 1.54, .3),
+    "PE_Sheet":      ("Polyethylene sheet, 1.5 mm",                     "moulded, black-violet",         950,  1.51, .42),
     "Rubber":        ("EPDM rubber",                                    "moulded",                       1150, 1.52, .62),
     "Rubber_Soft":   ("Silicone rubber, 50 Shore A",                    "matt",                          1130, 1.41, .72),
     "Hose_Violet":   ("Polyurethane hose",                              "extruded, violet",              1200, 1.50, .28),

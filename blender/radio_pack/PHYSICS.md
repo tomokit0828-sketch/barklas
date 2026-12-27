@@ -56,6 +56,7 @@ Blender のマテリアルと GLB の `extras` に素材名・仕上げ・密度
 | `White_Plastic` | ASA | moulded | 1070 | 1.52 |
 | `Red_Plastic` | ABS | moulded, violet | 1050 | 1.54 |
 | `Blue_Plastic` | ABS | moulded, white | 1050 | 1.54 |
+| `PE_Sheet` | Polyethylene sheet, 1.5 mm | moulded, black-violet | 950 | 1.51 |
 | `Rubber` | EPDM rubber | moulded | 1150 | 1.52 |
 | `Rubber_Soft` | Silicone rubber, 50 Shore A | matt | 1130 | 1.41 |
 | `Hose_Violet` | Polyurethane hose | extruded, violet | 1200 | 1.5 |

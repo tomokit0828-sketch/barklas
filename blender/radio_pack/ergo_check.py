@@ -52,3 +52,7 @@ if "Suspension" in cen:
     print(f"sprung payload {m:.1f} kg: total cord stiffness {k:.0f} N/m, natural {STEP / RATIO:.2f} Hz vs step {STEP} Hz")
     print(f"  undamped 1-DOF model: load bounce and accelerative force -{100 * (1 - T):.0f} %, travel +/-{HIP * r2 / (r2 - 1):.1f} cm")
     print(f"  adjusted: {P.stiffness(4):.0f} N/m at 4 km/h to {P.stiffness(6.4):.0f} N/m at 6.4 km/h (physics.py uses {P.M_LOAD} kg)"); assert abs(m - P.M_LOAD) < .1
+cost = lambda kg: 1 + 1.96 * (kg / BODY) ** 1.36          # walking cost relative to no load, resting cost excluded (LCDA backpacking equation, Looney et al. 2022)
+print(f"walking cost: +{100 * (cost(M - CARGO) - 1):.0f} % empty, +{100 * (cost(M) - 1):.0f} % with cargo;  1 kg less saves {100 * (1 - cost(M - 1) / cost(M)):.1f} %;  the {KG['Suspension']} kg suspension itself costs {100 * (cost(M) / cost(M - KG['Suspension']) - 1):.1f} %")
+print(f"vertical load on the shoulders {M * 9.81 * .7:.0f} N if the hips take 30 % (LaFiandra & Harman 2004); proposed limit 145 N")
+print(f"to centre the load, pack the cargo {M * com[0] / CARGO:.1f} cm to the left")

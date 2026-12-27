@@ -73,7 +73,8 @@ def build(g):
         P = drape(G, 1.0, 12)
         k = len(P); w = [8.3 if i < k * .8 else 8.3 - 4.3 * (i / (k - 1) - .8) / .2 for i in range(k)]     # 8 cm: lowest shoulder pressure
         strap(f"Shoulder_Pad_{L}", P, w, 1.5, "Canvas", 0, 3.3)
-        strap(f"Shoulder_Webbing_{L}", P[3:], 2.6, .3, "Canvas_Strap", .9)
+        strap(f"Shoulder_Stiffener_{L}", P[2:-3], 5.6, .15, "PE_Sheet" if "PE_Sheet" in g["MAT"] else "Black", .83)      # stiff layer over the soft pad spreads the load
+        strap(f"Shoulder_Webbing_{L}", P[3:], 2.6, .3, "Canvas_Strap", 1.06)
         e = P[-1]
         Q = drape(smooth([tuple(e), tuple(e.lerp(V((s * 16.6, 7.7, -39.5)), .5) + V((s * 1.2, 0, 0))), (s * 16.6, 7.7, -39.5)], 12), .6, 4)   # meets the belt just behind the body midline
         strap(f"Shoulder_Lower_{L}", Q, 2.4, .3, "Canvas_Strap", .1)
