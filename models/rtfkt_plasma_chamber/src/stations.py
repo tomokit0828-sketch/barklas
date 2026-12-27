@@ -217,6 +217,6 @@ def walls(cP,X0,X1,Y0,Y1):
     p.done()
 def install(cP,X0,X1,Y0,Y1,H0):
     import kit,process,props,capsule; smats(); props.pmats(); f=(kit.FONT,kit.FONT_LOGO); kit.FONT=kit.FONT_LOGO=kit.font()
-    import sheath as SH; braider(cP,T(150,-5300,0)); SH.sheath(cP,T(1760,-6250,0)); SH.counter(cP,T(-700,-6950,0)@R(180)); booth(cP,T(4150,-5500,0)); perfusion(cP,T(6560,2560,0)@R(-90),capsule.AT); cold(cP,Y0+12); overhead(cP,X0,X1,Y0,Y1); walls(cP,X0,X1,Y0,Y1)
+    import sheath as SH, heat as HT; braider(cP,T(150,-5300,0)); HT.furnace(cP,T(6600,-1000,0)@R(-90)); HT.mediatank(cP,T(6560,1200,0)@R(-90)); SH.sheath(cP,T(1760,-6250,0)); SH.counter(cP,T(-700,-6950,0)@R(180)); booth(cP,T(4150,-5500,0)); perfusion(cP,T(6560,2560,0)@R(-90),capsule.AT); cold(cP,Y0+12); overhead(cP,X0,X1,Y0,Y1); walls(cP,X0,X1,Y0,Y1)
     p=Part('St_floor_marks',cP); [p.add(box(a,b,1,0),'h_tape',T(x,y,.8)) for a,b,x,y in((4100,50,4150,-7150),(4100,50,4150,-3850),(50,3250,2075,-5500),(50,3250,6225,-5500))]; p.add(ring(1290,1340,0,1.2,120,0),'h_tape',T(150,-5300,0)); p.done(); kit.FONT,kit.FONT_LOGO=f
 if __name__=='__main__': o={k:(v if isinstance(v,str) else round(v,3 if v<1 else 2)) for k,v in need().items()}; json.dump(o,open(HERE+'/stations.json','w'),ensure_ascii=False,indent=1); [print(k,v) for k,v in o.items()]

@@ -37,24 +37,25 @@ def skin(M,name='Vial_cartridge'):
 def cartridge(p,M,lit=1.,num=1,out=0):
     """VC-1 カートリッジ: スキンバイアル1本を、下の差し込み座・4本の柱・上の襟で挟んだもの。
     長手 +Z、正面 -Y、M は差し込み座の底。バイアル 118x107x338 mm、全長 470 mm"""
-    L=470; zv=76+169; O=R(22.5)
+    L=474; zv=88+169; O=R(22.5)
     # 下の差し込み座 (機械側の口に入る部分)
-    p.add(rev([(0,0),(66,0),(82,14),(82,56),(74,68),(74,76),(0,76)],8,2),'ge_dk',M@O)
-    for i in range(3): p.add(box(16,11,24,2),'ge_mid',M@R(120*i)@T(0,-81,34))                       # 回し止めの爪
-    p.add(box(30,10,20,2),'ge_mid',M@T(0,-83,14)); p.add(box(20,7,9,1),'ge_pur' if lit else 'ge_dk',M@T(0,-87,14))
+    p.add(rev([(0,0),(74,0),(92,14),(92,56),(84,68),(84,76),(0,76)],8,2),'ge_dk',M@O)
+    for i in range(3): p.add(box(16,11,24,2),'ge_mid',M@R(120*i)@T(0,-91,34))                       # 回し止めの爪
+    p.add(box(30,10,20,2),'ge_mid',M@T(0,-93,14)); p.add(box(20,7,9,1),'ge_pur' if lit else 'ge_dk',M@T(0,-97,14))
     [p.add(cyl(6,2,11,14,1),'ge_pad',M@T(x,y,0)) for x,y in((-18,-11),(18,-11),(0,20))]
-    p.add(rev([(0,76),(74,76),(74,92),(66,98),(0,98)],8,1.4),'ge_mid',M@O)
+    p.add(rev([(72,74),(84,74),(84,92),(76,98),(72,98)],8,1.4),'ge_mid',M@O)      # 中は開ける (バイアルが通る)
     # 4本の柱と上の襟
-    for i in range(4):
-        Q=M@R(90*i+45)@T(0,-86,0); p.add(box(26,22,328,3),'ge_mid',Q@T(0,0,250)); p.add(box(32,28,18,3),'ge_dk',Q@T(0,0,100)); p.add(box(32,28,18,3),'ge_dk',Q@T(0,0,398))
-    p.add(rev([(0,398),(74,398),(82,410),(82,446),(74,458),(66,464),(0,464)],8,2),'ge_dk',M@O)
-    p.add(box(20,10,30,2),'ge_mid',M@T(0,-82,458)); p.add(box(11,6,22,1),'st_blk',M@T(0,-86,458))    # 鍵の溝
-    for sx in(-1,1): p.add(box(30,7,8,1),'ge_pur' if lit else 'ge_mid',M@T(sx*12,-84,412)@R(sx*40))  # 山形の印
-    knurl(p,M@T(0,0,L-6),62,20,16,'ge_dk'); p.add(ring(14,20,L+6,L+10,24,0),'ge_pur' if lit else 'ge_mid',M)
-    lbl(p,f'VC-1  NO {num:02d}',11,M@T(0,-82.6,56)); lbl(p,'600 kWh',8,M@T(0,-82.6,40))
-    logo(p,40,'logo_p',lambda u,v,h:M@Vector((u,-82.6-h,440+v)),0,1)
+    for i in (1,2,3):                                                                            # 柱は左右と背面。正面は窓のまま開ける
+        Q=M@R(90*i)@T(0,-98,0); p.add(box(26,22,348,3),'ge_mid',Q@T(0,0,254)); p.add(box(32,28,18,3),'ge_dk',Q@T(0,0,100)); p.add(box(32,28,18,3),'ge_dk',Q@T(0,0,416))
+    p.add(rev([(72,416),(84,416),(92,426),(92,452),(84,462),(76,470),(0,470)],8,2),'ge_dk',M@O)
+    p.add(box(20,10,30,2),'ge_mid',M@T(0,-92,462)); p.add(box(11,6,22,1),'st_blk',M@T(0,-96,462))    # 鍵の溝
+    for sx in(-1,1): p.add(box(30,7,8,1),'ge_pur' if lit else 'ge_mid',M@T(sx*12,-94,426)@R(sx*40))  # 山形の印
+    knurl(p,M@T(0,0,L-4),72,20,16,'ge_dk'); p.add(ring(14,20,L+6,L+10,24,0),'ge_pur' if lit else 'ge_mid',M)
+    lbl(p,f'VC-1  NO {num:02d}',11,M@T(0,-92.6,56)); lbl(p,'600 kWh',8,M@T(0,-92.6,40))
+    logo(p,40,'logo_p',lambda u,v,h:M@Vector((u,-92.6-h,446+v)),0,1)
     Q=M@T(0,0,zv)@R(14); o=skin(Q,f'Vial_{num:02d}')                                                # 中身 = 本物のスキンバイアル
-    text(p,'ENERGY',21,'logo_w',Q@T(-2,-56,-6)@U@R(90)); logo(p,40,'logo_p',lambda u,v,h:Q@Vector((u-2,-56.4-h,118+v)),0,1)
+    B_=Q@T(-44,0,0); p.add(box(44,6,300,1),'ge_dk',B_@T(0,-74,0))                                   # 窓の脇の表示帯
+    text(p,'ENERGY',21,'logo_w',B_@T(0,-77.2,-10)@U@R(90)); logo(p,38,'logo_p',lambda u,v,h:B_@Vector((u,-77.4-h,122+v)),0,1)
     if o is None:                                                                                   # 素材が無いときの代用
         p.add(cyl(56,zv-169,zv+169,8,6),'ge_frost',M@O); p.add(cyl(44,zv-150,zv+150,8,4),'st_med',M@O)
     elif lit:
@@ -63,13 +64,13 @@ def port(p,M,lit=1.,load=1,num=1,depth=250,flange=1):
     """どの機械にも付く共通の供給口。M = 取付面の中心、口は -Y を向く"""
     Q=M@R(-90,'X')                                                        # 口の軸を -Y に
     if flange:
-        p.add(plate(Polygon(oct_(250,250,52)),lambda u,v,h:M@Vector((u,-h,v)),14,0,2,0),'ge_mid')
-        [p.add(bolt(8),'bolt',M@T(x,-15,z)@R(-90,'X')) for x,z in((-104,-104),(104,-104),(-104,104),(104,104))]
+        p.add(plate(Polygon(oct_(270,270,56)),lambda u,v,h:M@Vector((u,-h,v)),14,0,2,0),'ge_mid')
+        [p.add(bolt(8),'bolt',M@T(x,-15,z)@R(-90,'X')) for x,z in((-114,-114),(114,-114),(-114,114),(114,114))]
     p.add(rev([(32,0),(44,0),(44,-14),(32,-14)],48,1),'ge_dk',Q@T(0,0,12)) if 0 else None
-    p.add(cyl(96,-depth,14,8,3),'ge_dk',Q@R(22.5)); p.add(cyl(84,-depth+6,15,8,0),'st_blk',Q@R(22.5))
-    for i in range(3): p.add(box(16,10,20,2),'ge_mid',Q@R(120*i+60)@T(0,-86,-22))
-    p.add(box(12,9,24,1.5),'ge_mid',Q@T(0,-86,-48))
-    p.add(ring(97,109,4,14,8,2),'ge_pur' if lit else 'ge_mid',M@R(-90,'X')@R(22.5))
+    p.add(cyl(106,-depth,14,8,3),'ge_dk',Q@R(22.5)); p.add(cyl(94,-depth+6,15,8,0),'st_blk',Q@R(22.5))
+    for i in range(3): p.add(box(16,10,20,2),'ge_mid',Q@R(120*i+60)@T(0,-96,-22))
+    p.add(box(12,9,24,1.5),'ge_mid',Q@T(0,-96,-48))
+    p.add(ring(107,119,4,14,8,2),'ge_pur' if lit else 'ge_mid',M@R(-90,'X')@R(22.5))
     lbl(p,'VC',12,M@T(0,-17,-136)); lbl(p,'3 kW',8,M@T(0,-17,-150))
     if load: cartridge(p,M@T(0,-6,0)@R(90,'X')@R(180,'Z'),lit,num)
 def converter(coll,M):

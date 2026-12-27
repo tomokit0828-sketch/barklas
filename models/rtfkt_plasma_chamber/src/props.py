@@ -31,7 +31,7 @@ def pyrometer(p,M):
     for s in(-1,1):
         for y,z in((22,189.5),(40,189.5)): p.add(bolt(3.6),'pr_dk',M@T(s*20.2,y,z)@R(90*s,'Y'))
         for y,z in((-17,193),(23,99)): p.add(cyl(2.6,0,.5,20,.1),'pr_dk',M@T(s*(16.3 if z>150 else 14.9),y,z)@R(90*s,'Y'))
-    p.add(box(17,1,9,.4),'pr_dk',M@T(0,46.6,190)); text(p,'983 C',5.2,'pr_glow',M@T(0,47.1,190)@R(180)@R(90,'X'))
+    p.add(box(17,1,9,.4),'pr_dk',M@T(0,46.6,190)); text(p,'712 C',5.2,'pr_glow',M@T(0,47.1,190)@R(180)@R(90,'X'))
     p.add(cyl(3.2,12,27,20,.4),'pr_al2',M@T(0,0,150)@R(-90,'X')); p.add(cyl(5,13,14.6,24,.3),'pr_al',M@T(0,0,150)@R(-90,'X')); p.add(slab_(rnd(sbox(26,134,31,166),1.6),-7,7,1,M),'pr_al2')      # 丁字の引き金
     for s in(-1,1):
         q=lambda y,z:side(M,15,y,z,s); a=-s; b0=-15 if s>0 else 9

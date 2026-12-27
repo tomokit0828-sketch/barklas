@@ -9,7 +9,7 @@ import kit; from kit import *
 HERE=os.path.dirname(os.path.abspath(__file__))
 def materials():
     for q in bpy.data.materials: MATS.setdefault(q.name,(q,0))
-    for a,k in ((('cf','#08080a',0,.42,'plastic'),{}),(('last','#d8d6d0',0,.55,'plastic'),{}),(('alumina','#e6e2d8',0,.4,'quartz'),{}),(('seg_off','#1a1b1d',0,.4,'none'),{}),(('board','#f1f1ee',0,.12,'none'),dict(coat=.6)),(('mk_k','#15161a',0,.6,'none'),{}),(('mk_p',LOGO['color'],0,.6,'none'),{}),(('mk_r','#a3161d',0,.6,'none'),{}),(('crt_on','#cfe9d8',0,.5,'none'),dict(emit=1.6)),(('sign','#e9e9e6',0,.45,'none'),{})):
+    for a,k in ((('cf','#08080a',0,.42,'plastic'),{}),(('last','#dcd8cc',.05,.46,'steel'),{}),(('alumina','#e6e2d8',0,.4,'quartz'),{}),(('seg_off','#1a1b1d',0,.4,'none'),{}),(('board','#f1f1ee',0,.12,'none'),dict(coat=.6)),(('mk_k','#15161a',0,.6,'none'),{}),(('mk_p',LOGO['color'],0,.6,'none'),{}),(('mk_r','#a3161d',0,.6,'none'),{}),(('crt_on','#cfe9d8',0,.5,'none'),dict(emit=1.6)),(('sign','#e9e9e6',0,.45,'none'),{})):
         if a[0] not in MATS: mat(*a,**k)
 # ---------- 靴型 ----------
 def last(L=268,seg=26,n=34,grow=0,seed=0):
