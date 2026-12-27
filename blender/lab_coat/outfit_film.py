@@ -19,4 +19,4 @@ for f in range(43, 217, 3): shot(f"b{f:03d}", f, 12, 1.5, 1.28, (0, -.08, 1.17),
 for f in range(76, 167, 3): shot(f"e{f:03d}", f, -35 + (f - 76) * .8, 1.2, 1.52, (0, -.05, 1.47), 80, 12)
 for f in range(76, 187, 3): shot(f"c{f:03d}", f, 112 + (f - 76) * .12, 1.5, 1.6, (0, .06, 1.42), 70, 10)
 for f in range(43, 157, 3): shot(f"d{f:03d}", f, 205, 1.75, 1.15, (0, .3, .93), 62, 12)
-lst = os.path.join(tmp, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\nduration .1\n" for p in seq)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-r", "30", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True); print("FILM", len(seq))
+lst = os.path.join(tmp, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\nduration 0.1\n" for p in seq)); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-r", "30", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True); print("FILM", len(seq))
