@@ -163,6 +163,18 @@ def perfusion(coll,M,at):
         p.add(sweep(fillet(P+mid,60),11,14),'st_ss'); p.add(sweep(fillet([q+Vector((34,-34 if q.y<2800 else 0,0)) for q in P+mid],60),11,14),'st_ss')
         for q in range(3):
             X=w.x+(e.x-w.x)*(q+.5)/3; p.add(cyl(5,z,4500,10,0),'st_gal',T(X,2700-i*75-17,0)); p.add(box(30,90,6,1),'st_gal',T(X,2700-i*75-17,z-14))
+    # 文献どおりの付帯設備 (Said 2022 / Werner 2017)
+    E_=M@T(-520,-150,0); p.add(box(260,220,300,8),'st_w',E_@T(0,0,1600)); p.add(box(210,6,180,2),'st_blk',E_@T(0,-114,1620))
+    [p.add(cyl(13,0,10,16,1),'st_led' if i==1 else 'st_ss',E_@T(-70+70*i,-114,1490)@R(-90,'X')) for i in range(3)]
+    lbl(p,'NMES  3 Hz / 250 us',10,E_@T(0,-116,1440)); p.add(box(260,16,80,3),'st_al',E_@T(0,-114,1772)); lbl(p,'STIM-3',18,E_@T(0,-122,1772))
+    for i,(ttl,col) in enumerate((('EXCHANGE 500 mL','st_med'),('WASTE','st_d'))):     # 3時間ごとの交換液と廃液
+        B_=M@T(810,-180+i*250,0)@R(-8+16*i); p.add(box(230,70,330,16),col,B_@T(0,0,1420)); p.add(box(120,24,40,6),'st_pvc',B_@T(0,0,1600))
+        p.add(cyl(7,0,120,12,0),'st_ss',B_@T(0,0,1600)); p.add(box(170,5,60,1),'st_w',B_@T(0,-38,1500)); lbl(p,ttl,9,B_@T(0,-42,1500))
+        p.add(sweep(smooth([B_@Vector((0,0,1255)),B_@Vector((-60,-40,1120)),M@Vector((500,-200,980))],8),7,10),'st_pvc')
+        p.add(beam((580,-330+i*20,1700),(810,-180+i*250,1700),26,20,2),'st_al',M); p.add(cyl(9,1600,1706,12,1),'st_ss',B_@T(0,0,0))
+    O_=M@T(-700,300,0); p.add(cyl(84,120,900,32,6),'st_w',O_); p.add(cyl(44,900,1010,24,4),'st_ss',O_); p.add(cyl(58,1010,1046,24,2),'st_d',O_)
+    [p.add(torus(92,8,20,32,8),'st_ss',O_@T(0,0,z)) for z in(360,760)]; lbl(p,'O2',22,O_@T(0,-86,620)); p.add(box(120,6,60,1),'st_w',O_@T(0,-85,620))
+    p.add(box(520,14,110,4),'st_al',M@T(0,-348,1520)); lbl(p,'31.5 C   93 mmHg   Hb 5 g/dL',14,M@T(0,-356,1520))
     hmi(p,M@T(0,-352,1330),360,240); p.add(box(300,30,20,3),'st_al',M@T(0,-340,1330)); [p.add(beam((s*140,-340,1330),(s*140,-340,1712),24,16,2),'st_al',M) for s in(-1,1)]; estop(p,M@T(420,-352,1330)); lbl(p,'PERFUSION PF-3',52,M@T(-250,-352,1722)); p.done()
 def fillet(P,r):
     """角を丸めた配管の経路"""

@@ -42,11 +42,15 @@ def equip(cP,X0,X1,Y0,Y1,H0):
     import terminal; crt=terminal.unit
     # --- 1. ガス容器収納庫 ×2 (可燃: C2H2,H2 / 毒性: NH3 + 不活性 Ar) : 常時排気、ガラス窓、散水ヘッド、自動遮断弁 ---
     p=Part('Lab_gas_cabinets',cP)
-    for cx,nm,gs in ((1045,'FLAMMABLE GAS',('C2H2','H2')),(1625,'TOXIC GAS',('NH3','Ar'))):
+    for cx,nm,gs in ((1045,'FLAMMABLE GAS',('C2H2','H2')),(1625,'TOXIC GAS',('NH3','NH3'))):      # NH3 は C2H2 の4倍流すので2本立て (使用中+予備)
         M=T(cx,Y1-335,0); [p.add(box(20,630,2050,2),W,M@T(s*279,0,1025)) for s in(-1,1)]; p.add(box(578,630,24,2),W,M@T(0,0,2062)); p.add(box(578,630,40,2),D,M@T(0,0,20)); p.add(box(560,8,2050,0),W,M@T(0,311,1025))
         F=M@T(0,-318,0); [p.add(box(578,26,h,3),W,F@T(0,0,z)) for z,h in((1960,180),(860,120),(110,140))]; [p.add(box(60,26,1700,3),W,F@T(x,0,1000)) for x in(-259,0,259)]
         for x in(-130,130): p.add(box(202,5,960,0),'lab_glass',F@T(x,0,1395)); p.add(box(202,5,620,0),'lab_glass',F@T(x,0,490)); p.add(box(14,30,150,3),'steel_b',F@T(x*.12,-22,1000))
         [p.add(box(150,4,9,0),D,F@T(0,-14,70+q*22)) for q in range(5)]; lab(p,nm,34,F@T(-60,-14,1985)); [lab(p,g,46,F@T(-140+270*i,-14,1915)) for i,g in enumerate(gs)]; p.add(box(90,40,60,4),D,F@T(215,-20,1975)); p.add(cyl(7,0,5,12),'h_ind',F@T(215,-41,1985)@R(90,'X'))
+        if cx>1500:      # 不活性ガス(Ar)は別置き: 壁の金具に1本
+            A_=T(2010,Y1-330,0); p.add(cyl(116,0,1480,36,6),'h_mid',A_); p.add(cyl(60,1480,1620,32,4),'steel_b',A_); p.add(cyl(78,1620,1660,32,2),'h_galv',A_)
+            p.add(box(300,40,30,3),W,A_@T(0,150,1180)); p.add(box(300,40,30,3),W,A_@T(0,150,560)); [p.add(torus(124,9,20,40,10),'steel_b',A_@T(0,0,z)) for z in(560,1180)]
+            p.add(box(170,6,70,2),W,A_@T(0,-120,900)); lab(p,'AR',30,A_@T(0,-124,900))
         p.add(cyl(82,2070,3470,36),'h_galv',T(cx,Y1-585,0)); p.add(ring(82,104,2074,2090,36),'h_mid',T(cx,Y1-585,0)); p.add(box(60,130,190,5),D,T(cx+105,Y1-585,2300))
     p.add(sweep([Vector((2050,Y1-585,3560)),Vector((X0+560,Y1-585,3560))],172,32,8),'h_galv'); [p.add(torus(176,5,0,36,8),'h_mid',T(x,Y1-585,3560)@R(90,'Y')) for x in range(X0+900,2000,1100)]; p.add(sweep(smooth([Vector((X0+560,Y1-585,3560)),Vector((X0+520,Y1-585,3700)),Vector((X0+520,Y1-500,4010))],8),172,32,8),'h_galv'); [p.add(cyl(5,3730,H0,8),'h_galv',T(x,Y1-585,0)) for x in(-3000,-1500,0,1500)]; p.done()
     # --- 2. 巻取機の上の吸込みフード (導電性の繊維粉じんを吸う) ---
@@ -56,7 +60,12 @@ def equip(cP,X0,X1,Y0,Y1,H0):
         for x,y,z in(a,b): v+=[Vector((x,y,z)),Vector((-x,y,z)),Vector((-x,-y,z)),Vector((x,-y,z))]
         return v,[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)]
     [p.add(fr(a,b),'h_galv',M) for a,b in zip(q,q[1:])]; [p.add(beam(a,b,30,30,2),'h_mid',M) for a,b in (((-450,-450,1990),(450,-450,1990)),((450,-450,1990),(450,450,1990)),((450,450,1990),(-450,450,1990)),((-450,450,1990),(-450,-450,1990)))]
-    p.add(sweep(resample(smooth([M@Vector((0,0,2390)),M@Vector((0,0,3150)),Vector((2050,1100,3560)),Vector((2050,Y1-585,3560))],10),60),170,32,8),'h_galv'); [p.add(cyl(5,2095,H0,8),'h_galv',M@T(x,y,0)) for x in(-420,420) for y in(-420,420)]; lab(p,'FIBER DUST EXHAUST',38,M@T(0,-456,2040)); p.done()
+    p.add(sweep(resample(smooth([M@Vector((0,0,2390)),M@Vector((0,0,3150)),Vector((2050,1100,3560)),Vector((2050,Y1-585,3560))],10),60),170,32,8),'h_galv'); [p.add(cyl(5,2095,H0,8),'h_galv',M@T(x,y,0)) for x in(-420,420) for y in(-420,420)]; lab(p,'FIBER DUST EXHAUST',38,M@T(0,-456,2040))
+    # HEPA と ばく露限界の掲示 (NIOSH CIB 65: 炭素系粒子 1 ug/m3, 8h TWA)
+    p.add(box(820,820,120,6),'h_galv',M@T(0,0,2150)); [p.add(box(760,24,80,2),W,M@T(0,-300+150*i,2150)) for i in range(5)]
+    p.add(box(460,10,180,3),W,M@T(0,-462,1880)); lab(p,'HEPA H14',26,M@T(0,-468,1902)); lab(p,'EC 1 ug/m3  8h TWA',14,M@T(0,-468,1866))
+    p.add(box(300,8,210,3),'mk_r' if 'mk_r' in MATS else D,M@T(-430,-300,1600)@R(90)); lab(p,'RESPIRATOR',13,M@T(-434,-300,1640)@R(90),'logo_w'); lab(p,'REQUIRED',13,M@T(-434,-300,1620)@R(90),'logo_w')
+    p.done()
     # --- 3. 受電盤と無停電電源 ---
     p=Part('Lab_power',cP); M=T(-1950,Y1-240,0); p.add(box(900,420,1560,8),'h_steel',M@T(0,0,800)); [p.add(box(430,8,1440,4),'h_steel',M@T(x,-214,800)) for x in(-222,222)]; p.add(box(26,20,120,3),D,M@T(20,-226,820)); [p.add(cyl(38,0,14,28),D,M@T(-330+110*i,-218,1330)@R(90,'X')) for i in range(3)]; [p.add(cyl(31,14,15,28),'logo_w',M@T(-330+110*i,-218,1330)@R(90,'X')) for i in range(3)]; lab(p,'MAIN 3P 200V 125A',32,M@T(-215,-220,1450)); [p.add(cyl(26,1580,3120,16),'h_galv',M@T(x,60,0)) for x in(-280,-180,-80)]
     M=T(-1090,Y1-420,0); p.add(box(420,680,1050,8),D,M@T(0,0,560)); feet(p,M,420,680); p.add(box(250,6,90,2),'black',M@T(0,-342,930)); lab(p,'UPS 3kVA',30,M@T(0,-344,1020),'logo_w'); [p.add(box(330,5,7,0),'h_joint',M@T(0,-342,160+q*24)) for q in range(20)]; p.done()

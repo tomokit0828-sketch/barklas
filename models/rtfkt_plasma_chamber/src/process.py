@@ -123,7 +123,7 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     [p.add(box(400,300,200,5),'p_card' if 'p_card' in MATS else 'h_wood',M@T(x,0,1953)) for x in(-560,120)]; p.done(); q.done()
     # 原料ガス設備: 既存のボンベ列に名札・流量盤
     p=Part('Gas_supply',cP)
-    for x,s in zip((900,1190,1480,1770),('C2H2','H2','NH3','Ar')): p.add(cyl(116.8,1130,1190,40,0),{'C2H2':'mk_r','NH3':'logo_w','H2':'h_dark','Ar':'h_mid'}[s],T(x,Y1-300,0))      # 名札は lab.py の収納庫側
+    for x,s in zip((900,1190,1480,1770),('C2H2','H2','NH3','NH3')): p.add(cyl(116.8,1130,1190,40,0),{'C2H2':'mk_r','NH3':'logo_w','H2':'h_dark','Ar':'h_mid'}[s],T(x,Y1-300,0))      # 名札は lab.py の収納庫側
     M=T(250,Y1-130,1500); p.add(box(700,220,900,8),'white',M); p.add(box(620,6,420,2),'h_dark',M@T(0,-112,170)); text(p,'GAS / MFC',40,'mk_k',M@T(0,-111,-90)@NORTH)
     for i in range(4): Q=M@T(-220+146*i,-116,200); p.add(cyl(48,0,16,32),'sus',Q@R(90,'X')); p.add(cyl(42,16,17,32,0),'logo_w',Q@R(90,'X')); p.add(box(3,1.5,34,0),'mk_r',Q@T(0,-18,8)@R(r.uniform(-60,60),'Y')); p.add(cyl(16,0,40,20),'gun',Q@T(0,0,-120)@R(90,'X'))
     for i in range(4): p.add(sweep(resample(smooth([Vector((60+126*i,Y1-130,1060)),Vector((60+126*i,Y1-130,60+18*i)),Vector((60+126*i-60*i,Y1-900,30)),Vector((300-22*i,2300,24)),Vector((230-22*i,700,24)),Vector((215-22*i,430,60)),Vector((215-22*i,330,560))],10),45),7,8),'sus')

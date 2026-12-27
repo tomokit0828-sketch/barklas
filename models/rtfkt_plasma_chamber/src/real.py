@@ -213,7 +213,12 @@ def hall(cP):
     p=Part('Roughing_pump',cP); M=T(-1560,1000,0)@R(24)
     p.add(box(420,820,400,14),'h_mid',M@T(0,0,270)); p.add(box(380,780,60,2),'h_dark',M@T(0,0,60)); [p.add(cyl(34,-14,14,24,2),'cable',M@T(x,y,34)@R(90,'Y')) for x in(-160,160) for y in(-320,320)]
     [p.add(box(4,30,230,0),'h_joint',M@T(211,-330+q*50,270)) for q in range(9)]; [p.add(box(230,4,10,0),'h_joint',M@T(0,-411,150+q*22)) for q in range(11)]
-    p.add(cyl(34,470,540,32),'sus',M@T(0,-180,0)); p.add(cyl(46,540,556,32),'sus',M@T(0,-180,0)); a=M@Vector((0,-180,556))
+    # メカニカルブースタ (ルーツ): 1.5 mbar で 270 m3/h 要るので乾式ポンプの上に重ねる
+    B_=M@T(0,-180,470); p.add(box(360,560,300,12),'h_mid',B_@T(0,0,150)); p.add(box(300,500,40,4),'h_dark',B_@T(0,0,-14))
+    for y in(-200,200): p.add(cyl(78,-120,120,32,4),'h_mid',B_@T(0,y,150)@R(90,'X'))
+    [p.add(bolt(7),'bolt',B_@T(x,y,300)) for x in(-150,150) for y in(-240,240)]
+    p.add(box(300,16,96,3),'h_dark',B_@T(0,-282,230)); kit.text(p,'270 m3/h',11,'h_joint',B_@T(0,-291,230)@kit.R(90,'X'))
+    p.add(cyl(34,770,840,32),'sus',M@T(0,-180,0)); p.add(cyl(46,840,856,32),'sus',M@T(0,-180,0)); a=M@Vector((0,-180,856))
     P=[Vector((0,275,340)),Vector((-60,380,300)),Vector((-330,455,205)),Vector((-640,600,130)),Vector((-1000,680,240)),a+Vector((190,-90,150)),a+Vector((40,-20,190)),a]
     P=smooth(P,16); p.add(sweep(resample(P,5),27,18,3.5),'sus'); p.add(cyl(38,-10,14,28),'steel_b',frame(P[1]-P[0],0,P[0])); pipe(p,[M@Vector((90,400,300)),M@Vector((110,560,40)),Vector((-1900,2300,14)),Vector((X0+760,2900,14)),Vector((X0+600,3100,60))],9,'cable',30); p.done()
     # 床の区画線と壁ロゴ
