@@ -140,11 +140,11 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
          grain=(1, 1, 1)):
     """Painted / oxidised metal with bright chipped edges and scratches."""
     col, col2, edge_col = THEME.get(name, (col, col2, edge_col))
-    if RT: col2, wear, scratch = col, .0, 0         # clean, unweathered surfaces
+    if RT: wear, scratch = .22, 0                   # light edge wear, no scratches
     m, nt, b = new_mat(name); g = G(nt)
-    blot = g.ramp(g.noise(1.6, 8), .38, .66)
+    blot = g.ramp(g.noise(1.6, 3 if RT else 8), .38, .66, 0., .4 if RT else 1.)
     c = g.mix(blot, lin(col), lin(col2))
-    fine = g.noise(14, 5, grain)
+    fine = g.noise(70 if RT else 14, 4, grain)       # bead-blasted grain
     e = g.ramp(g.edge(edge_r), .004, .05)
     e = g.math("MULTIPLY", e, g.ramp(g.noise(5, 6), .66 - wear * .55, .74 - wear * .5))
     if scratch:
@@ -165,7 +165,7 @@ def worn(name, col, col2, edge_col, metal, rough, wear=.5, scratch=.0, edge_r=.0
 def cloth(name, col, col2, stain, weave=60., rough=.88, depth=.35, ripstop=None):
     """Waxed canvas: diagonal twill, faded patches, dark stains."""
     col, col2, stain = THEME.get(name, (col, col2, stain))
-    if RT: col2 = stain = col; depth *= .5
+    if RT: stain = col2; depth *= 1.5               # weave and folds show, no stains
     m, nt, b = new_mat(name); g = G(nt)
     sep = g.n("ShaderNodeSeparateXYZ"); g.put(sep.inputs[0], g.pos)
     x, y, z = sep.outputs
@@ -206,6 +206,7 @@ if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
     plain("Bone", "7a2be0", 0, .42, .2, .22); plain("Hub", "a77bff", 0, .35, .4); 
+    plain("Thread_Dim", "5d3a96", 0, .8)            # tone-on-tone stitching
     plain("PE_Sheet", "1b1226", 0, .42)
     plain("Glow_Soft", "b266ff", 0, .4, 0, .9); plain("PTFE", "eceaf0"); plain("Ink", "f4f2f8", 0, .4, 0, .25)
     plain("Steel", "8d8c94", 1., .2); plain("Glow_Dim", "8a4be0", 0, .5, 0, .35); plain("Glow_Vial", "9a55f0", 0, .5, 0, .5)
@@ -618,6 +619,13 @@ for i, (x, y, t) in enumerate(((1.88, .85, .5), (2.25, .85, -.3), (1.88, .36, .6
     d = V((t * .5, .28 * (1 if i % 2 else -1), 1)).normalized()
     tube(f"Toggle_Lever_{i+1}", [V((x, y, .12)) + d * q for q in (0, .08, .17)], [.022, .026, .04], "Metal_Bright", 10, cap_round=True)
 
+if RT:                                   # calm relief instead of small controls: a stepped panel, a louvred speaker, a lower shelf
+    prism("Face_Step", rrect(1.06, 2.78, .16, 1.9, 1.47, 10), 0, .1, "Paint_Body", .03)
+    prism("Face_Speaker_Bed", rrect(.8, 1.3, .1, 1.9, 2.05, 10), .09, .108, "Recess", .004)
+    for i in range(7): prism(f"Face_Louvre_{i+1}", [(1.50 + i * .176 - .05, .105), (1.50 + i * .176 + .045, .19), (1.50 + i * .176 + .06, .175), (1.50 + i * .176 - .02, .105)], 1.54, 2.26, "Metal_Dark", .006, "x")
+    frame("Face_Speaker_Rim", rrect(.92, 1.42, .14, 1.9, 2.05, 10), rrect(.78, 1.28, .09, 1.9, 2.05, 10), .09, .17, "Metal_Dark", .012)
+    prism("Face_Shelf", rrect(2.2, .66, .14, .2, .46, 10), 0, .1, "Paint_Body", .03)
+
 # --- microphones / jacks
 for i, x in enumerate((-.54, .0, 1.14)):
     lathe(f"Mic_Ring_{i+1}", [(0, .19), (.06, .19), (.08, .17), (.15, .17), (.17, .155), (.17, .125), (.12, .12), (.0, .12)],
@@ -982,6 +990,7 @@ cyc = add("Studio_Cyclorama", vs, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for 
 
 
 def light(name, loc, target, size, power, col=(1, 1, 1)):
+    if RT: power *= {"Key": 1.45, "Fill_Right": .55, "Top": .8, "Rim_Left": 1.5}.get(name, 1.25)      # more contrast between lit and shaded sides
     l = bpy.data.lights.new(name, "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y = size; l.energy = power; l.color = col
     o = bpy.data.objects.new(name, l); CUR[0].objects.link(o); o.location = loc
     o.rotation_euler = (V(target) - V(loc)).to_track_quat("-Z", "Y").to_euler()

@@ -10,10 +10,10 @@ DROP = (
     r"Display_Screw_\d|Drive_Screw_\d|Antenna_Cable|Radio_Cable|Antenna_Clamp_Screw_\d|RibbonCable.*|Cord_(Coil|To_.*)",
     r"Logo_Radio|Membrane_Logo|Vial_VOID_(Print|Slot|Chevron|Foot_Notch)",       # one logo: the display
     r"Grommet_.*|Membrane_(Weld|Slot)_.*|Bone_Peg_.*|Cross_Buckle_.*",           # the cover keeps cells, Y bones, straps, hub
-    r".*Stitch.*|Belt_Edge_.*|Pouch_(Lace_\d|Flap_Piping|Snap|Strap)",
+    r"Pouch_.*Stitch.*|Belt_Edge_.*|Pouch_(Lace_\d|Flap_Piping|Snap|Strap)",
     r"Cyl_Stud_.*|Tank_(Hose|Rib)_.*",
 )
-RECOLOUR = {r"Cross_Strap_.*|Pouch_Band_.*|Back_Pad_.*": "Canvas"}
+RECOLOUR = {r".*Stitch.*": "Thread_Dim", r"Cross_Strap_.*|Pouch_Band_.*|Back_Pad_.*": "Canvas"}
 
 
 def apply():

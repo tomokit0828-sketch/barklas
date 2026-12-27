@@ -63,8 +63,8 @@ GLYPH = {
 
 def tank(path, w=1024, h=2048):
     """Calm glowing fluid: soft clouds, no print. u = along the tank, v = around it."""
-    a = _fbm(h, random.Random(9), 4).crop((0, 0, w, h)).filter(ImageFilter.GaussianBlur(30))
-    Image.merge("RGB", (a.point(lambda v: 50 + v // 3), a.point(lambda v: 8 + v // 16), a.point(lambda v: 130 + v // 3))).save(path)
+    a = _fbm(h, random.Random(9), 4).crop((0, 0, w, h)).filter(ImageFilter.GaussianBlur(9))
+    Image.merge("RGB", (a.point(lambda v: min(255, max(16, int((v - 70) * 1.5)))), a.point(lambda v: max(4, (v - 120) // 3)), a.point(lambda v: min(255, max(50, int((v - 50) * 1.8)))))).save(path)
 
 
 def vial(path, w=512, h=1664):
@@ -85,7 +85,7 @@ def sky(path, w=2048, h=1024):
     """Plain violet-black backdrop, a little lighter at the horizon."""
     im = Image.new("RGB", (1, h))
     for y in range(h):
-        k = math.exp(-((y / h - .5) / .2) ** 2); im.putpixel((0, y), (int(7 + 25 * k), int(4 + 9 * k), int(15 + 52 * k)))
+        k = math.exp(-((y / h - .5) / .13) ** 2); im.putpixel((0, y), (int(5 + 30 * k), int(3 + 11 * k), int(12 + 60 * k)))
     im.resize((w, h)).save(path, quality=95)
 
 
