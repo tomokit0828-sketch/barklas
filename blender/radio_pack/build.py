@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, maker, motion, simplify, switches, sync
+import textures, textures_rtfkt, rtfkt_parts, harness, light, membrane, mechanisms, materials, maker, motion, simplify, switches, sync
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -210,7 +210,7 @@ TEX = os.path.join(OUT, "textures")
 if RT:
     tex = textures_rtfkt.make(TEX); scr_png, lens_png = tex["screen"], tex["lens"]
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
-    plain("Bone", "7a2be0", 0, .42, .2, .22); plain("Hub", "a77bff", 0, .35, .4); 
+    light.materials(globals()); plain("Bone", "7a2be0", 0, .42, .2, .22); plain("Hub", "a77bff", 0, .35, .4); 
     plain("Label", "cbb8f2", 0, .5, 0, .35); plain("Ink_Dark", "140a26", 0, .5); plain("Lamp_Off", "24123f", 0, .15, 1); plain("Glow_White", "f1eaff", 0, .3, .3, 2.)
     for k_ in switches.SCREENS[1:]: picture(f"Page_{k_}", tex[k_], 1., .4, .1)
     plain("Thread_Dim", "5d3a96", 0, .8)            # tone-on-tone stitching

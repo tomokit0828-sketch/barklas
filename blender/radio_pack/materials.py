@@ -33,6 +33,8 @@ TABLE = {
     "PE_Sheet":      ("Polyethylene sheet, 1.5 mm",                     "moulded, black-violet",         950,  1.51, .42),
     "Rubber":        ("EPDM rubber",                                    "moulded",                       1150, 1.52, .62),
     "Rubber_Soft":   ("Silicone rubber, 50 Shore A",                    "matt",                          1130, 1.41, .72),
+    "Jacket":        ("Clear polyurethane, 6.4 mm sync cable",         "extruded",                      1150, 1.50, .10),
+    "Fibre":         ("PMMA side-emitting fibre, violet cladding",     "three, twisted, 80 mm lay",     1180, 1.49, .28),
     "Hose_Violet":   ("Polyurethane hose",                              "extruded, violet",              1200, 1.50, .28),
     "Canvas":        ("Cordura 500D nylon 6,6 ripstop",                 "PU backed",                     1140, 1.53, None),
     "Canvas_Strap":  ("Nylon 6,6 webbing",                              "woven, black",                 1140, 1.53, None),

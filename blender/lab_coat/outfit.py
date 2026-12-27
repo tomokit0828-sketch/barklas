@@ -1,5 +1,5 @@
 """Everything worn together: character, lab coat (shape "Pack"), headgear, backpack.
-WEARER=posed.blend GEAR=headgear.blend GOGGLES=goggles.blend FRAME=130 python outfit.py radio_pack.blend lab_coat.blend out_dir [samples] [view,view]      add SAVE=scene.blend to keep the scene"""
+WEARER=posed.blend GEAR=headgear.blend GOGGLES=goggles.blend FRAME=130 python outfit.py radio_pack.blend lab_coat.blend out_dir [samples] [view,view]    LIFT=1: goggles up on the forehead, LIFT=clip: going up in frames 100-132      add SAVE=scene.blend to keep the scene"""
 import math, os, sys
 import bpy
 from mathutils import Matrix, Vector as V
@@ -12,6 +12,13 @@ for path, pre in ((env("WEARER"), "Wearer_"), (env("GEAR"), "ACC_"), (env("GOGGL
     for o in b.objects:
         col.objects.link(o); o.matrix_world = W @ o.matrix_basis
         if not pre: q = o.data.shape_keys.key_blocks; q["Relaxed"].value = 0; q["Pack"].value = 1
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import suitlight; suitlight.recolour()
+if env("LIFT"):                              # goggles pushed up on the forehead
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "goggles")); import lift; q = [o for o in col.objects if o.name.startswith(("GOG_", "ACC_", "Wearer_Head_Visible", "Wearer_M_BLU_Shape_Up_Geo"))]
+    for o in q: o.matrix_world = W.inverted() @ o.matrix_world
+    bpy.context.view_layer.update(); a, b = [o for o in q if o.name.startswith("GOG_")], [o for o in q if not o.name.startswith("GOG_")]; lift.clip(a, b, [min(1, max(0, (f - 100) / 32)) for f in range(1, 242)]) if env("LIFT") == "clip" else lift.apply(a, b, float(env("LIFT")))
+    for o in q: o.matrix_world = W @ o.matrix_world
+    bpy.context.view_layer.update()
 sys.path.insert(0, H.__file__.rsplit(os.sep, 1)[0]); import physics, switches as T              # synchronised: once the cables are locked the suit's own lights beat with the pack
 def pulse(f):
     b = physics.BEAT * 30; lo = T.SYNC["lock"]; return 1. if not T.linked(f) else .55 + 1.9 * sum(z * math.exp(-(f - 1 - b * k - d - 20) / 5) for k in range(9) for d, z in ((0, 1.), (10.2, .7)) if lo <= 1 + b * k + d and f >= 1 + b * k + d + 20)

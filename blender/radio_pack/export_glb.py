@@ -4,7 +4,7 @@
 
 Parts are merged per joint, so every JNT_* node stays movable and carries its animation clips.
 """
-import os, sys
+import os, re, sys
 import bpy
 from mathutils import Matrix
 
@@ -32,16 +32,18 @@ objs = [o for o in sc.objects if o.type == "MESH" and not o.data.shape_keys]    
 pick(objs); bpy.ops.object.convert(target="MESH")
 objs = [o for o in sc.objects if o.type == "MESH"]
 is_proc = lambda m: any(n.type == "ATTRIBUTE" for n in m.node_tree.nodes)
+TAGS = (("Helm_Lead", r"Helm_Lead_.*"), ("Helm_Head", r"Helm_(Clip|Plug|Port|Ring_Off)_.*"), ("Hip_Belt", r"(Hip_|Adjuster_Hip_|Tail_Hip_).*"))      # own nodes: a rig moves them with the head and the hips
+tag = lambda o: next((t for t, p in TAGS if not o.parent and re.fullmatch(p, o.name)), "")
 groups = {}                                 # (joint, textured?) -> parts
 for o in objs:
-    groups.setdefault((o.parent.name if o.parent else "", is_proc(o.data.materials[0]), o.name if o.data.shape_keys else ""), []).append(o)
+    groups.setdefault((o.parent.name if o.parent else "", is_proc(o.data.materials[0]), o.name if o.data.shape_keys else "", tag(o)), []).append(o)
     if not o.data.uv_layers: o.data.uv_layers.new(name="UVMap")      # joining drops UVs unless every part has them
     w = o.matrix_world.copy(); o.parent = None; o.matrix_world = w
 A, final = [], []
-for (jn, proc, morph), g in groups.items():
+for (jn, proc, morph, tg), g in groups.items():
     pick(g)
     if len(g) > 1: bpy.ops.object.join()
-    o = bpy.context.object; o.name = o.data.name = (jn[4:] if jn else "Body") + ("" if proc else f"_{morph}" if morph else "_Details")
+    o = bpy.context.object; o.name = o.data.name = (jn[4:] if jn else tg or "Body") + ("" if proc else f"_{morph}" if morph else "_Details")
     final.append((o, jn))
     if proc: A.append(o)
 
@@ -105,6 +107,10 @@ for n, alpha, col in (("Glass", .16, None), ("Liquid_Dark", .85, (.12, .01, .5, 
     if col: b.inputs["Base Color"].default_value = col
     b.inputs["IOR"].default_value = max(1.3, b.inputs["IOR"].default_value); b.inputs["Roughness"].default_value = .05
     for l in [l for l in q.node_tree.links if l.to_socket.name == "Volume"]: q.node_tree.links.remove(l)
+q = bpy.data.materials.get("Jacket")        # clear wall: in Cycles a thin-glass mix, here plain alpha
+if q: nt = q.node_tree; nt.links.new(next(k for k in nt.nodes if k.type == "BSDF_PRINCIPLED").outputs[0], next(k for k in nt.nodes if k.type == "OUTPUT_MATERIAL").inputs[0])
+q = bpy.data.materials.get("Light_Run")     # viewers have no film response: the picture already holds the falloff
+if q: next(k for k in q.node_tree.nodes if k.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = 2.5
 m = bpy.data.materials.new("RadioPack_Atlas"); nt = m.node_tree; N, L = nt.nodes, nt.links; N.clear()
 out, b = N.new("ShaderNodeOutputMaterial"), N.new("ShaderNodeBsdfPrincipled"); L.new(b.outputs[0], out.inputs[0])
 t = {}

@@ -2,13 +2,13 @@
 A second lead from each reel goes up to the headgear: a clip on its band behind each ear.  It stays plugged in; the reel pays out what a turn of the head needs.
 
 Press the button on the right shoulder strap (it is within reach; the control panel is on the wearer's back): both plugs leave their holsters, dock and twist-lock.
-While locked, light runs down the leads on every beat of the boiling vial (physics.BEAT) and the dock answers when it arrives.  Timing: switches.SYNC.
+While locked, light runs down the fibres in the leads on every beat of the boiling vial (physics.BEAT) and round the ring of the dock (light.py).  Timing: switches.SYNC.
 The free lead is a rope hanging under gravity between its last clip and the plug, kept off the body; the reel pays out what it needs."""
 import math
 import bpy
 from mathutils import Matrix, Quaternion, Vector as V
 from mathutils.bvhtree import BVHTree
-import harness as H, physics, switches
+import harness as H, light, physics, switches
 
 R_CABLE, N, DOCK_Z = .32, 26, -19.5         # cm: lead radius; rope points; height of the dock
 PLUG = 2.8                                  # cm, plug length
@@ -57,8 +57,9 @@ def build(g):
     n = V((0, 1, 0)); c = V((0, y, DOCK_Z))
     prof = lambda *q: [(a * cm, b * cm) for a, b in q]
     lathe("Dock_Base", prof((-.8, 0), (-.8, 2.9), (.5, 2.9), (.8, 2.6), (.8, 0)), W(c), n, "Metal_Dark", 6, .02); lathe("Dock_Housing", prof((.7, 0), (.7, 2.15), (1.7, 2.0), (2.0, 1.7), (2.0, 0)), W(c), n, "Paint_Body", 48, .012)
-    lathe("Dock_Ring_Off", prof((1.96, 1.0), (1.96, 1.45), (2.06, 1.4), (2.06, 1.05)), W(c), n, "Lamp_Off", 48, 0, True); lathe("Dock_Ring", prof((1.98, .98), (1.98, 1.47), (2.1, 1.42), (2.1, 1.03)), W(c), n, "Glow", 48, 0, True)
-    lathe("Dock_Lens", prof((1.96, 0), (1.96, .7), (2.12, .5), (2.18, 0)), W(c), n, "Glow_Soft", 32)
+    lathe("Dock_Ring_Off", prof((1.96, 1.0), (1.96, 1.45), (2.06, 1.4), (2.06, 1.05)), W(c), n, "Lamp_Off", 48, 0, True); lathe("Dock_Ring", prof((1.98, .98), (1.98, 1.47), (2.1, 1.42), (2.1, 1.03)), W(c), n, "Ring_Lit", 48, 0, True)
+    lathe("Dock_Lens", prof((1.96, 0), (1.96, .7), (2.12, .5), (2.18, 0)), W(c), n, "Lamp_Off", 32); lathe("Dock_Eye", prof((2.1, 0), (2.1, .2), (2.2, .2), (2.24, 0)), W(c), n, "Glow", 24)
+    EYE.append(c + n * 2.1)
     for s, L in ((-1, "L"), (1, "R")):
         ax = V((s, 0, 0)); lathe(f"Dock_Socket_{L}", prof((1.7, .95), (2.7, .95), (2.7, .66), (1.7, .66)), W(c + n * 1.25), ax, "Metal_Bright", 32, .008, True)
         P = H.GUIDE[L]; Tn = tangents(P, False); Nn = [H.grad(p) for p in P]; side = [t.cross(q).normalized() for t, q in zip(Tn, Nn)]; side = [q if q.x * s < 0 else -q for q in side]
@@ -71,7 +72,7 @@ def build(g):
         S = smooth([tuple(start), tuple(start.lerp(lift, .5) + V((0, 0, .7))), tuple(lift)] + [tuple(q) for q in run[1::2]], 5); k_ = len(S)
         for _ in range(16): S = S[:2] + [clear(S[i] * .5 + (S[i - 1] + S[i + 1]) * .25) for i in range(2, k_ - 2)] + S[-2:]
         A = S[-1]; ta = (S[-1] - S[-3]).normalized()
-        tube(f"Sync_Cable_{L}", [W(q) for q in S], R_CABLE * cm, "Hose_Violet", 14)
+        tube(f"Sync_Cable_{L}", [W(q) for q in S], R_CABLE * cm, "Jacket", 18); core(f"Sync_Cable_{L}_Core", S, light.start(S), 0., add)
         lathe(f"Sync_Clip_{L}3", prof((-.5, .36), (-.5, .62), (.5, .62), (.5, .36)), W(A), ta, "Metal_Dark", 24, .01, True)
         for k, f in enumerate((.42, .7)): j = round(f * (len(S) - 1)); lathe(f"Sync_Clip_{L}{k+1}", prof((-.35, .34), (-.35, .56), (.35, .56), (.35, .34)), W(S[j]), S[j + 1] - S[j - 1], "Metal_Dark", 24, .01, True)
         # plug, parked in its holster on the strap
@@ -86,11 +87,23 @@ def build(g):
         poses = [pose(L, f) for f in range(1, 242)]; ropes = hang(L, poses); PATH[L] = [q.copy() for q in S] + ropes[T["lock"] + 5][1:]
         # one mesh, one shape per sampled frame of the movement
         fr = SAMPLES; ring = lambda R_: skin(R_, tangents); vs = ring(ropes[0]); m = 12; k = len(vs) // m; fs = [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(k - 1) for j in range(m)]
-        ob = add(f"Sync_Lead_{L}", [W(q) for q in vs], fs, "Hose_Violet", sharp=180); ob.shape_key_add(name="Basis")
+        ob = add(f"Sync_Lead_{L}", [W(q) for q in vs], fs, "Jacket", sharp=180); ob.shape_key_add(name="Basis")
         for f in fr:
             q = ob.shape_key_add(name=f"F{f:03d}")
             for a, b in zip(q.data, ring(ropes[f - 1])): a.co = W(b) - ob.location
-        for k in range(2): p = PATH[L][0]; lathe(f"Sync_Pulse_{L}{k+1}", prof((-.9, .3), (-.6, .43), (.6, .43), (.9, .3)), W(p), PATH[L][1] - p, "Glow", 20, 0)
+        u0, s0 = light.carry(S, light.start(S))[-1][0], light.length(S)[-1]; ob = core(f"Sync_Lead_{L}_Core", ropes[0], u0, s0, add); ob.shape_key_add(name="Basis")
+        for f in fr:
+            q = ob.shape_key_add(name=f"F{f:03d}")
+            for a, b in zip(q.data, light.fibres(fine(ropes[f - 1]), u0, s0)[0]): a.co = W(b) - ob.location
+        e = V((s, 0, 0)); a0 = 0 if s > 0 else math.pi; P = PATH[L]; run_ = light.length(P)[-1]          # on through the plug, then half round the dock's ring: the left lead over the top, the right one below
+        loop = [c + n * 1.25 + e * 2.4, c + n * 1.5 + e * 1.55] + [c + n * 2.07 + (V((1, 0, 0)) * math.cos(a0 - math.pi * k / 24) + V((0, 0, 1)) * math.sin(a0 - math.pi * k / 24)) * 1.2 for k in range(25)]
+        for z in light.TAIL: RUN.append((light.front(g, f"Sync_Light_{L}_{'Strong' if z == 1 else 'Weak'}", P + loop, run_, z, W, FLIGHT), z))
+
+
+def fine(P): return [q for a, b in zip(P, P[1:]) for q in (a, (a + b) / 2)] + [P[-1]]
+
+
+def core(name, P, u, s0, add): vs, fs = light.fibres(fine(P), u, s0); return add(name, [H.world(q) for q in vs], fs, "Fibre", sharp=180)
 
 
 def helmet(g, L, s, reel):
@@ -98,16 +111,17 @@ def helmet(g, L, s, reel):
     (a, b), c, h = BAND; t = math.radians(50); p = V((s * a * math.sin(t), c[1] - b * math.cos(t), c[2])); n = V((s * math.sin(t) / a, -math.cos(t) / b, 0)).normalized(); up = V((0, 0, 1)); side = up.cross(n); R = Matrix((side, up, n)).transposed()
     box(f"Helm_Clip_{L}", (2.4 * cm, (h + .9) * cm, .45 * cm), W(p + n * .2), "Metal_Dark", .015, 3, rot=R)
     for k, z in enumerate((h / 2 + .3, -h / 2 - .3)): box(f"Helm_Clip_{L}_Jaw{k+1}", (1.6 * cm, .3 * cm, .8 * cm), W(p + up * z - n * .15), "Metal_Dark", .01, 2, rot=R)
-    q = p + n * 1.15; lathe(f"Helm_Port_{L}", prof((-1.3, 0), (-1.3, .8), (.9, .8), (1.2, .55), (1.2, 0)), W(q), up, "Paint_Body", 36, .012); lathe(f"Helm_Ring_Off_{L}", prof((-.35, .78), (-.35, .84), (.15, .84), (.15, .78)), W(q), up, "Lamp_Off", 36, 0, True); lathe(f"Helm_Ring_{L}", prof((-.37, .78), (-.37, .87), (.17, .87), (.17, .78)), W(q), up, "Glow", 36, 0, True)
+    q = p + n * 1.15; lathe(f"Helm_Port_{L}", prof((-1.3, 0), (-1.3, .8), (.9, .8), (1.2, .55), (1.2, 0)), W(q), up, "Paint_Body", 36, .012); lathe(f"Helm_Ring_Off_{L}", prof((-.35, .78), (-.35, .84), (.15, .84), (.15, .78)), W(q), up, "Lamp_Off", 36, 0, True); lathe(f"Helm_Ring_{L}", prof((-.37, .78), (-.37, .87), (.17, .87), (.17, .78)), W(q), up, "Ring_Lit", 36, 0, True)
     e = q - up * 3.3; lathe(f"Helm_Plug_{L}", prof((-.3, 0), (-.3, .36), (.1, .52), (1.6, .6), (1.75, .5), (1.75, 0)), W(e), up, "Black", 28, .01); lathe(f"Helm_Plug_{L}_Tip", prof((1.7, 0), (1.7, .46), (2.1, .46), (2.1, 0)), W(e), up, "Metal_Bright", 28, .006)
     a = reel + V((-s * 1.3, 2.6, .9)); P = smooth([tuple(a), tuple(a + V((-s * .1, .1, 1.6))), tuple(a.lerp(e, .55) + n * 1.5 - up * .6), tuple(e - up * 1.7 + n * .15), tuple(e - up * .2)], 9)
     for _ in range(12):
         for i in range(2, len(P) - 3): P[i] = P[i] * .5 + (P[i - 1] + P[i + 1]) * .25; d = H.sd(P[i]) + H.LET - .9; P[i] = P[i] - H.grad(P[i]) * min(0, d)
-    tube(f"Helm_Lead_{L}", [W(x) for x in P], R_CABLE * cm, "Hose_Violet", 14); lathe(f"Helm_Outlet_{L}", prof((-.5, 0), (-.5, .55), (.5, .5), (.5, 0)), W(a), P[2] - P[0], "Metal_Dark", 24, .01); PATH["H" + L] = P; HELM[L] = q - up * .1
-    for k in range(2): lathe(f"Sync_Pulse_H{L}{k+1}", prof((-.7, .3), (-.45, .43), (.45, .43), (.7, .3)), W(P[0]), P[1] - P[0], "Glow", 20, 0)
+    tube(f"Helm_Lead_{L}", [W(x) for x in P], R_CABLE * cm, "Jacket", 18); core(f"Helm_Lead_{L}_Core", P, light.start(P), 0., g["add"]); lathe(f"Helm_Outlet_{L}", prof((-.5, 0), (-.5, .55), (.5, .5), (.5, 0)), W(a), P[2] - P[0], "Metal_Dark", 24, .01); PATH["H" + L] = P; HELM[L] = q - up * .1
+    x, w = side, up.cross(side); loop = [e + up * .6, q - up * 1.2, q - up * .5 + n * .6] + [q - up * .1 + (n * math.cos(2 * math.pi * k / 32) + side * math.sin(2 * math.pi * k / 32)) * .86 for k in range(32)]
+    for z in light.TAIL: RUN.append((light.front(g, f"Helm_Light_{L}_{'Strong' if z == 1 else 'Weak'}", P + loop, light.length(P)[-1], z, W, FLIGHT), z))
 
 
-BUTTON = []
+BUTTON, RUN, EYE = [], [], []
 SAMPLES = [*range(T["leave"], T["lock"] + 1, 2), T["lock"] + 6, T["free"], *range(T["free"] + 2, T["park"], 2)]
 
 
@@ -159,7 +173,7 @@ def skin(P, tangents, m=12):
 
 def pulses():
     """(frame the light leaves the reel, strength) while the leads are locked: every burst of the vial, strong then weak."""
-    b = physics.BEAT * 30; return [(1 + b * k + d, s) for k in range(8) for d, s in ((0, 1.), (.34 * 30, .7)) if T["lock"] <= 1 + b * k + d and 1 + b * k + d + FLIGHT < T["free"]]
+    b = physics.BEAT * 30; return [(round(1 + b * k + d), s) for k in range(8) for d, s in ((0, 1.), (10, .7)) if T["lock"] <= 1 + b * k + d and 1 + b * k + d + FLIGHT < T["free"]]
 
 
 FLIGHT = 20                                 # frames from reel to dock
@@ -180,23 +194,16 @@ def animate(M, steps):
             elif b is None: val[f"F{a:03d}"][f - 1] = 1 - (f - a) / (T["park"] - a)
             elif a == b: val[f"F{a:03d}"][f - 1] = 1.
             else: k = (f - a) / (b - a); val[f"F{a:03d}"][f - 1], val[f"F{b:03d}"][f - 1] = 1 - k, k
-        M.mechanisms.shape_track(ob, "Controls", val)
+        M.mechanisms.shape_track(ob, "Controls", val); M.mechanisms.shape_track(J[f"Sync_Lead_{L}_Core"], "Controls", val)
         far, near = (DOCKED[L][0] - LEAD[L][0]).length * 1.24, (HOLD[L][0] - LEAD[L][0]).length       # turns of the reel: length paid out / circumference
         c = H.local((H.CX + (1 if L == "R" else -1) * 1.72, 1.36, 8.28)); M.joint(f"Sync_Reel_{L}", rf"Sync_Reel_Disc_{L}(_Mark\d)?", W(c), "Controls", [(f, O, (0, 360 * (far - near) / (2 * math.pi * 1.6) * pose(L, f)[2], 0)) for f in range(1, END + 1)], size=.1)
-    for L in PATH:
-        P = PATH[L]; s = [0.]; [s.append(s[-1] + (b - a).length) for a, b in zip(P, P[1:])]; d0 = (P[1] - P[0]).normalized(); Q0 = d0.to_track_quat("Z", "Y").to_matrix(); PU = pulses()
-        for k in range(2):
-            ks, e0 = [], None
-            for f in range(1, END + 1):
-                hit = [(f - a, z) for i, (a, z) in enumerate(PU) if i % 2 == k and 0 <= f - a <= FLIGHT]; x = (hit[0][0] / FLIGHT if hit else 0) * s[-1]; i = max(0, min(len(P) - 2, next((j for j in range(len(s)) if s[j] > x), len(s)) - 1)); t = (P[i + 1] - P[i]).normalized()
-                q = P[i] + t * (x - s[i]); e = (Q0.transposed() @ t.to_track_quat("Z", "Y").to_matrix()).to_euler("XYZ", e0) if e0 else (Q0.transposed() @ t.to_track_quat("Z", "Y").to_matrix()).to_euler("XYZ"); e0 = e
-                ks.append((f, tuple(Q0.transposed() @ (q - P[0]) / H.CM), tuple(math.degrees(a) for a in e), ((hit[0][1],) * 2 + (1.,)) if hit and hit[0][1] == 1 else (1., 1., .6) if hit else (.01,) * 3))
-            M.joint(f"Sync_Pulse_{L}{k+1}", rf"Sync_Pulse_{L}{k+1}", W(P[0]), "Controls", ks, Q0, size=.06)
+    for ob, z in RUN: light.track(M, ob, [a for a, q in pulses() if q == z])
     y = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
     c = sum((v for v in (J["Dock_Ring"].matrix_world @ q.co for q in J["Dock_Ring"].data.vertices)), V()) / len(J["Dock_Ring"].data.vertices)
     beat = lambda f: sum(z * math.exp(-(f - a - FLIGHT) / 5) for a, z in pulses() if f >= a + FLIGHT)
-    M.joint("Dock_Ring", r"Dock_Ring", c, "Controls", [(f, O, O, (1 + .22 * beat(f),) * 3 if switches.linked(f) else (.01,) * 3) for f in range(1, END + 1)], size=.08)
-    for L, p in HELM.items(): M.joint(f"Helm_Ring_{L}", rf"Helm_Ring_{L}", W(p), "Controls", [(f, O, O, (1 + .22 * beat(f),) * 3 if switches.linked(f) else (.01,) * 3) for f in range(1, END + 1)], size=.06)
+    M.joint("Dock_Ring", r"Dock_Ring", c, "Controls", [(f, O, O, (1.,) * 3 if switches.linked(f) else (.01,) * 3) for f in range(1, END + 1)], size=.08)
+    M.joint("Dock_Eye", r"Dock_Eye", H.world(EYE[0]), "Controls", [(f, O, O, (.55 + .75 * min(1.2, beat(f)),) * 3 if switches.linked(f) else (.01,) * 3) for f in range(1, END + 1)], size=.05)
+    for L, p in HELM.items(): M.joint(f"Helm_Ring_{L}", rf"Helm_Ring_{L}", W(p), "Controls", [(f, O, O, (1.,) * 3 if switches.linked(f) else (.01,) * 3) for f in range(1, END + 1)], size=.06)
     b, Q = BUTTON[0]; ks = [(1, O, O)]
     for a in (T["press"], T["free"] - 6): ks += [(a, O, O), (a + 4, (0, 0, -.035), O), (a + 9, O, O)]
     M.joint("Sync_Button", r"Sync_Button", b, "Controls", ks + [(END, O, O)], Q, size=.08)
