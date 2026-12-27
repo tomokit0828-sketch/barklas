@@ -1,0 +1,149 @@
+<html><body style="margin:0;background:#222"><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
+// units: meters. glTF: +Y up, +Z front, +X = robot's left
+const M=(o)=>new THREE.MeshStandardMaterial(o);
+const mat={
+ shell:M({name:'shell_white',color:0xe9eaec,roughness:.42,metalness:0}),
+ panel:M({name:'panel_grey',color:0xb8bcc2,roughness:.5,metalness:.05}),
+ dark:M({name:'gunmetal',color:0x2b2e33,roughness:.38,metalness:.75}),
+ black:M({name:'black_plastic',color:0x121315,roughness:.55,metalness:0}),
+ rubber:M({name:'rubber',color:0x1a1a1a,roughness:.92,metalness:0}),
+ alu:M({name:'aluminium',color:0xc9ccd1,roughness:.28,metalness:1}),
+ glass:M({name:'lens_glass',color:0x05070a,roughness:.05,metalness:.2}),
+ led:M({name:'led_green',color:0x2bff6a,emissive:0x2bff6a,emissiveIntensity:3,roughness:.3}),
+ ledw:M({name:'led_white',color:0xffffff,emissive:0xdff6ff,emissiveIntensity:2.2,roughness:.3}),
+ sUp:M({name:'sneaker_upper',color:0x141416,roughness:.62,metalness:0}),
+ sSu:M({name:'sneaker_suede',color:0x26262a,roughness:.9,metalness:0}),
+ sSole:M({name:'sneaker_sole',color:0x0d0d0e,roughness:.8}),
+ sMid:M({name:'sneaker_midsole_line',color:0xf2f2f2,roughness:.6}),
+ bolt:M({name:'bolt_purple',color:0x9a1fd6,emissive:0x7a10c0,emissiveIntensity:.8,roughness:.4}),
+ lace:M({name:'lace',color:0x1c1c1f,roughness:.8}),
+};
+const root=new THREE.Group();root.name='EYEZAC';
+const add=(p,g,m,pos,rot,name)=>{const o=new THREE.Mesh(g,m);if(pos)o.position.set(...pos);if(rot)o.rotation.set(...rot);if(name)o.name=name;p.add(o);return o;};
+const rb=(w,h,d,r,s)=>new RoundedBoxGeometry(w,h,d,s||3,r);
+const cylX=(r,len,n)=>{const g=new THREE.CylinderGeometry(r,r,len,n||32);g.rotateZ(Math.PI/2);return g;};
+const cylZ=(r,len,n)=>{const g=new THREE.CylinderGeometry(r,r,len,n||32);g.rotateX(Math.PI/2);return g;};
+// ---- decal textures
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');draw(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.flipY=false;return t;}
+const sideTex=tex(1024,256,(x,w,h)=>{x.clearRect(0,0,w,h);
+ x.strokeStyle='rgba(60,64,70,.9)';x.lineWidth=5;x.strokeRect(10,40,w-20,h-80);
+ x.fillStyle='#2a2d31';x.font='bold 64px Arial';x.textBaseline='middle';x.fillText('EYEZAC',60,h/2);
+ x.fillStyle='#2a2d31';[[640,100],[760,100]].forEach(([a,b],i)=>{x.beginPath();x.moveTo(a,b);x.lineTo(a+90,b-10);x.lineTo(a+80,b+12);x.lineTo(a+10,b+16);x.closePath();x.fill();});
+ x.beginPath();x.arc(690,170,20,0,7);x.fill();x.beginPath();x.arc(745,170,20,0,7);x.fill();
+ x.font='bold 30px Arial';x.fillText('U-01',880,170);});
+const decal=(p,w,h,pos,ry)=>{const m=M({name:'decal',map:sideTex,transparent:true,roughness:.5,polygonOffset:true,polygonOffsetFactor:-2});const g=new THREE.PlaneGeometry(w,h);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));return add(p,g,m,pos,[0,ry,0],'decal');};
+// ---- body
+const BODY_Y=.30,BL=.50,BW=.20,BH=.115;
+const body=new THREE.Group();body.name='body';body.position.y=BODY_Y;root.add(body);
+add(body,rb(BW,BH,BL,.03,5),mat.shell,[0,0,0],null,'chassis');
+add(body,rb(BW+.006,.03,BL-.06,.012),mat.dark,[0,-BH/2+.008,0],null,'belly_rail');
+add(body,rb(BW-.05,.012,BL-.14,.005),mat.panel,[0,BH/2+.002,-.03],null,'top_panel');
+for(const s of [-1,1]){add(body,rb(.008,.06,.16,.004),mat.panel,[s*(BW/2+.002),.005,-.02],null,'side_panel');
+ add(body,rb(.006,.05,.05,.004),mat.dark,[s*(BW/2+.004),.005,.115],null,'status_bay');
+ add(body,rb(.004,.022,.012,.002),mat.led,[s*(BW/2+.008),.005,.115],null,'voice_led');
+ decal(body,.2,.05,[s*(BW/2+.0065),.004,-.03],s>0?Math.PI/2:-Math.PI/2);
+ for(let i=0;i<5;i++)add(body,rb(.004,.006,.04,.002),mat.black,[s*(BW/2+.0005),-.035,-.17+i*.012],null,'vent');}
+// head (front)
+const head=new THREE.Group();head.name='head';head.position.set(0,.005,BL/2);body.add(head);
+add(head,rb(BW-.02,BH-.01,.07,.025,5),mat.shell,[0,0,.012],null,'head_shell');
+add(head,rb(BW-.05,.065,.02,.012),mat.black,[0,.0,.045],null,'face_plate');
+for(const s of [-1,1]){add(head,cylZ(.014,.012),mat.dark,[s*.042,.006,.055],null,'camera_ring');add(head,cylZ(.010,.014),mat.glass,[s*.042,.006,.056],null,'camera_lens');}
+add(head,cylZ(.006,.01),mat.glass,[0,.006,.055],null,'tof_sensor');
+add(head,rb(.09,.006,.004,.002),mat.ledw,[0,-.022,.0555],null,'head_light');
+for(const s of [-1,1])add(head,new THREE.SphereGeometry(.03,24,16),mat.shell,[s*.07,-.02,.02],null,'bumper');
+// lidar tower
+const lidar=new THREE.Group();lidar.name='lidar';lidar.position.set(0,BH/2,.15);body.add(lidar);
+add(lidar,rb(.07,.03,.06,.01),mat.dark,[0,.015,0],null,'lidar_base');
+add(lidar,new THREE.CylinderGeometry(.03,.033,.045,40),mat.black,[0,.05,0],null,'lidar_body');
+add(lidar,new THREE.CylinderGeometry(.031,.031,.012,40),mat.glass,[0,.052,0],null,'lidar_window');
+add(lidar,new THREE.CylinderGeometry(.026,.03,.008,40),mat.dark,[0,.076,0],null,'lidar_cap');
+// rear
+add(body,rb(BW-.03,BH-.02,.03,.012),mat.dark,[0,0,-BL/2-.008],null,'battery_cap');
+add(body,rb(.05,.01,.004,.002),mat.led,[0,.02,-BL/2-.024],null,'battery_led');
+// ---- sneaker on the back (heel toward the head, toe toward the tail)
+const shoe=new THREE.Group();shoe.name='sneaker';shoe.position.set(0,BH/2+.022,-.04);body.add(shoe);
+add(body,rb(.05,.02,.2,.006),mat.alu,[0,BH/2+.01,-.04],null,'shoe_mount');
+for(const z of [-.11,.03])add(body,rb(.13,.012,.018,.004),mat.dark,[0,BH/2+.032,z],null,'shoe_clamp');
+function prof(pts){const s=new THREE.Shape();s.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)s.lineTo(...pts[i]);return s;}
+function smoothShape(P,n){const c=new THREE.CatmullRomCurve3(P.map(p=>new THREE.Vector3(p[0],p[1],0)),true,'centripetal');const s=new THREE.Shape(c.getPoints(n||80).map(v=>new THREE.Vector2(v.x,v.y)));return s;}
+const ext=(sh,depth,bev,bs,seg)=>{const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelThickness:bev,bevelSize:bs,bevelSegments:seg||6,curveSegments:48});g.translate(0,0,-depth/2);return g;};
+// profile in (along shoe, up). along: +toward toe = -Z in body, so we build with x=toe direction then rotate group
+const SL=.30;
+const soleS=smoothShape([[-.15,0],[-.11,-.004],[.05,-.004],[.13,.0],[.152,.012],[.15,.026],[.12,.03],[-.12,.03],[-.152,.026],[-.155,.01]],120);
+const sole=add(shoe,ext(soleS,.085,.008,.006),mat.sSole,null,null,'sole');
+const midS=prof([[-.156,.019],[.153,.019],[.153,.025],[-.156,.025]]);
+add(shoe,ext(midS,.104,.0005,.0005,1),mat.sMid,null,null,'midsole_line');
+const upS=smoothShape([[-.15,.03],[-.152,.07],[-.142,.115],[-.12,.125],[-.085,.118],[-.06,.112],[-.02,.1],[.04,.08],[.1,.06],[.14,.045],[.15,.03]],140);
+add(shoe,ext(upS,.07,.016,.012,8),mat.sUp,null,null,'upper');
+const toeS=smoothShape([[.06,.031],[.1,.058],[.14,.046],[.152,.032]],60);
+add(shoe,ext(toeS,.075,.014,.008,6),mat.sSu,null,null,'toe_cap');
+const heelS=smoothShape([[-.156,.03],[-.158,.09],[-.12,.08],[-.11,.032]],60);
+add(shoe,ext(heelS,.074,.016,.01,6),mat.sSu,null,null,'heel_counter');
+add(shoe,new THREE.TorusGeometry(.032,.008,10,40).rotateX(Math.PI/2).scale(1.35,1,.9),mat.sSu,[-.098,.122,0],null,'collar');
+add(shoe,new THREE.CircleGeometry(.03,32).rotateX(-Math.PI/2).scale(1.35,1,.9),mat.black,[-.098,.118,0],null,'opening');
+add(shoe,rb(.016,.04,.012,.005),mat.sSu,[-.158,.12,0],null,'heel_tab');
+const tongue=add(shoe,rb(.055,.012,.05,.006).rotateZ(.5),mat.sSu,[-.06,.118,0],null,'tongue');
+for(let i=0;i<5;i++){const u=-.045+i*.025,y=.104-i*.0085;add(shoe,rb(.007,.006,.066,.003).rotateZ(.38),mat.lace,[u,y+.004,0],null,'lace');}
+const boltS=prof([[-.07,.06],[-.005,.072],[-.02,.088],[.065,.064],[.01,.055],[.025,.04]]);
+for(const s of [-1,1]){const g=new THREE.ExtrudeGeometry(boltS,{depth:.003,bevelEnabled:false});g.translate(0,0,s>0?.0505:-.0535);add(shoe,g,mat.bolt,null,null,'bolt');}
+shoe.rotation.y=Math.PI/2;   // toe toward the tail (-Z)
+shoe.scale.setScalar(1.0);
+// ---- legs
+const L1=.20,L2=.205,HIPX=BW/2+.035,HIPZ=.19;
+const legs={};
+for(const [nm,sx,sz] of [['FL',1,1],['FR',-1,1],['RL',1,-1],['RR',-1,-1]]){
+ const hip=new THREE.Group();hip.name='hip_'+nm;hip.position.set(sx*(BW/2),-.01,sz*HIPZ);body.add(hip);
+ add(hip,cylX(.042,.05),mat.shell,[sx*.025,0,0],null,'hip_motor');
+ add(hip,cylX(.03,.054),mat.dark,[sx*.026,0,0],null,'hip_motor_core');
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2;add(hip,cylX(.004,.056,10),mat.alu,[sx*.026,Math.cos(a)*.034,Math.sin(a)*.034],null,'bolt_head');}
+ const thigh=new THREE.Group();thigh.name='thigh_'+nm;thigh.position.set(sx*(.05+.02),0,0);hip.add(thigh);
+ add(thigh,cylX(.036,.04),mat.dark,[0,0,0],null,'thigh_motor');
+ add(thigh,cylX(.026,.044),mat.alu,[0,0,0],null,'thigh_motor_cap');
+ add(thigh,rb(.034,L1,.05,.014),mat.shell,[0,-L1/2,0],null,'thigh_shell');
+ add(thigh,rb(.036,L1*.55,.03,.01),mat.panel,[sx*.002,-L1*.5,0],null,'thigh_panel');
+ const knee=new THREE.Group();knee.name='knee_'+nm;knee.position.set(0,-L1,0);thigh.add(knee);
+ add(knee,cylX(.022,.042),mat.dark,[0,0,0],null,'knee_joint');
+ add(knee,cylX(.012,.046),mat.alu,[0,0,0],null,'knee_axle');
+ const shin=new THREE.CylinderGeometry(.011,.017,L2-.02,20);shin.translate(0,-(L2-.02)/2,0);add(knee,shin,mat.dark,[0,0,0],null,'shin');
+ add(knee,rb(.02,.07,.03,.008),mat.shell,[0,-.045,-.004],null,'shin_guard');
+ const foot=new THREE.Group();foot.name='foot_'+nm;foot.position.set(0,-L2,0);knee.add(foot);
+ add(foot,new THREE.SphereGeometry(.022,24,16),mat.rubber,[0,.0,0],null,'foot_pad');
+ add(foot,new THREE.CylinderGeometry(.018,.022,.012,24),mat.rubber,[0,.008,0],null,'foot_ring');
+ legs[nm]={hip,thigh,knee,foot,sz};}
+// ---- IK: foot target (z forward, y up) relative to hip pivot in body space
+const HIP_Y=BODY_Y-.01;
+function ik(fz,fy){ // returns thigh pitch a (rotation about X) and knee angle b; knee points backward
+ let dz=fz,dy=fy,d=Math.hypot(dz,dy);const m=L1+L2-.002;if(d>m){dz*=m/d;dy*=m/d;d=m;}
+ const base=Math.atan2(dz,-dy);const c=(L1*L1+d*d-L2*L2)/(2*L1*d),al=Math.acos(Math.max(-1,Math.min(1,c)));
+ const a=base-al;const cb=(L1*L1+L2*L2-d*d)/(2*L1*L2),b=(Math.PI-Math.acos(Math.max(-1,Math.min(1,cb))));return [a,b];}
+// rotation about X: positive rotates -Y toward +Z (forward)? check: Rx(t) maps (0,-1,0) -> (0,-cos t, -sin t)  => negative z. so forward swing needs -a
+function pose(nm,fz,fy){const [a,b]=ik(fz,fy);legs[nm].thigh.rotation.x=-a;legs[nm].knee.rotation.x=-b;}
+const STAND_H=HIP_Y-.022;   // foot pad center height above ground = .022
+function setPose(t,mode){
+ if(mode==='idle'){const br=Math.sin(t/2.4*Math.PI*2);body.position.y=BODY_Y+.004*br;body.rotation.x=.012*Math.sin(t/2.4*Math.PI*2+1);head.rotation.x=.03*Math.sin(t/2.4*Math.PI*4);head.rotation.y=.08*Math.sin(t/2.4*Math.PI*2);lidar.children[1].rotation.y=0;shoe.position.y=BH/2+.022+.002*br;
+  for(const nm in legs){const yb=-(body.position.y-.01-.022);pose(nm,0,yb);} }
+ else{const T=.72,ph=(t/T)%1,S=.14,H=.06;body.position.y=BODY_Y+.006*Math.cos(ph*Math.PI*4);body.rotation.x=0;body.rotation.z=.015*Math.sin(ph*Math.PI*2);head.rotation.set(.02*Math.sin(ph*Math.PI*4),0,0);shoe.position.y=BH/2+.022+.004*Math.cos(ph*Math.PI*4+.6);
+  for(const nm in legs){const off=(nm==='FL'||nm==='RR')?0:.5;let p=(ph+off)%1,z,y;
+   if(p<.5){const u=p/.5;z=S/2-S*u;y=0;}else{const u=(p-.5)/.5;z=-S/2+S*(.5-.5*Math.cos(u*Math.PI));y=H*Math.sin(u*Math.PI);}
+   const yb=-(body.position.y-.01-.022)+y;pose(nm,z,yb);} }
+}
+// bake clips
+const animNodes=()=>[body,head,shoe,...Object.values(legs).flatMap(l=>[l.thigh,l.knee])];
+function bake(name,dur,fps,mode){const n=Math.round(dur*fps),times=[],tr={};const nodes=animNodes();
+ nodes.forEach(o=>tr[o.name]={q:[],p:[]});
+ for(let i=0;i<=n;i++){const t=i/fps;times.push(t);setPose(t%dur,mode);nodes.forEach(o=>{tr[o.name].q.push(...o.quaternion.toArray());tr[o.name].p.push(...o.position.toArray());});}
+ const tracks=[];nodes.forEach(o=>{tracks.push(new THREE.QuaternionKeyframeTrack(o.name+'.quaternion',times,tr[o.name].q));if(o===body||o===shoe)tracks.push(new THREE.VectorKeyframeTrack(o.name+'.position',times,tr[o.name].p));});
+ return new THREE.AnimationClip(name,dur,tracks);}
+// unique names for animated nodes already set; ensure mesh names unique
+const seen={};root.traverse(o=>{if(o.isMesh){seen[o.name]=(seen[o.name]||0)+1;if(seen[o.name]>1)o.name=o.name+'_'+seen[o.name];}});
+const idle=bake('EYEZAC_idle',2.4,30,'idle'),walk=bake('EYEZAC_walk',.72,30,'walk');
+setPose(0,'idle');
+window.EZ={root,idle,walk,THREE};
+// export
+new GLTFExporter().parse(root,buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));window.glb=btoa(s);window.done='ok '+u.length;},e=>{window.done='ERR '+e;},{binary:true,animations:[idle,walk]});
+</script></body></html>
