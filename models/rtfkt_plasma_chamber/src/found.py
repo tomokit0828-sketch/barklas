@@ -48,6 +48,9 @@ def vial_pose(t):
 if product.has():
     STG=[o for o in product.install(cP) if o]; e=(Vector((-.35,-4.0))-Vector(FX[:2])).normalized(); a_=math.atan2(e.y,e.x)      # 背後の一足: つま先はこちら向き
     for i,s_ in enumerate((1,-1)): PAIR+=[o for o in product.dunk(f'Dunk_it_{i}',cP,Matrix.Translation((FX[0]-e.y*.12*s_,FX[1]+e.x*.12*s_,0))@Matrix.Rotation(a_+.12*s_,4,'Z'),1-i,.30,3.5,500,.008,.035,70+i,.0004) if o]
+import capsule; capsule.install(cP)
+for x_,y_,_ in capsule.AT:       # 培養カプセルの照明: 無停電電源につながっていて、停電しても消えない
+    l_=bpy.data.lights.new('cap','AREA'); l_.shape='DISK'; l_.size=.7; l_.energy=5; o_=bpy.data.objects.new('cap',l_); o_.location=(x_,y_,capsule.cb.ZT-.02); cP.objects.link(o_); o_.visible_camera=o_.visible_glossy=False
 SPOOL=bpy.data.objects['Winder_spool']; SP0=SPOOL.matrix_world.copy()
 # 除振ばねの上にある物はまとめて揺らす
 SHK=[o for o in bpy.data.objects if o.type=='MESH' and o.parent is None and o.users_collection and o.users_collection[0].name[:2] in('02','04')]+[bpy.data.objects['LIFT_ctrl']]
@@ -135,7 +138,7 @@ def state(f,v):
     pl=(.62+.10*math.sin(t*9.1)*math.sin(t*2.3)+.7*sum(math.exp(-((t-x)/.09)**2) for x in SLAM+THUD))*(1-ss((t-PLOFF)/.12)); pl*=1 if t<ROWS[0] else .8+.3*math.sin(t*47)*math.sin(t*13)
     Lz=.36*ss((t-LIFT)/1.6)+(.004*math.sin(t*58) if LIFT<t<LIFT+1.5 else 0); Lz=max(0,Lz); sk=shake(t)
     for o in SHK: o.delta_location=(sk,sk*.3,0)
-    bpy.data.objects['LIFT_ctrl'].location.z=Lz; bpy.data.objects['ICP_discharge'].location=(sk,sk*.3,DZ+Lz); val.default_value=2.2*pl; g.energy=6*pl; go.location.z=2.17+Lz; g2.energy=0; lens['Emission Strength'].default_value=0
+    capsule.update(t); bpy.data.objects['LIFT_ctrl'].location.z=Lz; bpy.data.objects['ICP_discharge'].location=(sk,sk*.3,DZ+Lz); val.default_value=2.2*pl; g.energy=6*pl; go.location.z=2.17+Lz; g2.energy=0; lens['Emission Strength'].default_value=0
     for q in (li,lt,lf_): q.energy=0
     win.matrix_world=mframe(D0,W0+Vector((sk,sk*.3,Lz))); a_,b_=SLAM; pr=.15*ss((t-11.8)/1.2)*(1+.5*math.sin(t*2.1)); film=0
     for t0,am in ((a_,.72),(b_,1.0)):

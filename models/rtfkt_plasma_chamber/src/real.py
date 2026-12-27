@@ -80,7 +80,7 @@ def machine():
     paint('red',.42,.6,.06,.4,.05); paint('accent',.38,.35,.05,.25,.10); paint('black',.45,.3,.04,.4,0); paint('estop',.35,.1,.02,.2,.2)
     metal('sus','#b4b3b0',.27,.55); metal('steel_b','#96969a',.30,.5); metal('gun','#565a61',.40,.35,.25); metal('dark','#303236',.46,.25,.3); metal('jacket','#24262a',.5,.2,.3)
     metal('bolt','#a3a3a4',.33,.2,.2,.8); metal('gold','#a6a6a7',.38,.7); metal('brass','#a2a1a0',.32,.3); metal('copper','#94796a',.34,.4,.1,.7)
-    if 'hy_blk' in bpy.data.materials: paint('hy_blk',.42,.45,.04,.28,.05); paint('hy_blk2',.44,.5,.05,.28,.05); metal('hy_rod','#cfcfce',.10,.12,.05,.25); rubber('hy_hose',.42,.25)
+    if 'hy_blk' in bpy.data.materials: paint('hy_blk',.42,.16,.04,.13,.05); paint('hy_blk2',.44,.2,.05,.13,.05); metal('hy_rod','#cfcfce',.10,.12,.05,.25); rubber('hy_hose',.42,.25)
     for n,r in (('hose',.5),('cable',.55),('cable_v',.52)): rubber(n,r)
     bpy.data.materials['hose'].node_tree.nodes['Principled BSDF' if 'Principled BSDF' in bpy.data.materials['hose'].node_tree.nodes else 0].inputs['Metallic'].default_value=.6
     if 'cf' in bpy.data.materials: rubber('cf',.42,.12)

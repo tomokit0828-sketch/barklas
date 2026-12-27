@@ -14,9 +14,6 @@ def surface(vox=.0052):
         c=ev[ev[:,0]*s>0].mean(0)+np.array([0,.012,0]); bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=16,radius=.047,location=c); o=bpy.context.object; me=o.data; q=np.array([o.matrix_basis@v.co for v in me.vertices]); g=[]; [g.extend([(p[0],p[i],p[i+1]) for i in range(1,len(p)-1)]) for p in (list(x.vertices) for x in me.polygons)]; X.append(q); Y.append(np.array(g)+b); b+=len(q); bpy.data.objects.remove(o)
     X,Y=np.vstack(X),np.vstack(Y); me=bpy.data.meshes.new('b'); me.from_pydata(X.tolist(),[],Y.tolist()); o=bpy.data.objects.new('b',me); sc.collection.objects.link(o); m=o.modifiers.new('r','REMESH'); m.mode='VOXEL'; m.voxel_size=vox; m.adaptivity=0; s=o.modifiers.new('s','SMOOTH'); s.iterations=9; s.factor=.5
     e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); P=np.array([v.co for v in e.vertices]); Q=np.array([p.vertices[:] for p in e.polygons]); return P,Q,V,W
-def adult(X,W,k=.76):
-    """大きな頭を成人の頭身(約6.5)へ縮める。首のつけ根を中心に、頭の骨の重みで滑らかに"""
-    z0=J('neckUpper')[2]+.01; t=np.clip((X[:,2]-(z0-.035))/.07,0,1)*(np.abs(X[:,0])<.2); t=t*t*(3-2*t); c=np.array([0,-.018,z0]); return X+(c+(X-c)*k-X)*t[:,None]
 P,Q,V0,W0=surface(); print('surface',P.shape,Q.shape)
 E_=np.vstack([Q[:,[0,1]],Q[:,[1,2]],Q[:,[2,3]],Q[:,[3,0]]]); import scipy.sparse as sp
 A=sp.coo_matrix((np.ones(len(E_)*2),(np.r_[E_[:,0],E_[:,1]],np.r_[E_[:,1],E_[:,0]])),shape=(len(P),)*2).tocsr(); A.data[:]=1; nc,lab=sp.csgraph.connected_components(A); big=np.argmax(np.bincount(lab)); keep=lab==big; print('components',nc,'kept',keep.mean().round(3))
@@ -122,10 +119,12 @@ near=b1<2.2; print('covered',near.mean().round(3)); near=b1<2.6
 mg=np.clip((b2-b1)/.42,0,1); prof=np.sqrt(1-(1-mg)**2)*np.clip((2.1-b1)/.9,0,1)                    # 筋どうしの境目で0 = 溝
 WD=np.array([m[2] for m in MU]); AM=np.array([m[5] for m in MU]); KD=np.array([m[6] for m in MU]); T0=np.array([m[3] for m in MU]); T1=np.array([m[4] for m in MU])
 belly=np.where(KD[ID]>0,1,np.sin(np.pi*np.clip(U*.9+.05,0,1))**.6); rs=np.random.default_rng(3); jag=(.0045*np.sin(C*1300+ID)+.003*np.sin(C*3100+ID*2))/LEN
-ten=np.maximum(np.where(T0[ID]>0,1-np.clip((U-jag-T0[ID]*.35)/(.55*T0[ID]+.03),0,1),0),np.where(T1[ID]>0,np.clip((U+jag-(1-T1[ID]*.85))/(.55*T1[ID]+.03),0,1),0)); ten=np.where(KD[ID]>0,.9,ten)
+ten=np.maximum(np.where(T0[ID]>0,1-np.clip((U-jag-T0[ID]*.12)/(.55*T0[ID]+.03),0,1),0),np.where(T1[ID]>0,np.clip((U+jag-(1-T1[ID]*.62))/(.55*T1[ID]+.03),0,1),0)); ten=np.where(KD[ID]>0,.9,ten)
 for _ in range(2): ten=.5*ten+.5*(L@ten)
 fas=np.clip(1-prof*1.5,0,1)
-hgt=1.35*AM[ID]*WD[ID]*prof*belly*(1-.35*ten)*near; hgt=.7*hgt+.3*(L@hgt)
+hgt=1.35*AM[ID]*WD[ID]*prof*belly*(1-.35*ten)*near; hgt=.7*hgt+.3*(L@hgt); lo=hgt.copy()
+for _ in range(90): lo=L@lo
+hgt=hgt-lo      # 起伏は平均ゼロ: 元データの体型(輪郭・頭身)は変えない
 # ---------- 4. 胎児の姿勢 (双対四元数で曲げる: 関節が痩せない) ----------
 def Rv(ax,deg): ax=nz(np.array(ax,float)); a=math.radians(deg); K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]); return np.eye(3)+math.sin(a)*K+(1-math.cos(a))*K@K
 def quat(R):
@@ -140,24 +139,32 @@ def pose(rot):
     q0*=np.where((q0@q0[N.index('hip')])[:,None]<0,-1,1); dq=.5*qm(np.concatenate([np.zeros((len(N),1)),t],1),q0); a=W@q0; b=W@dq; l=np.linalg.norm(a,axis=1,keepdims=True); a/=l; b/=l; R3=lambda q,v:v+2*np.cross(q[:,1:],np.cross(q[:,1:],v)+q[:,:1]*v); tr=2*(a[:,:1]*b[:,1:]-b[:,:1]*a[:,1:]+np.cross(a[:,1:],b[:,1:])); return R3(a,P)+tr
 def fetal(v):
     j=np.random.default_rng(40+v); e=lambda s:j.normal(0,s); X=(1,0,0); r={}
-    for b,a in (('abdomenLower',21),('abdomenUpper',22),('chestLower',17),('chestUpper',14),('neckLower',20),('neckUpper',16),('head',20)): r[b]=Rv((1,.0,e(.05)),a+e(1.5))
-    r['hip']=np.eye(3)
+    for b,a in (('abdomenLower',20),('abdomenUpper',21),('chestLower',16),('chestUpper',13),('neckLower',13),('neckUpper',10),('head',13)): r[b]=Rv((1,.0,e(.05)),a+e(1.5))
+    r['hip']=Rv(X,-30)
     for s,c in((1,'l'),(-1,'r')):
         k=1 if (s>0)==(v%2==0) else 0
-        r[c+'ThighBend']=Rv((1,0,0),-(126+6*k+e(3)))@Rv((0,1,0),s*(9+2*k)); r[c+'Shin']=Rv((1,.05*s,0),139+e(3)); r[c+'Foot']=Rv((1,0,.2*s*(1 if k else -.4)),46+e(4))
+        r[c+'ThighBend']=Rv((1,0,0),-(131+5*k+e(2)))@Rv((0,1,0),s*(9+2*k)); r[c+'Shin']=Rv((1,.05*s,0),156+e(2)); r[c+'Foot']=Rv((1,0,.2*s*(1 if k else -.4)),26+e(4))
         ad=nz(EL*np.array([s,1,1])-SH*np.array([s,1,1])); r[c+'Collar']=Rv((0,0,1),-s*(16))
         dn=Rv((0,1,0),s*(38)); r[c+'ShldrBend']=Rv((1,0,0),-(58+9*k+e(3)))@Rv((0,0,1),-s*(16+4*k))@dn
         fd=nz(WR*np.array([s,1,1])-EL*np.array([s,1,1])); ax=np.cross(fd,np.array([0,-1.,0])); r[c+'ForearmBend']=Rv(ax,122+8*k+e(4)); r[c+'Hand']=Rv(ax,22+e(6))
         for fi in('Index','Mid','Ring','Pinky'):
             for q,a in((1,42),(2,48),(3,34)): r[f'{c}{fi}{q}']=Rv(-np.cross(fd,np.array([s*.7,0,.7])),a+e(6))
     return r
+def sockets():
+    """ケーブルの差し込み口: (種類, 半径mm, 立位での位置)。左右は鏡映"""
+    o=[('spine',19,BK(0,z)) for z in np.linspace(.955,1.335,8)]+[('umb',30,FR(0,1.035)),('head',25,cast(np.array([0,-.02,1.9]),HE)),('head',21,cast(np.array([0,.3,1.53]),HE))]
+    for k,r_,p in (('head',17,HD_(0,1.545,-.03)),('limb',19,AR(.30,85)),('small',13,AR(.66,110)),('limb',16,FA(.28,95)),('small',11,FA(.78,110)),('limb',22,TH(.34,85)),('limb',18,TH(.74,70)),('limb',19,LE(.30,120)),('small',12,LE(.80,100)),('small',14,TR(1.09,98)),('small',14,TR(1.215,96)),('limb',20,TR(.93,108))):
+        o+=[(k,r_,p),(k,r_,p*np.array([-1,1,1]))]
+    return o
 def finish(X):
     n_=normals(X); n_=nz(L@(L@n_)); X=X+n_*hgt[:,None]; return X
 if __name__=='__main__':
-    out=dict(f=Q.astype('i4'),id=ID.astype('i4'),kind=KD[ID].astype('i4'),fib=np.stack([U*LEN,C,ID*.37],-1).astype('f4'),ten=ten.astype('f4'),fas=np.clip(fas+(1-near),0,1).astype('f4'),names=np.array([m[0] for m in MU])); P=adult(P,W); HD[:]=adult(HD,None); hgt=np.where((W[:,N.index('head')]>.4),hgt*.8,hgt); rest=finish(P)
-    out['rest']=rest.astype('f4')
+    out=dict(f=Q.astype('i4'),id=ID.astype('i4'),kind=KD[ID].astype('i4'),fib=np.stack([U*LEN,C,ID*.37],-1).astype('f4'),ten=ten.astype('f4'),fas=np.clip(fas+(1-near),0,1).astype('f4'),names=np.array([m[0] for m in MU])); rest=finish(P)
+    SK=sockets(); si=np.array([KT.query(p)[1] for _,_,p in SK]); out.update(rest=rest.astype('f4'),sock_i=si,sock_r=np.array([q[1] for q in SK]),sock_k=np.array([q[0] for q in SK]))
+    dq=np.min([np.linalg.norm(P-P[i],axis=1)/(r_/1e3) for i,(_,r_,_) in zip(si,SK)],0); out['fas']=np.maximum(out['fas'],np.clip(1.75-dq,0,1)).astype('f4'); out['scar']=np.clip(2.3-dq,0,1).astype('f4'); hgt=np.where(dq<1.15,-.0015,hgt+.0016*np.exp(-((dq-1.5)/.28)**2))
+    from scipy.spatial import cKDTree as KD_
     for v in range(3):
         X=pose(fetal(v)); 
         for _ in range(2): X=X+.4*(L@X-X)
-        X=finish(X)*1.12; c=(X.min(0)+X.max(0))/2; X-=c; out[f'p{v}']=X.astype('f4'); print('pose',v,'size',(X.max(0)-X.min(0)).round(3))
+        X=finish(X); c=(X.min(0)+X.max(0))/2; X-=c; out[f'p{v}']=X.astype('f4'); out[f'n{v}']=normals(X)[si].astype('f4'); print('pose',v,'size',(X.max(0)-X.min(0)).round(3))
     np.savez(sys.argv[2],**out)
