@@ -1,5 +1,5 @@
 """Whole outfit as one animated GLB (metres, Y-up): character, suit, coat, headgear, and the backpack with its clips.   Contains the wearer's own files: do not commit the result.
-WEARER=posed.blend GEAR=headgear.blend python outfit_glb.py radio_pack.glb lab_coat.blend out.glb [texture_px]"""
+WEARER=posed.blend GEAR=headgear.blend GOGGLES=goggles.blend python outfit_glb.py radio_pack.glb lab_coat.blend out.glb [texture_px]"""
 import os, sys
 import bpy
 from mathutils import Matrix
@@ -8,7 +8,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.ren
 bpy.ops.import_scene.gltf(filepath=A[0]); root = bpy.data.objects["RadioPack"]
 for o in [o for o in bpy.data.objects if o.name.startswith("Icosphere")]: bpy.data.objects.remove(o)
 W = Matrix.Translation(H.world((0, Y0 * 100, -ZS * 100))) @ Matrix.Diagonal((-100 / H.CM, -100 / H.CM, 100 / H.CM, 1)); k = H.CM / 100; hold = bpy.data.objects.new("Outfit_Backpack", None); sc.collection.objects.link(hold); hold.matrix_world = W.inverted() @ Matrix.Scale(1 / k, 4); bpy.context.view_layer.update(); root.parent = hold; root.matrix_parent_inverse = Matrix.Identity(4)
-for path, pre in ((os.environ["WEARER"], "Wearer_"), (os.environ["GEAR"], "ACC_"), (A[1], "")):
+for path, pre in ((os.environ["WEARER"], "Wearer_"), (os.environ["GEAR"], "ACC_"), (os.environ["GOGGLES"], "GOG_"), (A[1], "")):
     with bpy.data.libraries.load(os.path.abspath(path)) as (a, b): b.objects = [n for n in a.objects if n.startswith(pre)]
     for o in b.objects:
         sc.collection.objects.link(o)
