@@ -107,7 +107,7 @@ def booth(coll,M,W=3800,D=3000,H=2500):
                 for q in range(5): s=(q/4-.5); v.append(M@(c+d*(s*200)+nrm*(of+w+9*(1-4*s*s))+Vector((0,0,z))))
             f=[(j*5+q,j*5+q+1,j*5+q+6,j*5+q+5) for j in range(8) for q in range(4)]; C.add((v,f),'st_pvc')
         p.add(beam(M@(a+Vector((0,0,H-296))),M@(b+Vector((0,0,H-296))),34,10,1),'st_al')
-    C=Part('St_booth_curtain',coll); strips((-W/2+30,-D/2,0),(-30,-D/2,0),(.30,.72)); strips((30,-D/2,0),(W/2-30,-D/2,0)); strips((-W/2+30,D/2,0),(-30,D/2,0)); strips((30,D/2,0),(W/2-30,D/2,0)); strips((-W/2,-D/2+30,0),(-W/2,D/2-30,0)); strips((W/2,-D/2+30,0),(W/2,D/2-30,0)); C.done()
+    C=Part('St_booth_curtain',coll); strips((-W/2+30,-D/2,0),(-30,-D/2,0),(.30,.72)); strips((30,-D/2,0),(W/2-30,-D/2,0)); strips((-W/2+30,D/2,0),(-30,D/2,0),(0,.90));      # 前室が付く範囲は暖簾を張らない strips((30,D/2,0),(W/2-30,D/2,0)); strips((-W/2,-D/2+30,0),(-W/2,D/2-30,0)); strips((W/2,-D/2+30,0),(W/2,D/2-30,0)); C.done()
     import vial as V_
     Q=M@T(-W/2+360,-D/2-32,1500); p.add(box(300,110,420,6),'st_w',Q@T(0,-55,0)); hmi(p,Q@T(0,-110,70),220,150); V_.port(p,Q@T(0,-110,-310),1,1,4,170,1); p.add(cyl(42,0,16,40,2),K,Q@T(-60,-110,-110)@U); p.add(cyl(37,16,17,40,0),'st_w',Q@T(-60,-110,-110)@U); p.add(box(1.5,1,30,0),'p_red',Q@T(-54,-127.5,-102)@R(25,'Y')); estop(p,Q@T(75,-110,-110)); p.add(beam(Q@Vector((0,-20,210)),Q@Vector((0,-20,985)),40,24,2),'st_al')
     lbl(p,'GRAFT ROOM',95,M@T(950,-D/2-31,H-178),'logo_p'); lbl(p,'ISO 5 AT TABLE / KEEP CURTAIN CLOSED',34,M@T(-950,-D/2-31,H-178)); p.add(box(W-60,250,3,0),'st_w',M@T(0,-D/2-28,H-180)@U@R(0)) if 0 else [p.add(box(W/2-70,4,236,0),'st_w',M@T(x,-D/2-26,H-180)) for x in(-950,950)]; p.done()

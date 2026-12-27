@@ -12,7 +12,7 @@ from hydra import *
 from stations import U,lbl,panel,screws,caster,foot,handle,hmi,estop,extr,smats
 import vial as V
 def need():
-    W,D,H=1.70,1.60,2.40; vol=W*D*H
+    W,D,H=1.50,1.60,2.40; vol=W*D*H
     dp=12.5                                   # Pa。ブース(ISO 7)に対する前室の陽圧
     door=0.80*2.00                            # 扉の開口 m2
     v=0.45                                    # 開扉時に逆流させない面風速 m/s (清浄区画の慣行値)
@@ -61,7 +61,7 @@ def gauge(p,M,txt='+12.5 PA'):
     for i in range(11): a=-120+24*i; p.add(box(3,1,10,0),'st_blk',M@T(0,-34,0)@U@R(a)@T(0,0,44))
     p.add(box(3,1,40,0),'p_red',M@T(0,-34.5,0)@U@R(18)@T(0,0,20))
     lbl(p,txt,15,M@T(0,-34.5,-44))
-def anteroom(coll,M,W=1700,D=1600,H=2400):
+def anteroom(coll,M,W=1500,D=1600,H=2400):
     """移植ブースの前室。入口(-Y) → 跨ぎベンチ → 更衣 → 手指消毒 → 内扉(+Y)でブースへ"""
     p=Part('St_anteroom',coll); cmats(); V.COLL=coll
     hw,hd=W/2,D/2
@@ -91,16 +91,17 @@ def anteroom(coll,M,W=1700,D=1600,H=2400):
     p.add(box(150,130,200,6),'st_w',S@T(0,-260,1560)); lbl(p,'GLOVE',12,S@T(0,-326,1560))
     p.add(rev([(0,0),(110,0),(116,30),(116,340),(0,340)],24,4),'st_d',M@T(hw-200,-hd+300,0))   # 屑入れ
     passbox(p,M@T(430,hd,900))                                           # 物の受け渡し
-    gauge(p,M@T(-660,-hd-28,1500))                                       # 差圧計 (外から読む)
+    gauge(p,M@T(-560,-hd-28,1500))                                       # 差圧計 (外から読む)
     N=M@T(0,-hd-30,0)                                                    # 表示
-    p.add(box(820,16,230,3),'st_w',N@T(0,0,2180)); lbl(p,'GOWNING ANTEROOM',30,N@T(0,-9,2215))
-    lbl(p,'ISO 7  +12.5 PA  INTERLOCK',16,N@T(0,-9,2160))
-    logo(p,120,'logo_p',lambda u,v,h:N@Vector((-300+u,-10-h,2050+v)),0,1)
-    for i,s in enumerate(('1 SHOE','2 GOWN','3 SANITIZE','4 ENTER')):
-        lbl(p,s,13,N@T(-330+i*220,-9,1980))
+    p.add(box(760,18,330,3),'st_w',N@T(0,0,2170)); p.add(box(720,6,24,1),'st_al',N@T(0,-11,2192))
+    lbl(p,'GOWNING ANTEROOM',30,N@T(-20,-10,2250))
+    lbl(p,'ISO 7   +12.5 PA   DOORS INTERLOCKED',13,N@T(-20,-10,2215))
+    for i,q in enumerate(('1 SHOE','2 GOWN','3 SANITIZE','4 ENTER')):
+        lbl(p,q,14,N@T(-280+i*190,-10,2130))
+    logo(p,78,'logo_p',lambda u,v,h:N@Vector((290+u,-11-h,2242+v)),0,1)
     V.port(p,M@T(hw+10,-hd+260,320)@R(90),0,0,10,56,1)                   # FFU 用の供給口 (空)
     p.done(); return p
 def install(coll):
-    anteroom(coll,T(3100,-3200,0)@R(180))      # 入口は通路側(北)、内扉がブース側(南)
+    anteroom(coll,T(3250,-3120,0)@R(180))      # 入口は通路側(北)、内扉がブース側(南)
 if __name__=='__main__':
     import json; d=need(); print(json.dumps(d,ensure_ascii=False,indent=1)); json.dump(d,open('clean.json','w'),ensure_ascii=False,indent=1)
