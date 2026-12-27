@@ -399,16 +399,14 @@ def bolt_fx(p,a,b,r,j,lim,depth=0):
     if depth<2 and r>.8:
         for _ in range(5-2*depth):
             i=random.randrange(4,len(P)-6); t=random.uniform(0,6.28); e=Vector((lim*math.cos(t),lim*math.sin(t),P[i].z+random.uniform(-70,70))); e.z=max(715,min(938,e.z)); bolt_fx(p,P[i],e,r*.55,j,lim,depth+1)
-p=Part('ICP_streamers',cX,lift)
-for i in range(1): bolt_fx(p,(20*math.cos(i*2),20*math.sin(i*2),700),(30*math.cos(i*2+1),30*math.sin(i*2+1),940),2.6,.13,84)
-p.done(); p=Part('ICP_glow',cX,lift); p.add(cyl(89,702,938,64,0),'glow',T(0,0,ZC)); p.done()
+p=Part('ICP_glow',cX,lift); p.add(cyl(89,702,938,64,0),'glow',T(0,0,ZC)); p.done()
 p=Part('Core_plasma',cX); p.add(rev([(max(0,46*math.cos(math.radians(a))),46*math.sin(math.radians(a))) for a in range(-90,91,10)],40,0),'plasma',T(0,0,ZC+30)); core=p.done()
 
 # ===== アニメーション: 密閉→上昇→旋回 =====
 sc.frame_start=1; sc.frame_end=150; sc.render.fps=25
 for f,z,r in ((1,0,0),(30,0,0),(70,LIFT,0),(120,LIFT,SWING),(150,LIFT,SWING)): lift.location.z=z*S; lift.rotation_euler.z=-math.radians(r); lift.keyframe_insert('location',frame=f); lift.keyframe_insert('rotation_euler',frame=f)
 for f,s_ in ((1,1),(22,1),(30,0.001)): core.scale=(s_,)*3; core.keyframe_insert('scale',frame=f)
-for n in ('ICP_streamers','ICP_glow'):      # 開放時は放電OFF(インターロック)
+for n in ('ICP_glow',):      # 開放時は放電OFF(インターロック)
     o=bpy.data.objects[n]
     for f,h in ((1,False),(26,True)): o.hide_render=o.hide_viewport=h; o.keyframe_insert('hide_render',frame=f); o.keyframe_insert('hide_viewport',frame=f)
 core_c=core.data; 
@@ -419,6 +417,7 @@ sc.frame_set(1)
 # ===== 台帳 → 工学検算 =====
 json.dump([dict(name=a,coll=b,kg=round(k,2),cg=[round(x,1) for x in c]) for a,b,k,c in REG],open(os.path.join(OUT,'src','mass.json'),'w'),indent=0)
 import scene; scene.setup(sc,ZC*S)
+import real; real.machine()      # 使用感のある材質へ
 nt=sum(len(o.data.loop_triangles) or sum(len(q.vertices)-2 for q in o.data.polygons) for o in sc.objects if o.type=='MESH')
 print('objects',len(sc.objects),'tris',nt,'mass',sum(r[2] for r in REG))
 bpy.context.preferences.filepaths.save_version=0

@@ -810,16 +810,6 @@
 ]
 },
 {
-"name": "ICP_streamers",
-"coll": "06_PLASMA_fx",
-"kg": 0.0,
-"cg": [
-0.0,
-0.0,
-0.0
-]
-},
-{
 "name": "ICP_glow",
 "coll": "06_PLASMA_fx",
 "kg": 0.0,
