@@ -184,6 +184,44 @@ def instruments():
 
 
 # ---------------------------------------------------------------------------------- animation
+def adjuster(L, s, x):
+    """Speed-adaptive suspension, one side: cord from the load over a smooth pulley to a tail anchor; a screw-driven clamp sets the active length."""
+    y, a, b, up, back = 1.2, x - s * P.PULLEY_R, x + s * P.PULLEY_R, (0, 0, 1), (0, 1, 0); r = b + s * .12; top = P.PULLEY_Z
+    tube(f"Elastic_Cord_{L}", [(a, y, P.LOAD_Z), (a, y, top)], .036, "Hose_Violet", 12)
+    tube(f"Cord_Return_{L}", [(x - s * P.PULLEY_R * math.cos(pi * k / 20), y, top + P.PULLEY_R * math.sin(pi * k / 20)) for k in range(21)] + [(b, y, P.TAIL_Z)], .036, "Hose_Violet", 12)
+    box(f"Slider_Cord_End_{L}", (.15, .24, .14), (a, 1.14, P.LOAD_Z), "Metal_Bright", .02)
+    lathe(f"Cord_Anchor_{L}", [(-.06, 0), (-.06, .06), (.06, .06), (.06, 0)], (b, y, P.TAIL_Z), up, "Metal_Bright", 20, .01)
+    # grooved pulley: a plain disc with three round holes
+    q = P.PULLEY_R - .036; lathe(f"Pulley_{L}", [(-.062, .05), (-.062, q + .06), (-.03, q + .05), (0, q), (.03, q + .05), (.062, q + .06), (.062, .05)], (x, y, top), back, "Paint_Body", 64, .004, True)
+    for k in range(3): lathe(f"Pulley_{L}_Hole_{k+1}", [(-.0635, 0), (-.0635, .042), (.0635, .042), (.0635, 0)], (x + .125 * math.cos(2.1 * k), y, top + .125 * math.sin(2.1 * k)), back, "Black", 20)
+    lathe(f"Pulley_Axle_{L}", [(-.09, 0), (-.09, .045), (.2, .045), (.2, 0)], (x, y, top), back, "Chrome", 20, .005)
+    box(f"Pulley_Bracket_{L}", (.16, .06, .5), (x, 1.33, 8.87), "Metal_Dark", .015)
+    # lead screw in place of a gearbox: the motor turns it directly
+    z0, z1 = 2.98, 8.42; tube(f"Adjust_Screw_{L}", [(r, y, z0 - .1), (r, y, z1)], .024, "Steel", 12)
+    turns = 41; tube(f"Adjust_Thread_{L}", [(r + .026 * math.cos(2 * pi * k / 10), y + .026 * math.sin(2 * pi * k / 10), z0 + (z1 - .06 - z0) * k / (turns * 10)) for k in range(turns * 10 + 1)], .008, "Chrome", 5)
+    lathe(f"Adjust_Motor_{L}", [(2.62, 0), (2.62, .052), (2.96, .052), (2.96, 0)], (r, y, 0), up, "Metal_Dark", 28, .012)
+    lathe(f"Adjust_Motor_Ring_{L}", [(2.86, .045), (2.86, .055), (2.89, .055), (2.89, .045)], (r, y, 0), up, "Glow", 28, 0, True)
+    box(f"Adjust_Motor_Bracket_{L}", (.12, .13, .06), (r, 1.32, 2.66), "Metal_Dark", .01)
+    box(f"Adjust_Top_{L}", (abs(r - x) - .1, .08, .07), ((r + x + s * .14) / 2, 1.29, 8.44), "Metal_Dark", .012)      # passes behind the cord
+    box(f"Adjust_Top_Lug_{L}", (.075, .15, .07), (r, 1.25, 8.44), "Metal_Dark", .01)
+    # clamp, modelled at the setting for the reference speed: two jaws on the return leg
+    z = P.clamp_z(P.SPEED); m = (b + r) / 2
+    box(f"Speed_Clamp_{L}", (.3, .1, .2), (m + s * .01, 1.215, z), "Paint_Body", .02, 3)
+    box(f"Speed_Clamp_Mark_{L}", (.2, .012, .035), (m, 1.27, z), "Glow", .003)
+    for k, e in (("Upper", 1), ("Lower", -1)): box(f"Speed_Jaw_{k}_{L}", (.12, .12, .05), (b, y, z + e * .13), "Metal_Bright", .012)
+
+
+def animate_adjuster(M, L, s, x):
+    O = M.O; w = [*P.WALK, P.WALK[0]]; y, b = 1.2, x + s * P.PULLEY_R; r = b + s * .12; z0 = P.clamp_z(P.SPEED); full = P.PULLEY_Z - P.LOAD_Z
+    fr = [f for f in range(0, M.END, 2)]; act = P.FREE - z0
+    M.joint(f"Cord_{L}", f"Elastic_Cord_{L}", (x - s * P.PULLEY_R, y, P.PULLEY_Z), "Walk", [(f + 1, O, O, (full - w[f][2] / P.BU) / full) for f in fr])
+    # the cord stretches evenly, so at the pulley it moves by the share that lies beyond it
+    M.joint(f"Pulley_{L}", rf"Pulley_{L}(_Hole_\d)?", (x, y, P.PULLEY_Z), "Walk", [(f + 1, O, (0, -s * math.degrees(w[f][2] / P.BU * (P.FREE - w[f][3] - full) / (P.FREE - w[f][3]) / P.PULLEY_R), 0)) for f in fr])
+    M.joint(f"Speed_Clamp_{L}", rf"Speed_(Clamp|Clamp_Mark|Jaw_\w+)_{L}", (b, y, z0), "Walk", [(f + 1, (0, 0, w[f][3] - z0), O) for f in fr])
+    pitch = .1333                            # 1 cm of travel per turn
+    M.joint(f"Adjust_Screw_{L}", rf"Adjust_(Screw|Thread)_{L}", (r, y, 5), "Walk", [(f + 1, O, (0, 0, -360 * (w[f][3] - w[0][3]) / pitch)) for f in range(M.END)])
+
+
 def shape_track(ob, clip, values, mute=False):
     """values: {key name: [value per frame]}"""
     K = ob.data.shape_keys
@@ -212,7 +250,10 @@ def animate(M):
     h = .02; acc = lambda t: (pos(1 + 30 * (t + h)) - 2 * pos(1 + 30 * t) + pos(1 + 30 * (t - h))) / h ** 2
     q = [e / P.BU / .1 for e in P.slosh_response(acc, N)]; print("slosh at the wall, mm:", round(max(map(abs, q)) * .1 * P.BU * 1000, 1))
     shape_track(J["VialLiquid_Fluid"], "Deploy", {"Slosh": q})
-    shape_track(J["VialLiquid_Fluid"], "Walk", {"Slosh": [P.slosh_steady(P.ACC_WALK, P.F_STEP, f / 30) / P.BU / .1 for f in range(N)]}, True)
+    ph = [w[1] for w in P.WALK]; n = len(ph); inc = [(ph[(i + 1) % n] - ph[i]) % (2 * pi) for i in range(n)]
+    shake = lambda t: P.ACC_WALK * math.sin(ph[int(t * 30) % n] + inc[int(t * 30) % n] * (t * 30 % 1))
+    walk_slosh = [e / P.BU / .1 for e in P.slosh_response(shake, n + N)[n:]]      # second pass: settled
+    shape_track(J["VialLiquid_Fluid"], "Walk", {"Slosh": walk_slosh}, True)
     for i, (_, ax) in enumerate(CANS): shape_track(J[f"Canister_Liquid_{i+1}"], "Idle", pitch(ax))
     N1 = range(N)
     shape_track(J["Manometer_Liquid"], "Idle", {"Level": [P.manometer(f / 30) / P.BU / .1 for f in N1]})

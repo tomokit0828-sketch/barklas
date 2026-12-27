@@ -3,7 +3,7 @@
 Four clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same joint:
   Deploy    wings, antenna, display, vial drawer, lens, fins, handset
   Idle      tank rings, canister carousel and pumps, spine ripple, drill tip, lens iris, membrane cells   (seamless loop)
-  Walk      sprung load carriage at 5.6 km/h, 15 steps in 8 s (muted in the .blend: unmute the Walk tracks to see it)
+  Walk      sprung load carriage, 5 to 6 km/h and back, 15 steps in 8 s; the cord clamps follow the pace (muted in the .blend: unmute the Walk tracks to see it)
   Controls  keys, rockers, toggles, square buttons, carry handle, quick-release hub
 Frame 1 is the compact pose used for wearing; frame DEPLOYED is fully open.
 """
@@ -14,7 +14,7 @@ from mathutils import Euler, Matrix, Vector as V
 
 FPS, END, DEPLOYED = 30, 241, 120
 R = math.radians
-SWAY = .55                   # payload travel relative to the frame, half amplitude (4.1 cm)
+SWAY = max(abs(w[2]) for w in physics.WALK) / physics.BU       # largest payload travel relative to the frame
 JOINTS = {}
 
 
@@ -94,12 +94,9 @@ def build(PANEL, parts, scene, hard):
     CY, CZ = hard["CY"], hard["CZ"]
 
     # ---------------------------------------------------------------- Walk (relative travel from ergonomics.py)
-    wave = [(f, physics.suspension((f - 1) / FPS) / physics.BU) for f in range(1, END + 1, 2)]
+    wave = [(f, physics.WALK[(f - 1) % 240][2] / physics.BU) for f in range(1, END + 1, 2)]
     joint("Suspension", r"Slider_.*", (-.1, 1.2, 5.6), "Walk", [(f, (0, 0, h), O) for f, h in wave])
-    for L in "LR":
-        for j in "12":
-            o = bpy.data.objects[f"Elastic_Cord_{L}{j}"]; top, low = 8.5, 3.52
-            joint(f"Cord_{L}{j}", o.name, (o.location.x, 1.2, top), "Walk", [(f, O, O, (top - low - h) / (top - low)) for f, h in wave])
+    for L, s in (("L", -1), ("R", 1)): mechanisms.animate_adjuster(sys.modules[__name__], L, s, -.1 + s * 2.2)
     joint("Suspension_Lock", r"Suspension_Lock_Lever", (2.3, 1.5, 4.7), "Walk", [(1, O, (0, 90, 0)), (END, O, (0, 90, 0))])
     # ---------------------------------------------------------------- Deploy
     for i, (L, s, piv, yaw) in enumerate(parts):

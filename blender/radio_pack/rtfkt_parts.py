@@ -130,7 +130,7 @@ def spine():
     for s in (-1, 1):
         L = "LR"[s > 0]
         P = [(sx + s * (.53 + .02 * math.sin(k * 1.9)), sy + .05 + .04 * math.cos(k * 1.9), 8.2 - k * .42) for k in range(16)]
-        tube(f"Spine_Hose_{L}", smooth(P, 6), .06, "Hose_Violet" if s > 0 else "Rubber", 12)
+        tube(f"Spine_Hose_{L}", smooth([(q[0], q[1] + .03, q[2]) for q in P], 6), .06, "Hose_Violet" if s > 0 else "Rubber", 12)
     tip = [(1.62, .2)]
     for i in range(5):
         z, r = 1.55 - i * .15, .23 - i * .036; tip += [(z, r), (z - .1, r * .9), (z - .1, r * .62), (z - .14, r * .62)]

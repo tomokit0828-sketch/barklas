@@ -20,7 +20,7 @@ ap.add_argument("--out", default=HERE)
 ap.add_argument("--theme", choices=("purple", "olive"), default="purple")
 ap.add_argument("--samples", type=int, default=128)
 ap.add_argument("--scale", type=int, default=100)
-ap.add_argument("--views", default="photo,hero,front,detail,logo,mech,back")
+ap.add_argument("--views", default="photo,hero,front,detail,logo,mech,susp,back")
 ap.add_argument("--no-render", action="store_true")
 args = ap.parse_args()
 OUT = os.path.abspath(args.out)
@@ -951,12 +951,10 @@ if RT:
         x = -.1 + s * 2.2
         tube(f"Guide_Rod_{L}", [(x, 1.2, 2.55), (x, 1.2, 8.65)], .05, "Chrome", 16)
         for j, z in enumerate((2.6, 8.6)): box(f"Guide_Block_{L}{j+1}", (.3, .34, .22), (x, 1.32, z), "Metal_Dark", .03)
-        for j, z in enumerate((3.5, 7.7)):
-            lathe(f"Slider_Bearing_{L}{j+1}", [(-.2, .055), (-.2, .12), (.2, .12), (.2, .055)], (x, 1.2, z), (0, 0, 1), "Metal_Bright", 24, .01)
+        for j, z in enumerate((3.58, 7.62)):
+            lathe(f"Slider_Bearing_{L}{j+1}", [(-.15, .055), (-.15, .12), (.15, .12), (.15, .055)], (x, 1.2, z), (0, 0, 1), "Metal_Bright", 24, .01)
             box(f"Slider_Plate_{L}{j+1}", (.5, .06, .3), (x, 1.03, z), "Metal_Dark", .015)
-        for j, d in enumerate((-.24, .24)):
-            tube(f"Elastic_Cord_{L}{j+1}", [(x + d, 1.2, 3.52), (x + d, 1.2, 8.5)], .036, "Hose_Violet", 12)
-            lathe(f"Cord_Anchor_{L}{j+1}", [(-.06, 0), (-.06, .07), (.06, .07), (.06, 0)], (x + d, 1.2, 8.54), (0, 0, 1), "Metal_Bright", 20, .01)
+        mechanisms.adjuster(L, s, x)
         c = -.1 + s * 1.2                      # hot-swap battery: the densest item sits high and against the back
         box(f"Power_Cell_{L}", (1.15, .2, 2.5), (c, 1.07, 7.35), "Paint_Body", .05, 3)
         box(f"Power_Cell_Latch_{L}", (.4, .05, .12), (c, 1.19, 8.42), "Metal_Bright", .012)
@@ -1027,6 +1025,7 @@ cams = {
     "detail": (camera("Cam_Detail", (-3.2, -9.5, 9.2), (.5, -.9, 7.3), 38), (1500, 1000)),
     "logo": (camera("Cam_Logo", (-2.6, -10.5, 6.4), (-.1, -1, 5.2), 40), (1200, 1200)),
     "hero": (camera("Cam_Hero", (8.2, -16.0, 6.6), (.15, 0, 5.75), 31), (1200, 1500)),
+    "susp": (camera("Cam_Susp", (5.5, 15.5, 7.4), (-.1, 1.1, 5.9), 40), (1200, 1500)),
     "mech": (camera("Cam_Mech", (11.6, -9.6, 4.9), (3.0, -.3, 3.55), 60), (1200, 1500)),
     "back": (camera("Cam_Back", (7.5, 14.5, 8.5) if RT else (11, 7.5, 8.5), (0, 0, 5.6), 27 if RT else 24), (1000, 1250)),
 }
@@ -1055,6 +1054,7 @@ if not args.no_render:
     for n in args.views.split(","):
         cam, res = cams[n]
         if RT: scene.frame_set(63 if n == "mech" else motion.DEPLOYED if n in OPEN else 1)
+        COL["Back_Harness"].hide_render = n == "susp"      # cutaway: pads and straps off, to show the suspension
         scene.camera = cam; r.resolution_x, r.resolution_y = res
         r.filepath = os.path.join(OUT, "renders", n + ".png")
         bpy.ops.render.render(write_still=True)

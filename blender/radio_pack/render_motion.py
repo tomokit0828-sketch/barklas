@@ -1,4 +1,4 @@
-"""Film: turntable of all clips, close-up of the liquid mechanisms in real time, then walking.
+"""Film: turntable of all clips, close-up of the liquid mechanisms in real time, then the suspension adapting to the walking pace.
 python render_motion.py radio_pack.blend out.mp4   (needs ffmpeg; frames are kept in out_frames/, so a stopped run resumes)"""
 import math, os, subprocess, sys
 import bpy
@@ -26,7 +26,8 @@ for o in [*sc.objects, *bpy.data.shape_keys]:
     tr = o.animation_data.nla_tracks if o.animation_data else []
     if any(t.name == "Walk" for t in tr):
         for t in tr: t.mute = t.name != "Walk"
-sc.camera = cam; cam.data.lens = 26; sc.cycles.samples = 10; look(cam, (9.5, 13.5, 6.6), (0, 1, 5.2))
-for f in range(1, 65, 2): shot(f"c{f:03d}", f, 2)
+sc.camera = bpy.data.objects["Cam_Susp"]; sc.cycles.samples = 10          # cutaway without pads and straps: the cord clamps follow the pace
+for o in bpy.data.collections["Back_Harness"].objects: o.hide_render = True
+for f in range(1, 241, 2): shot(f"c{f:03d}", f, 2)
 lst = os.path.join(tmp, "list.txt"); open(lst, "w").write("".join(f"file '{p}'\nduration {1 / 30:.6f}\n" for p in seq))
 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-r", "30", "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], check=True)

@@ -7,9 +7,10 @@ import bpy
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness as H
+import physics as P
 
 BODY, CARGO = 65., 4.0                      # wearer kg, contents of the bag kg
-KG = dict(Radio=1.5, Antenna=.15, Handset=.3, Frame=.9, Back_Harness=1.0, Mech_Spine=.6, Bag=.6, Side_Pouch=.2, Side_Box=.5, Cylinder=1.2, Suspension=.5)
+KG = dict(Radio=1.5, Antenna=.15, Handset=.3, Frame=.9, Back_Harness=1.0, Mech_Spine=.6, Bag=.6, Side_Pouch=.2, Side_Box=.5, Cylinder=1.2, Suspension=.9)          # assumed; Suspension includes two .2 kg screw drives
 CELLS = 1.3                                 # both batteries
 STEP, HIP = 1.875, 3.0                      # steps/s at 5.6 km/h, hip half-amplitude cm
 RATIO = 1.89                                # step rate / natural frequency of the sprung load
@@ -50,3 +51,4 @@ if "Suspension" in cen:
     k = m * (2 * math.pi * STEP / RATIO) ** 2
     print(f"sprung payload {m:.1f} kg: total cord stiffness {k:.0f} N/m, natural {STEP / RATIO:.2f} Hz vs step {STEP} Hz")
     print(f"  undamped 1-DOF model: load bounce and accelerative force -{100 * (1 - T):.0f} %, travel +/-{HIP * r2 / (r2 - 1):.1f} cm")
+    print(f"  adjusted: {P.stiffness(4):.0f} N/m at 4 km/h to {P.stiffness(6.4):.0f} N/m at 6.4 km/h (physics.py uses {P.M_LOAD} kg)"); assert abs(m - P.M_LOAD) < .1

@@ -103,10 +103,50 @@ F_STEP, F_NAT, Z_SUSP, HIP = 1.875, 1.875 / 1.89, .06, .03
 ACC_WALK = 1.5                              # assumed fore-aft pack acceleration while walking, m/s2
 
 
-def suspension(t):
-    """Payload travel relative to the frame (m), steady state for hip motion HIP sin(2 pi F_STEP t)."""
-    r = F_STEP / F_NAT; a, b = 1 - r * r, 2 * Z_SUSP * r
-    return HIP * r * r / math.hypot(a, b) * math.sin(2 * math.pi * F_STEP * t - math.atan2(b, a))
+# speed-adaptive stiffness: the cord runs from the load over a pulley and back down; a clamp on the return leg sets how much
+# of it can stretch.  Tension is the same along the cord, so moving the clamp changes the stiffness but not the ride height.
+M_LOAD, SPEED = 9.8, 5.6                    # sprung mass kg (ergo_check.py); reference speed km/h for F_STEP
+PULLEY_Z, PULLEY_R, LOAD_Z, TAIL_Z, CLAMP_LOW = 9.0, .24, 3.52, 2.72, 3.15       # model heights, Blender units
+FREE = PULLEY_Z - LOAD_Z + math.pi * PULLEY_R + PULLEY_Z
+V_MIN, V_SLOW, V_FAST = 4., 5., 6.          # slowest speed the clamp reaches; the two speeds of the Walk clip
+RAMP = 1.5                                  # s, change of pace; the clamp is open while it moves
+
+
+def step_rate(v): return F_STEP * math.sqrt(v / SPEED)              # assumed: step length and rate share a speed change equally
+def stiffness(v): return M_LOAD * (2 * math.pi * step_rate(v) * F_NAT / F_STEP) ** 2
+def cord_length(v): return (FREE - CLAMP_LOW) * V_MIN / v           # k ~ 1/length and k ~ rate^2 ~ v
+def clamp_z(v): return FREE - cord_length(v)
+def bounce(v, k): r2 = (2 * math.pi * step_rate(v)) ** 2 * M_LOAD / k; return 1 / abs(r2 - 1), HIP * r2 / abs(r2 - 1)        # undamped: transmitted motion, travel
+
+
+STRETCH = M_LOAD * G / stiffness(V_MIN) / (cord_length(V_MIN) * BU)              # static stretch as a share of the stretched length
+STRAIN = STRETCH / (1 - STRETCH)
+
+
+def pace(t):
+    """0 = slow, 1 = fast: hold, speed up, hold, slow down."""
+    t %= LOOP; hold = LOOP / 2 - RAMP; s = lambda u: u * u * (3 - 2 * u)
+    return 0. if t < hold else s((t - hold) / RAMP) if t < LOOP / 2 else 1. if t < LOOP / 2 + hold else 1 - s((t - LOOP / 2 - hold) / RAMP)
+
+
+def walk():
+    """Integrate the walk with its change of pace until it repeats. Per frame: speed, step phase, payload travel (m), clamp height."""
+    m, dt = 40, 1 / FPS / 40; n = int(LOOP * FPS); rate = lambda t: step_rate(V_SLOW + (V_FAST - V_SLOW) * pace(t))
+    q = [rate(i * dt) for i in range(n * m)]; c = round(sum(q) * dt) / (sum(q) * dt)              # whole number of steps per loop
+    y = v = ph = 0.
+    for loop in range(12):
+        out = []
+        for i in range(n * m):
+            t = i * dt; p = pace(t); f = q[i] * c; sp = SPEED * (f / F_STEP) ** 2
+            if i % m == 0: out.append((sp, ph, y - HIP * math.sin(ph), clamp_z(sp)))
+            k = stiffness(sp) if p in (0., 1.) else stiffness(V_MIN) * cord_length(V_MIN) / (FREE - TAIL_Z)       # open: the whole cord works
+            w = math.sqrt(k / M_LOAD); hip, hv = HIP * math.sin(ph), HIP * math.cos(ph) * 2 * math.pi * f
+            v += (-2 * Z_SUSP * w * (v - hv) - k / M_LOAD * (y - hip)) * dt; y += v * dt; ph += 2 * math.pi * f * dt
+        ph = 0.
+    return out
+
+
+WALK = walk()
 
 
 if __name__ == "__main__":
@@ -119,4 +159,9 @@ if __name__ == "__main__":
     for T in (2, 8 / 3, 4): d = bubble_for(H_VIAL, T); print(f"bubble {d * mm:.2f} mm: {rise_speed(d) * 100:.1f} cm/s, Re {rise_speed(d) * d / NU:.2f}")
     print(f"manometer: natural {math.sqrt(2 * G / L_COLUMN) / 2 / math.pi:.2f} Hz, level +/-{max(manometer(i / 100) for i in range(300)) * mm:.1f} mm for +/-{DP:.0f} Pa (static {DP / (2 * 998 * G) * mm:.1f} mm)")
     print(f"spring bob: {F_BOB} Hz, {K_BOB:.1f} N/m, static stretch {SAG * mm:.0f} mm"); assert abs(K_BOB * SAG - M_BOB * G) < 1e-12
-    print(f"suspension travel +/-{max(suspension(i / 1000) for i in range(1000)) * 100:.1f} cm")
+    k0 = stiffness(SPEED); print(f"cord strain at rest {100 * STRAIN:.0f} %, the same at every setting"); assert STRAIN < 1
+    for v in (4., 4.8, 5.6, 6.4):
+        k = stiffness(v); a, b = bounce(v, k), bounce(v, k0); L = cord_length(v) * BU
+        assert abs(k * L - k0 * cord_length(SPEED) * BU) < 1e-6 and clamp_z(v) >= CLAMP_LOW - 1e-9
+        print(f"{v} km/h, {step_rate(v):.2f} steps/s: cord {L * 100:.0f} cm, {k:.0f} N/m -> bounce -{100 * (1 - a[0]):.0f} %, travel {a[1] * 100:.1f} cm;  fixed {k0:.0f} N/m -> -{100 * (1 - b[0]):.0f} %, {b[1] * 100:.1f} cm")
+    print(f"walk clip {WALK[0][0]:.1f} to {max(w[0] for w in WALK):.1f} km/h, travel {min(w[2] for w in WALK) * 100:.1f} to {max(w[2] for w in WALK) * 100:.1f} cm, loop closure {abs(WALK[0][2] - 2 * WALK[-1][2] + WALK[-2][2]) * 1000:.1f} mm")
