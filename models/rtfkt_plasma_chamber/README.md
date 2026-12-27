@@ -53,6 +53,7 @@
 
 ### サイエンスホラー版 (`src/horror.py` → `src/horror_tape.py`)
 約35秒。人物・流血・眼の描写なし。床と装置を覆う黒い浸食 → 内側から叩く音 → 覗き窓に叩きつけられる塊 → 上半球がひとりでに開く → 暗闇 → 触手 → 装置へ引きずり込まれるカメラ → 青画面まで侵食。
+音は `src/horror_sound.py`: 実録音(`src/sfx/`、CC0 と CC BY 3.0)を加工し、ホールの残響 → カメラのマイク → テープの順に通す。音楽と合成の悲鳴は不使用。公開時は `src/sfx/CREDITS.md` の作者名を載せること。追加で `soundfile soxr pyroomacoustics scipy` が必要。
 窓が割れた後は画面の日付が壊れていく。**明滅と大きな音を含む**ので、公開時は注意書きを推奨。
 
 ## 机上検算 (`src/verify.py` → `src/verify.json`)
