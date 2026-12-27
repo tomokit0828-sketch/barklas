@@ -361,6 +361,7 @@ p.add(box(460,230,900,10),'purple',K@T(0,20,800)); p.add(box(430,8,870,4),'white
 for sx in (-1,1): logo(p,190,'logo_w',lambda u,v,h,sx=sx:K@Vector((sx*(230+h),20+sx*u,860+v)),-.5,1)
 logo(p,250,'logo_p',lambda u,v,h:K@Vector((-u,141+h,760+v)),-.5,1)
 for z in range(6): p.add(box(300,6,8,1),'dark',K@T(0,142,470+z*18))
+import vial as _V, gear as _G; _G.gmats(); _V.COLL=cH; _V.port(p,K@T(0,139,300)@R(180),1,1,1,210,1)      # 共通のバイアル供給口 (本機の動力)
 for x in (-150,150): p.add(box(60,200,230,4),'dark',K@T(x,10,240))
 p.done()
 p=Part('Arm_moving',cH,lift); A0=2640

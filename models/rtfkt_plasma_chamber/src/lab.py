@@ -5,18 +5,34 @@ import math,json,os,sys
 HERE=os.path.dirname(os.path.abspath(__file__)); R_=22.414
 def need():
     o={}; hall=12.4*14*4.7; o['建屋容積_m3']=hall
-    # 1. 原料: 36時間で繊維365m(0.2g/m)と靴の被覆60g。炭素の5%が繊維になると仮定
+    # 1. 原料: 36時間で繊維365m(0.2g/m)と靴の被覆60g。炭素の5%が繊維になる (直接紡糸の実測 0.07-10%, Mikhalchan 2021)
     C=365*.2+60; ac=C/.05/(24/26); sl=ac/26*R_/36/60; o['成長する炭素_g']=C; o['アセチレン流量_SLM']=sl; o['アセチレン7kg容器で回せる回数']=7000/ac
-    h2=2.5*sl; o['水素流量_SLM(アセチレンの2.5倍)']=h2; o['水素容器47L/15MPaの持ち時間_h']=7000/(h2*60); o['アンモニア流量_SLM']=.25*sl
+    # C2H2:NH3 = 1:4 (Hofmann 2003, New J Phys 5:153 の 50:200 sccm)。NH3は非晶質炭素を削る側で、量は原料より多い
+    nh3=4*sl; o['アンモニア流量_SLM(アセチレンの4倍)']=nh3; o['アンモニア10kg容器の持ち時間_h']=10000/17*R_/(nh3*60)
+    h2=1.0; o['水素流量_SLM(触媒還元とパージのみ)']=h2; o['水素容器47L/15MPaの持ち時間_h']=7000/(h2*60)
+    o['成長温度_C(靴型表面)']=700; o['成長速度_um/min']=3.2*1e3/(36*60); o['活性化エネルギー_eV(プラズマCVD)']=.23   # Hofmann 2003 APL 83:135
+    o['靴型の材質']='アルミナ被覆鋼 (700Cに耐える。樹脂の靴型には直接生やせない)'
     # 2. 漏えい: 容器1本が全部出たときの建屋内濃度と、爆発下限・許容濃度
     for n,v,lim,u in (('水素',7.0,4.0,'爆発下限'),('アセチレン',7000/26*R_/1000,2.5,'爆発下限'),('アンモニア',10000/17*R_/1000,.0025,'許容濃度25ppm')): o[f'{n} 全量漏えい時_%']=v/hall*100; o[f'{n} {u}_%']=lim
     cab=2*.10*1.0*3600; o['ガス容器収納庫の排気_m3/h(開口0.1m2×1m/s×2台)']=cab; o['漏えい5SLMを爆発下限の1/4に薄める風量_m3/h']=5/(.25*.025)*60/1000
+    o['アンモニアを25ppmまで薄めるのに要る風量_m3/h']=nh3/25e-6*60/1000      # 建屋換気では不可能 → 収納庫を密閉し、検知で元弁を閉じ、排気は水洗塔へ
+    o['アンモニアの扱い']='希釈では無理。収納庫の密閉排気＋検知連動の遮断＋水洗塔(NH3は水に極めて溶けやすい)'
     # 3. 排気: 繊維粉じんの吸込みフード(レシーバ式 Q=1.4PHv)、ドラフト
     hood=1.4*(4*.9)*.55*.30*3600; draft=1.35*.45*.5*3600; tot=cab+hood+draft; o['巻取機上フード_m3/h']=hood; o['ドラフト_m3/h']=draft; o['総排気_m3/h']=tot; o['換気回数_回/h']=tot/hall; dia=lambda q:2*math.sqrt(q/3600/10/math.pi)*1000
     o['フードのダクト径_mm(10m/s)']=dia(hood); o['主ダクト径_mm(10m/s)']=dia(tot); o['収納庫のダクト径_mm']=dia(cab)
-    # 4. 冷却・真空・電力
-    heat=3.0+4*1.5; o['プラズマ投入電力_kW']=heat; o['冷却水_L/min(温度差5K)']=heat/(4.186*5)*60; o['冷却機の能力_kW(余裕1.3)']=heat*1.3; V=4/3*math.pi*.6**3; o['粗引き時間_分(100m3/h, 1Paまで)']=V/100*math.log(1e5)*60
-    kva=dict(ICP高周波電源=5,ECRマイクロ波電源=10,真空ポンプ=4,冷却機=5,排気ファン=3.7,巻取機と計測=3,照明と空調=8); k=sum(kva.values()); o['電力_kVA']=k; o['主幹電流_A(三相200V)']=k*1000/200/math.sqrt(3); o['無停電電源_kVA(制御・検知・排気処理)']=3; o['緊急シャワーまでの距離_m(収納庫から, 目安15m以内)']=math.hypot(7.87-1.3,4.4-1.25); return o
+    o['繊維粉じんの管理濃度_ug/m3']=1.0; o['その測り方']='元素状炭素の呼吸性粉じん 8時間平均 (NIOSH CIB 65, 2013)'   # 長いCNTは石綿様 (Poland 2008)
+    o['粉じんの処理']='捕集点を囲い、HEPAで濾してから排気'
+    # 4. 真空: 1.5mbar で C2H2+NH3+H2 を流し続ける
+    q=(sl+nh3+h2)*1000; o['処理ガスの合計_SLM']=q/1000; o['運転圧力_mbar']=1.5; o['必要な排気速度_m3/h']=q/1.5*60/1000
+    V=4/3*math.pi*.6**3; o['粗引き時間_分(250m3/h, 1Paまで)']=V/250*math.log(1e5)*60
+    # 5. プラズマ源の成立条件
+    o['ECR磁場_mT(2.45GHz)']=2*math.pi*2.45e9*9.109e-31/1.602e-19*1e3       # 87.5mT = 875G (Popov 1989)
+    o['ECRの遮断密度_cm-3']=7.4e10; o['ECRの運転圧力_Pa']='0.001-13'; o['ECRアーム']='成長室(150Pa)より低圧。差動排気した上流のラジカル源として使う'
+    o['ICPの電子密度_cm-3']='1e10-1e12'; o['ICPの表皮厚_cm']='1.6-3.6 (Hopwood 1992)'; o['石英管の半径_cm']=9.9; o['電力の入り方']='表皮厚 < 管半径。外周の殻に入る'
+    # 6. 冷却・電力
+    heat=3.0+4*1.5; o['プラズマ投入電力_kW']=heat; o['冷却水_L/min(温度差5K)']=heat/(4.186*5)*60; o['冷却機の能力_kW(余裕1.3)']=heat*1.3
+    kva=dict(ICP高周波電源=5,ECRマイクロ波電源=10,真空ポンプ=7,冷却機=5,排気ファン=3.7,巻取機と計測=3,照明と空調=8); k=sum(kva.values()); o['電力_kVA']=k; o['主幹電流_A(三相200V)']=k*1000/200/math.sqrt(3)
+    o['無停電電源_kVA(制御・検知・排気処理・灌流)']=3; o['灌流を保つ時間_分']=30; o['緊急シャワーまでの距離_m(収納庫から, 目安15m以内)']=math.hypot(7.87-1.3,4.4-1.25); return o
 def equip(cP,X0,X1,Y0,Y1,H0):
     import bpy,random; from mathutils import Vector; from kit import T,R,Part,box,cyl,rev,ring,beam,sweep,smooth,resample,torus,text,textpoly,logo,mat,MATS,bolts; from process import NORTH,digits
     mat('lab_glass','#cfd6da',0,.06,'none') if 'lab_glass' not in MATS else 0; b=next(n for n in MATS['lab_glass'][0].node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs; b['Alpha'].default_value=.16
@@ -85,4 +101,4 @@ def equip(cP,X0,X1,Y0,Y1,H0):
     M=T(7600,-7600,0)@R(-60); p.add(cyl(190,120,560,36),S,M); p.add(rev([(190,560),(196,565),(196,640),(150,760),(0,790)],36),D,M); [p.add(cyl(38,-14,14,18),'cable',M@T(160*math.cos(a),160*math.sin(a),40)@R(90,'Y')) for a in(.8,2.4,3.9,5.5)]; p.add(sweep(resample(smooth([M@Vector((0,-190,420)),M@Vector((0,-330,400)),M@Vector((-260,-420,60)),M@Vector((-420,-120,30)),M@Vector((-300,260,30))],10),12),24,14,2.5),'cable'); lab(p,'HEPA',40,M@T(0,-192,300)); p.done()
     # --- 13. 窒素 (パージ・非常時の置換) ---
     p=Part('Lab_nitrogen_dewar',cP); M=T(7700,4350,0); p.add(rev([(0,130),(200,130),(250,180),(250,1180),(200,1290),(90,1330),(90,1370),(0,1370)],48),S,M); [p.add(cyl(48,-16,16,18),'cable',M@T(190*math.cos(a),190*math.sin(a),50)@R(90,'Y')) for a in(.5,2.6,4.7)]; p.add(torus(200,12,0,40,8),'steel_b',M@T(0,0,1460)); [p.add(beam((200*math.cos(a),200*math.sin(a),1250),(200*math.cos(a),200*math.sin(a),1460),18,18,2),'steel_b',M) for a in(0,1.57,3.14,4.71)]; p.add(cyl(12,1370,1480,12),'brass',M); lab(p,'LN2 / PURGE',46,M@T(0,-252,800)); p.done()
-if __name__=='__main__': o={k:round(v,3 if v<1 else 2) for k,v in need().items()}; json.dump(o,open(HERE+'/lab.json','w'),ensure_ascii=False,indent=1); [print(k,v) for k,v in o.items()]
+if __name__=='__main__': o={k:(v if isinstance(v,str) else round(v,3 if v<1 else 2)) for k,v in need().items()}; json.dump(o,open(HERE+'/lab.json','w'),ensure_ascii=False,indent=1); [print(k,v) for k,v in o.items()]

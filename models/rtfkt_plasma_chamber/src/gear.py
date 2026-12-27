@@ -11,6 +11,42 @@ def gmats():
     mat('ge_frost','#eceaf4',0,.34,'none',trans=.80,ior=1.12); bs=lambda n:next(q for q in MATS[n][0].node_tree.nodes if q.type=='BSDF_PRINCIPLED')
     for n,sc,d in(('ge_cloth',900,.0008),('ge_foam',420,.0010),('ge_web',1500,.0005)):       # 布目・発泡材の細かい凹凸
         nt=MATS[n][0].node_tree; b=nt.nodes.new('ShaderNodeBump'); t=nt.nodes.new('ShaderNodeTexNoise'); c=nt.nodes.new('ShaderNodeTexCoord'); t.inputs['Scale'].default_value=sc; b.inputs['Strength'].default_value=.6; b.inputs['Distance'].default_value=d; nt.links.new(c.outputs['Object'],t.inputs['Vector']); nt.links.new(t.outputs[0],b.inputs['Height']); nt.links.new(b.outputs[0],bs(n).inputs['Normal'])
+    finish()
+def finish_all():
+    """登録済みの材質すべてに仕上げを入れる。発光・透過・文字用は素のまま"""
+    skip=('logo_','pr_ink','ge_glow','ge_dig','ge_lamp','ge_frost','screen','h_tape','vl_')
+    it=[]
+    for n in list(MATS):
+        if n.startswith(skip) or not MATS[n][0].node_tree: continue
+        b=next((q for q in MATS[n][0].node_tree.nodes if q.type=='BSDF_PRINCIPLED'),None)
+        if b is None or b.inputs['Emission Strength'].default_value>0 or b.inputs['Transmission Weight'].default_value>.05: continue
+        me=b.inputs['Metallic'].default_value; ro=b.inputs['Roughness'].default_value
+        if ro>.75: it.append((n,620,.00055,.05,0))            # ゴム・布
+        elif me>.6: it.append((n,360,.00018,.07,0))           # 金属
+        else:       it.append((n,230,.00034,.08,.14))         # 塗装・樹脂
+    finish(it)
+def finish(items=None):
+    """仕上げ: 塗装・梨地・金属の面に、細かい凹凸と粗さのムラを入れる。
+    これを入れないと面が完全に平らで、模型というより立体図形に見える。(名前, 凹凸の細かさ, 高さm, 粗さの振れ, 塗膜)"""
+    bs=lambda n:next(q for q in MATS[n][0].node_tree.nodes if q.type=='BSDF_PRINCIPLED')
+    for n,sc,d,rw,ct in(items or (('ge_shell',260,.00028,.07,.35),('ge_mid',200,.00040,.09,.12),('ge_dk',240,.00034,.10,.18),
+                                  ('ge_lil',260,.00026,.06,.40),('ge_pur',300,.00022,.07,.30),('ge_rub',620,.00060,.06,0),
+                                  ('ge_pad',700,.00012,.05,0),('st_ss',380,.00016,.07,0),('st_al',300,.00030,.09,0),
+                                  ('st_w',220,.00030,.06,.25),('st_g',240,.00034,.08,.10),('st_d',240,.00032,.08,.10),('st_blk',420,.00024,.06,.05))):
+        if n not in MATS: continue
+        m=MATS[n][0]; nt=m.node_tree; b=bs(n)
+        if any(q.type=='BUMP' for q in nt.nodes): continue
+        c=nt.nodes.new('ShaderNodeTexCoord'); t=nt.nodes.new('ShaderNodeTexNoise'); bu=nt.nodes.new('ShaderNodeBump')
+        t.inputs['Scale'].default_value=sc; t.inputs['Detail'].default_value=8; t.inputs['Roughness'].default_value=.62
+        bu.inputs['Strength'].default_value=.55; bu.inputs['Distance'].default_value=d
+        nt.links.new(c.outputs['Object'],t.inputs['Vector']); nt.links.new(t.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
+        if rw:      # 粗さのムラ: 触られる面と触られない面の差
+            t2=nt.nodes.new('ShaderNodeTexNoise'); r=nt.nodes.new('ShaderNodeMapRange'); r0=b.inputs['Roughness'].default_value
+            t2.inputs['Scale'].default_value=sc/26; t2.inputs['Detail'].default_value=6; t2.inputs['Roughness'].default_value=.7
+            r.inputs['From Min'].default_value=.32; r.inputs['From Max'].default_value=.68
+            r.inputs['To Min'].default_value=max(.02,r0-rw); r.inputs['To Max'].default_value=min(1,r0+rw)
+            nt.links.new(c.outputs['Object'],t2.inputs['Vector']); nt.links.new(t2.outputs[0],r.inputs['Value']); nt.links.new(r.outputs[0],b.inputs['Roughness'])
+        if ct: b.inputs['Coat Weight'].default_value=ct; b.inputs['Coat Roughness'].default_value=.22
 fr=lambda M,y=0,s=1:(lambda u,v,h:M@Vector((u*s,y-h*s,v)))                    # 正面(-Y)へ盛る板。s=-1 は背面
 def pl(p,M,P,y,h,m,c=1.5,r=0,s=1): p.add(plate(rnd(Polygon(P),r) if r else (P if hasattr(P,'exterior') else Polygon(P)),fr(M,y,s),h,0,c,0),m)
 def oct_(w,h,c,x=0,z=0): return [(x-w/2+c,z-h/2),(x+w/2-c,z-h/2),(x+w/2,z-h/2+c),(x+w/2,z+h/2-c),(x+w/2-c,z+h/2),(x-w/2+c,z+h/2),(x-w/2,z+h/2-c),(x-w/2,z-h/2+c)]
@@ -135,9 +171,10 @@ def cell_rack(p,M,nx=4,nz=2):
         z=330+j*380; p.add(box(w-16,290,22,3),'st_w',M@T(0,-150,z)); p.add(box(w-20,6,40,2),K,M@T(0,-298,z)); 
         for i in range(nx):
             x=(i-(nx-1)/2)*180-12; p.add(ring(70,78,11,22,48,1),K,M@T(x,-150,z)); 
-            if (i,j)!=(2,1): cell(p,M@T(x,-150,z+12)@R(-12),k)
+            if (i,j)!=(2,1):
+                import vial; vial.cartridge(p,M@T(x,-150,z+30)@R(-90,'X')@R(180,'Z'),.9 if (i+j)%3 else 0,k+1)
             p.add(cyl(5,0,2,16,0),'st_scr' if (i,j)!=(2,1) else 'p_red',M@T(x,-301,z)@U); k+=1
-    [p.add(box(40,250,300,3),K,M@T(s*(w/2-30),-140,150)) for s in(-1,1)]; lbl(p,'EMERGENCY POWER CELLS',30,M@T(0,-301,h+250)); p.add(box(w-20,4,54,2),'st_w',M@T(0,-298,h+250))
+    [p.add(box(40,250,300,3),K,M@T(s*(w/2-30),-140,150)) for s in(-1,1)]; lbl(p,'VC-1 CARTRIDGE STORE   16 x 600 kWh',26,M@T(0,-301,h+250)); p.add(box(w-20,4,54,2),'st_w',M@T(0,-298,h+250))
 def crawler(coll,M,name='Ge_wall_crawler'):
     """壁面・ダクトの点検機: 4つの吸着足と走行ベルト。半透明の覆い8枚"""
     p=Part(name,coll); W=250; p.add(plate(rnd(Polygon([(-200,-120),(-150,-215),(150,-215),(200,-120),(200,120),(150,215),(-150,215),(-200,120)]),16),fr(M,-14),16,0,3,0),'st_al')

@@ -3,12 +3,38 @@ need(): 数量の逆算 (python stations.py → stations.json)。概念設計で
 import math,json,os,random
 HERE=os.path.dirname(os.path.abspath(__file__))
 def need():
-    o={}; F=6000; sf=2; sg=3.5e9*.5; a1=.2/1.8e6                      # アキレス腱級の最大荷重[N]、安全率、組紐での強度低下50%、繊維1本(0.2g/m, 1.8g/cm3)の断面
-    A=F*sf/sg; n=math.ceil(A/a1); o['腱の必要断面_mm2']=A*1e6; o['必要な繊維本数']=n; o['組紐機のキャリア数']=24; o['キャリア1本に合わせる繊維']=math.ceil(n/24); k=24*math.ceil(n/24); o['紐の直径_mm(充填率60%)']=2*math.sqrt(k*a1/.6/math.pi)*1e3
-    d=o['紐の直径_mm(充填率60%)']; p=math.pi*d/math.tan(math.radians(25)); o['組みピッチ_mm(組角25度)']=p; o['組み速度_m/h(ホーンギア60rpm, 12個)']=p/1e3*(60*4/24)*60
+    o={}
+    # --- 1. 腱: 荷重は Komi 1990 (J Biomech) の生体内実測 9kN = 体重12.5倍 を上限にとる ---
+    F=9000.; sf=2.                                                   # 最大荷重[N](走行時アキレス腱, Komi 1990)、安全率
+    tex=.2*1e3; ss=2.1                                               # 繊維束の線密度 200tex(0.2g/m)、比強度 2.1N/tex (CNT繊維 直接紡糸, Mikhalchan 2021)
+    f1=tex*ss; rho=1.8e6; a1=.2/rho                                  # 束1本の破断荷重[N]、密度1.8g/cm3、断面[m2]
+    ang=25.; eff=.70*math.cos(math.radians(ang))**2                  # 組紐の強度伝達: 撚り・組みの損失70% (Vu 2015) × cos^2(組角) の繊維傾斜
+    o['繊維束1本の破断荷重_N(200tex×2.1N/tex)']=f1; o['組紐の強度伝達率']=eff
+    n=math.ceil(F*sf/(f1*eff)); nc=24; k=nc*math.ceil(n/nc)          # 必要本数 → キャリア24本に割り付け
+    o['必要な繊維束']=n; o['組紐機のキャリア数']=nc; o['キャリア1本に合わせる束']=math.ceil(n/nc); o['実装本数']=k
+    o['腱の断面_mm2']=k*a1*1e6; o['破断荷重_kN(実装)']=k*f1*eff/1e3
+    d=2*math.sqrt(k*a1/.6/math.pi)*1e3; o['紐の直径_mm(充填率60%)']=d                 # 充填率60%
+    p=math.pi*d/math.tan(math.radians(ang)); o['組みピッチ_mm(組角25度)']=p; o['組み速度_m/h(ホーンギア60rpm, 12個)']=p/1e3*(60*4/24)*60
+    # 炭素繊維のまま埋めると断片化して所属リンパ節へ移る (Jenkins 1978 / Amis 1988): 吸収性の鞘で覆い、断片を数える
+    o['鞘の厚み_mm(吸収性ポリマー, 被覆後の外径)']=.35; o['被覆後の外径_mm']=d+.7
+    o['断片検査: 1mL中の20um超の粒子 上限']=25
+    # --- 2. 移植ブース ---
     w,l,h=3.8,3.0,2.5; o['ブース風量_m3/h(ファン4台×0.6m2×0.45m/s)']=4*.6*.45*3600; o['ブース換気回数_回/h']=o['ブース風量_m3/h(ファン4台×0.6m2×0.45m/s)']/(w*l*h)
-    m=28.; q=m*1000/100*.35; o['標本1体の筋量_kg(仮定)']=m; o['酸素消費_mL/min(0.35mL/100g/min)']=q; o['灌流量_L/min(培養液が運べる酸素 25mL/L)']=q/25; o['3体分のポンプ流量_L/min']=3*q/25; o['保温損失_W/基(ガラス面3.3m2, 5W/m2K, 12K差)']=3.3*5*12
-    o['3基の給電と灌流が切れてからの猶予_分(液中の溶存酸素 380L×25mL/L)']=380*25/q; return o
+    # --- 3. 灌流: ヒト上肢の体外常温灌流 (Werner/Ozer 2017, Said 2022) を標本1体に外挿 ---
+    m=32.; o['標本1体の質量_kg(仮定)']=m; o['うち骨格筋_kg(Janssen 2000: 男33kg)']=28.
+    vo2=1.1*m; o['酸素消費_mL/min(1.1mL/kg/min)']=vo2                 # Werner 2017 の実測値
+    q=.107*m; o['灌流量_L/min(前腕2.9kgで310mL/minを外挿)']=q; o['3体分のポンプ流量_L/min']=3*q
+    o['灌流圧_mmHg(収縮期)']=93; o['血管抵抗_mmHg/(L/min)']=173; o['灌流温度_C']=31.5     # 30-33C の近常温
+    hb=5.; ct=1.36*hb*10; o['ヘモグロビン_g/dL']=hb; o['灌流液の酸素含量_mL/L']=ct       # 1.36mL O2/g Hb
+    o['酸素摂取率_%']=vo2/(q*ct)*100
+    # 液に漬けるだけでは酸素は 150um しか届かない (Ehsan 2013 / Ahn 2023) ので、臍帯の口から血管系へ送る
+    o['拡散だけで生きられる深さ_um']=150; o['供給経路']='臍帯ソケット→動脈/静脈カニューレ'
+    o['回路容量_L']=2.5; o['停止してからの猶予_分(回路の酸素のみ)']=2.5*ct/vo2
+    o['無停電電源で保つ負荷_kW(ポンプ3+加温3+酸素化+制御)']=1.6; o['必要な保持時間_分']=30
+    o['灌流液の交換_mL/回']=500; o['交換の間隔_h']=3; o['乳酸の打ち切り_mmol/L']=20      # Said 2022
+    o['収縮の確認_Hz/us(経皮電気刺激)']='3 / 250'
+    o['保温損失_W/基(ガラス面3.3m2, 5W/m2K, 12K差)']=3.3*5*12
+    return o
 import numpy as np
 from hydra import *
 def smats():
@@ -28,8 +54,10 @@ def extr(p,a,b,w=60,m='st_al'):
     """溝つきアルミフレーム"""
     a,b=Vector(a),Vector(b); g=w*.11; o=Polygon([(-w/2,-w/2),(-g,-w/2),(-g,-w*.32),(g,-w*.32),(g,-w/2),(w/2,-w/2),(w/2,-g),(w*.32,-g),(w*.32,g),(w/2,g),(w/2,w/2),(g,w/2),(g,w*.32),(-g,w*.32),(-g,w/2),(-w/2,w/2),(-w/2,g),(-w*.32,g),(-w*.32,-g),(-w/2,-g)]); M=frame(b-a,0,a); L=(b-a).length; p.add(plate(o,lambda u,v,h:M@Vector((u,v,h)),L,0,0,0),m)
 def braider(coll,M):
+    import vial
     p=Part('St_braider',coll); n=24; RR=640; am=52; Z=900; zb=1840       # 組紐機 24本組み
     p.add(rev([(0,60),(620,60),(640,80),(640,520),(620,540),(0,540)],72,0),'st_w',M); [foot(p,M@R(60*i)@T(540,0,0),62) for i in range(6)]
+    vial.port(p,M@R(0)@T(0,-641,420),1,1,2,210,1)      # 共通のカートリッジ供給口
     for i in range(12): Q=M@R(30*i+15); p.add(box(2,4,430,0),'st_d',Q@T(0,-641,300)); p.add(bolt(5),'bolt',Q@T(60,-637,490)@U); p.add(bolt(5),'bolt',Q@T(60,-637,110)@U)
     p.add(rev([(0,540),(560,540),(500,600),(480,820),(880,856),(890,866),(890,Z-8),(882,Z),(330,Z),(322,Z-6),(322,860),(0,860)],96,0),K,M)
     for i in range(12):                                          # 甲板の下のホーンギア(外周の窓から見える歯車)
@@ -80,7 +108,8 @@ def booth(coll,M,W=3800,D=3000,H=2500):
             f=[(j*5+q,j*5+q+1,j*5+q+6,j*5+q+5) for j in range(8) for q in range(4)]; C.add((v,f),'st_pvc')
         p.add(beam(M@(a+Vector((0,0,H-296))),M@(b+Vector((0,0,H-296))),34,10,1),'st_al')
     C=Part('St_booth_curtain',coll); strips((-W/2+30,-D/2,0),(-30,-D/2,0),(.30,.72)); strips((30,-D/2,0),(W/2-30,-D/2,0)); strips((-W/2+30,D/2,0),(-30,D/2,0)); strips((30,D/2,0),(W/2-30,D/2,0)); strips((-W/2,-D/2+30,0),(-W/2,D/2-30,0)); strips((W/2,-D/2+30,0),(W/2,D/2-30,0)); C.done()
-    Q=M@T(-W/2+360,-D/2-32,1500); p.add(box(300,110,420,6),'st_w',Q@T(0,-55,0)); hmi(p,Q@T(0,-110,70),220,150); p.add(cyl(42,0,16,40,2),K,Q@T(-60,-110,-110)@U); p.add(cyl(37,16,17,40,0),'st_w',Q@T(-60,-110,-110)@U); p.add(box(1.5,1,30,0),'p_red',Q@T(-54,-127.5,-102)@R(25,'Y')); estop(p,Q@T(75,-110,-110)); p.add(beam(Q@Vector((0,-20,210)),Q@Vector((0,-20,985)),40,24,2),'st_al')
+    import vial as V_
+    Q=M@T(-W/2+360,-D/2-32,1500); p.add(box(300,110,420,6),'st_w',Q@T(0,-55,0)); hmi(p,Q@T(0,-110,70),220,150); V_.port(p,Q@T(0,-110,-310),1,1,4,170,1); p.add(cyl(42,0,16,40,2),K,Q@T(-60,-110,-110)@U); p.add(cyl(37,16,17,40,0),'st_w',Q@T(-60,-110,-110)@U); p.add(box(1.5,1,30,0),'p_red',Q@T(-54,-127.5,-102)@R(25,'Y')); estop(p,Q@T(75,-110,-110)); p.add(beam(Q@Vector((0,-20,210)),Q@Vector((0,-20,985)),40,24,2),'st_al')
     lbl(p,'GRAFT ROOM',95,M@T(950,-D/2-31,H-178),'logo_p'); lbl(p,'ISO 5 AT TABLE / KEEP CURTAIN CLOSED',34,M@T(-950,-D/2-31,H-178)); p.add(box(W-60,250,3,0),'st_w',M@T(0,-D/2-28,H-180)@U@R(0)) if 0 else [p.add(box(W/2-70,4,236,0),'st_w',M@T(x,-D/2-26,H-180)) for x in(-950,950)]; p.done()
     # --- 中: 移植台 ---
     p=Part('St_graft_table',coll); Q=M@T(250,150,0); p.add(box(1800,760,40,8),'st_ss',Q@T(0,0,880)); [p.add(box(1800,16,34,3),'st_ss',Q@T(0,s*372,913)) for s in(-1,1)]; [p.add(cyl(5,900,900.6,12,0),'st_blk',Q@T(-780+i*60,-240+j*60,0)) for i in range(27) for j in range(9) if (i+j)%2]; p.add(loft([(120,rr(420,300,50)),(400,rr(300,220,60)),(860,rr(300,220,60))]),'st_w',Q); p.add(ring(100,190,0,1,4) if 0 else box(900,560,90,20),K,Q@T(0,0,85)); [caster(p,Q@T(x,y,0),30) for x in(-380,380) for y in(-220,220)]
@@ -122,7 +151,8 @@ def muscle(M):
     return G
 def perfusion(coll,M,at):
     """灌流装置: 貯液槽3・ローラーポンプ3・中空糸の酸素付加器3・加温。1系統=標本1体"""
-    p=Part('St_perfusion',coll); p.add(box(1200,700,60,6),K,M@T(0,0,110)); [caster(p,M@T(x,y,0),36) for x in(-520,520) for y in(-280,280)]; [extr(p,M@Vector((x,y,140)),M@Vector((x,y,1750)),40) for x in(-580,580) for y in(-330,330)]; [extr(p,M@Vector((-560,y,z)),M@Vector((560,y,z)),40) for y in(-330,330) for z in(700,1730)]; [extr(p,M@Vector((x,-310,z)),M@Vector((x,310,z)),40) for x in(-580,580) for z in(700,1730)]; p.add(box(1120,620,12,1),'st_ss',M@T(0,0,726))
+    import vial
+    p=Part('St_perfusion',coll); p.add(box(1200,700,60,6),K,M@T(0,0,110)); vial.port(p,M@T(430,-352,420),1,1,5,200,1); [caster(p,M@T(x,y,0),36) for x in(-520,520) for y in(-280,280)]; [extr(p,M@Vector((x,y,140)),M@Vector((x,y,1750)),40) for x in(-580,580) for y in(-330,330)]; [extr(p,M@Vector((-560,y,z)),M@Vector((560,y,z)),40) for y in(-330,330) for z in(700,1730)]; [extr(p,M@Vector((x,-310,z)),M@Vector((x,310,z)),40) for x in(-580,580) for z in(700,1730)]; p.add(box(1120,620,12,1),'st_ss',M@T(0,0,726))
     for i in range(3):
         x=-370+i*370; Q=M@T(x,60,140); p.add(rev([(0,40),(60,40),(140,90),(150,110),(150,440),(140,460),(60,500),(60,515),(0,515)],56,0),'st_ss',Q); [p.add(cyl(11,0,95,14,1),'st_ss',Q@T(105*math.cos(a),105*math.sin(a),0)) for a in(.5,2.6,4.7)]; p.add(torus(151,3,275,56,8),'st_ss',Q); p.add(box(24,6,280,2),'st_blk',Q@T(0,-152,270)); p.add(box(12,2,170,0),'st_med',Q@T(0,-155.5,225))
         Q=M@T(x,-120,732); p.add(box(250,300,170,10),'st_w',Q@T(0,0,85)); p.add(cyl(86,0,26,56,2),K,Q@T(0,-150,92)@U); p.add(torus(66,8,20,56,10),'st_pvc',Q@T(0,-150,92)@U); [p.add(cyl(15,18,36,24,1),'st_ss',Q@T(46*math.cos(a),-150,92+46*math.sin(a))@U) for a in(.6,2.7,4.8)]; p.add(beam((-46*math.cos(.6),-190,92-46*math.sin(.6)),(46*math.cos(.6),-190,92+46*math.sin(.6)),16,6,2),'st_al',Q); p.add(box(80,2,22,1),'st_scr',Q@T(-60,-151,152)) if 0 else p.add(box(90,2,20,1),'st_blk',Q@T(-66,-151,156))
@@ -187,6 +217,6 @@ def walls(cP,X0,X1,Y0,Y1):
     p.done()
 def install(cP,X0,X1,Y0,Y1,H0):
     import kit,process,props,capsule; smats(); props.pmats(); f=(kit.FONT,kit.FONT_LOGO); kit.FONT=kit.FONT_LOGO=kit.font()
-    braider(cP,T(150,-5300,0)); booth(cP,T(4150,-5500,0)); perfusion(cP,T(6560,2560,0)@R(-90),capsule.AT); cold(cP,Y0+12); overhead(cP,X0,X1,Y0,Y1); walls(cP,X0,X1,Y0,Y1)
+    import sheath as SH; braider(cP,T(150,-5300,0)); SH.sheath(cP,T(1760,-6250,0)); SH.counter(cP,T(-700,-6950,0)@R(180)); booth(cP,T(4150,-5500,0)); perfusion(cP,T(6560,2560,0)@R(-90),capsule.AT); cold(cP,Y0+12); overhead(cP,X0,X1,Y0,Y1); walls(cP,X0,X1,Y0,Y1)
     p=Part('St_floor_marks',cP); [p.add(box(a,b,1,0),'h_tape',T(x,y,.8)) for a,b,x,y in((4100,50,4150,-7150),(4100,50,4150,-3850),(50,3250,2075,-5500),(50,3250,6225,-5500))]; p.add(ring(1290,1340,0,1.2,120,0),'h_tape',T(150,-5300,0)); p.done(); kit.FONT,kit.FONT_LOGO=f
-if __name__=='__main__': o={k:round(v,3 if v<1 else 2) for k,v in need().items()}; json.dump(o,open(HERE+'/stations.json','w'),ensure_ascii=False,indent=1); [print(k,v) for k,v in o.items()]
+if __name__=='__main__': o={k:(v if isinstance(v,str) else round(v,3 if v<1 else 2)) for k,v in need().items()}; json.dump(o,open(HERE+'/stations.json','w'),ensure_ascii=False,indent=1); [print(k,v) for k,v in o.items()]

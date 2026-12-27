@@ -84,7 +84,7 @@ def dressing(cP,X0):
     P_.done(); import props; props.desk(cP,T(1850,-8280,729)@R(183))      # 検査机の小物: 放射温度計・光学ノード
 WEST=R(90)@R(90,'X'); SOUTH=R(180)@R(90,'X'); NORTH=R(90,'X')
 def lab(cP,X0,X1,Y0,Y1,H0):
-    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); import stations; stations.install(cP,X0,X1,Y0,Y1,H0); import gear; gear.install(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
+    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); import vial as _VL; _VL.COLL=cP; dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); import stations; stations.install(cP,X0,X1,Y0,Y1,H0); import gear; gear.install(cP,X0,X1,Y0,Y1,H0); import vial; vial.install(cP,X0,X1,Y0,Y1,H0); import charge; charge.install(cP,X0,X1,Y0,Y1,H0); import console; console.install(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
     def hand(p,s,h,m,M,x=0,y=0):      # 手書き: 行ごとに少し傾く。左揃え
         v,f=textpoly(s,h*.62,pen); x0=min(q.x for q in v); p.add(([q+Vector((-x0,0,0)) for q in v],f),m,M@T(x,y,.8)@R(r.uniform(-1.2,1.2)))
     # 巻取機
@@ -99,6 +99,7 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     p.add(cyl(9,-275,275,16),'steel_b',M@T(-256,0,846)@R(90,'X'))
     p.add(cyl(9,-310,310,16),'steel_b',M@T(-262,0,880)@R(90,'X')); p.add(cyl(26,-60,60,28),'alumina',M@T(-262,-60,880)@R(90,'X'))      # ガイドローラ
     B=M@T(-40,0,1400)@R(-56)@R(90,'X'); p.add(box(560,230,90,8),'h_dark',B@T(0,0,-46)); hy.link(p,M@T(40,0,1120)@R(90),190,26,30); hy.fork(p,M@T(40,0,1120)@R(90),27,34,10,40,60,sgn=-1); p.add(cyl(24,755,1076,28),'hy_blk',M@T(40,0,0)); hy.fork(p,M@T(40,0,1310)@R(90),27,34,10,34,60); p.add(box(520,120,3,0),'seg_off',B@T(0,18,.5)); digits(p,B@T(0,18,2.4),88,6); text(p,'GROWTH LENGTH   m',24,'logo_w',B@T(0,-78,0)); text(p,'SPC-1000 / DRAW',17,'logo_w',B@T(0,96,0))
+    vial.port(p,M@T(120,-352,870),1,1,8,200,1)      # 共通のカートリッジ供給口
     logo(p,300,'logo_p',lambda u,v,h:M@Vector((120+u,-351-h,470+v)),-.5,1); logo(p,150,'logo_p',lambda u,v,h:M@Vector((-11-h,-u,470+v)),-.5,1); p.add(cyl(24,0,26,24),'estop',M@T(120,-352,690)@R(90,'X')); p.done()
     # 予備ボビンの架台
     p=Part('Spool_rack',cP); M=T(3350,1250,0)@R(8)
@@ -142,3 +143,5 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     for M,s,t in ((T(X0+4,-7600,1900)@WEST,'CARBON FIBER','RESPIRATOR REQUIRED'),(T(X0+4,-2900,1900)@WEST,'FIBER GROWTH','NO OPEN CHAMBER WHILE HOT'),(T(-2150,Y1-6,1900)@NORTH,'RAW GAS','C2H2 / NO FLAME')): p.add(box(760,420,6,4),'sign',M); p.add(box(760,110,7,2),'mk_k',M@T(0,155,0)); text(p,s,58,'logo_w',M@T(0,155,4)); text(p,t,38,'mk_k',M@T(0,-20,3.5)); logo(p,110,'logo_p',lambda u,v,h,M=M:M@Vector((u+290,v-130,3+h)),0,1)
     for x,y,s in ((-300,-2900,'1  LOAD'),(2350,-650,'3  DRAW'),(-2900,-4700,'4  INSPECT')): text(p,s,230,'h_tape',T(x,y,.8))
     p.done()
+    import dogwalk as _DW; _DW.install(cP,(3.0,-2.6,0),(3.0,.4,0))      # 搬送路を歩く点検ロボット
+    import gear as _GF; _GF.finish_all()      # 仕上げ: 全材質に細かい凹凸と粗さのムラ
