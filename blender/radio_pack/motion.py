@@ -8,7 +8,7 @@ Four clips share one 8 s loop (frames 1-241, 30 fps) and never drive the same jo
 Frame 1 is the compact pose used for wearing; frame DEPLOYED is fully open.
 """
 import math, re, sys
-import mechanisms, membrane, physics, switches
+import mechanisms, membrane, physics, switches, sync
 import bpy
 from mathutils import Euler, Matrix, Vector as V
 
@@ -184,9 +184,11 @@ def build(PANEL, parts, scene, hard):
             if fn(f) != fn(f - 1): ks += [(f - 1, *(a if fn(f - 1) else b)), (f, *(a if fn(f) else b))]
         ks.append((END, *(a if fn(END) else b))); return [k for i, k in enumerate(ks) if i == 0 or k[0] != ks[i - 1][0]]
     for i in range(5): joint(f"Lamp_{i+1}", rf"LED_On_{i+1}", pp(-.86 + i * .34, .19), "Controls", steps(lambda f: switches.lamp(i, f), (O, O, (1, 1, 1)), (O, O, (.01,) * 3)), P3, size=.06)
-    for i, n in enumerate(switches.PAGES):      # pages not in use wait behind the display housing
+    for i, n in enumerate(switches.SCREENS):    # pages not in use wait behind the display housing
         if i: joint(f"Page_{n}", rf"Display_Page_{n}", pp(.34, 2.32, .2), "Controls", steps(lambda f: switches.page(f) == i, (O, O), ((0, 0, -.18), O)), P3, parent="Display_Tilt", size=.1)
     joint("Handle_Fold", r"Handle_(Tube|Grip|Pivot_\d)", (0, hard["FY"], 9.36), "Controls", sprung(90, 106, 150, rot=(50, 0, 0), zeta=.25, bounce=.4))
+
+    sync.animate(sys.modules[__name__], steps)
 
     J = JOINTS["Suspension"]                    # the rest of the payload
     for o in [o for c in bpy.data.collections if c.name not in ("Studio", "Joints") for o in c.objects]:

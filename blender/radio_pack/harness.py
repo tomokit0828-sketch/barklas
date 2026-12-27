@@ -16,16 +16,18 @@ LIMBS = [q for s in (-1, 1) for q in (("cap", (s * 19.5, MID, -5.5), (s * 23.5, 
                                       ("cap", (s * 8.5, MID, -54), (s * 9, MID, -92), 7.0), ("cap", (s * 9, MID, -92), (s * 9, MID, -135), 4.5))]
 
 
-FIT, GRID = "generic", None
+FIT, GRID, LET = "generic", None, 0.                # LET: cm the harness is let out at its adjusters to go over a coat
+GUIDE, ADJUST = {}, {}                                          # shoulder strap centre lines, for the sync cables
 ARM = ((19.5, MID, -5.5), (23.5, MID, -34), (24, MID + 7, -58), 4.0, 3.2)        # shoulder, elbow, hand, radii
 
 
-def use(fit):
-    """Choose the wearer.  clonex: signed distance to the character's relaxed-pose surface, sampled every 1 cm (body_clonex.npz)."""
-    global FIT, GRID, ARM, LIMBS, PAD_Y
+def use(fit, let=0.):
+    """Choose the wearer.  clonex: signed distance to the character's relaxed-pose surface, sampled every 1 cm (body_clonex_suit.npz: over the suit with the spine; SUIT=0 takes the plain body)."""
+    global FIT, GRID, ARM, LIMBS, PAD_Y, LET
+    LET = let
     if fit != "clonex": return
     import numpy as np
-    d = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "body_clonex.npz")); FIT, GRID = fit, (d["sd"].astype(float), [float(d[k][0]) for k in "xyz"])
+    d = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), "body_clonex.npz" if os.environ.get("SUIT") == "0" else "body_clonex_suit.npz")); FIT, GRID = fit, (d["sd"].astype(float), [float(d[k][0]) for k in "xyz"])
     PAD_Y = 2.12                               # 9 mm more room, so the arms of this narrow body can swing past the frame
     ARM = ((11.9, 7.8, -5.7), (18.9, 6.6, -25.5), (25.5, 11.0, -46.), 4.2, 3.4)
     LIMBS = [("cap", tuple(s * v if i == 0 else v for i, v in enumerate(a)), tuple(s * v if i == 0 else v for i, v in enumerate(b)), r) for s in (-1, 1) for a, b, r in ((ARM[0], ARM[1], ARM[3]), (ARM[1], ARM[2], ARM[4]))]
@@ -47,7 +49,7 @@ def sd(p, parts=TORSO):
     if GRID and parts is TORSO:
         g, o = GRID; c = [min(max(p[i] - o[i], 0), g.shape[i] - 1.001) for i in range(3)]; i, j, k = map(int, c); u, v, w = c[0] - i, c[1] - j, c[2] - k
         far = math.dist(p, [c[n] + o[n] for n in range(3)])
-        return far + sum(g[i + a, j + b, k + e] * (u if a else 1 - u) * (v if b else 1 - v) * (w if e else 1 - w) for a in (0, 1) for b in (0, 1) for e in (0, 1))
+        return far - LET + sum(g[i + a, j + b, k + e] * (u if a else 1 - u) * (v if b else 1 - v) * (w if e else 1 - w) for a in (0, 1) for b in (0, 1) for e in (0, 1))
     best = 1e9
     for q in parts:
         if q[0] == "ell":
@@ -81,7 +83,9 @@ def build(g):
 
     def strap(name, P, width, thick, mat, off=0., stitch=0., normal=grad):
         """Ribbon lying on the body; width/thick/off in cm."""
-        T = tangents(P, False); N = [normal(p) for p in P]; sd_ = [t.cross(n).normalized() for t, n in zip(T, N)]
+        T = tangents(P, False); N = [normal(p) for p in P]
+        for _ in range(6): N = [(N[max(0, i - 1)] + N[i] * 2 + N[min(len(N) - 1, i + 1)]).normalized() for i in range(len(N))]
+        sd_ = [t.cross(n).normalized() for t, n in zip(T, N)]
         W = [w / CM for w in width] if isinstance(width, list) else width / CM
         ribbon(name, [world(p + n * off) for p, n in zip(P, N)], sd_, W, thick / CM, mat, bevel=.02 if thick > .8 else .006)
         if stitch:
@@ -92,12 +96,32 @@ def build(g):
         n = n.normalized(); x = (along - n * along.dot(n)).normalized(); R = Matrix((x, n.cross(x), n)).transposed()
         box(name, (w / CM, h / CM, 1.1 / CM), world(p + n * .7), mat, .03, 3, rot=R)
 
+    def adjuster(name, p, n, along, width, path, lift=1.):
+        """Ladder lock: a frame with three bars; the webbing's spare end leaves it along `path` and ends in a pull tab."""
+        from mathutils import Matrix
+        n = n.normalized(); x = (along - n * along.dot(n)).normalized(); y = n.cross(x); R = Matrix((x, y, n)).transposed(); c = p + n * (lift + .35)
+        for i, (dx, dy, a, b) in enumerate(((0, width / 2 + .3, 3.4, .45), (0, -width / 2 - .3, 3.4, .45), (-1.5, 0, .45, width + .8), (0, 0, .5, width + .8), (1.5, 0, .4, width + .8))):
+            box(f"Adjuster_{name}_{i+1}", (a / CM, b / CM, (.55 if i != 3 else .4) / CM), world(c + x * dx + y * dy), "Metal_Dark", .012, 2, rot=R)
+        N = [n if i < 1 else grad(q) for i, q in enumerate(path)]; Q = [q + m * (lift + .75 + .35 * math.sin(math.pi * i / len(path))) for i, (q, m) in enumerate(zip(path, N))]; Q = smooth([tuple(c + n * .15 - x * .3)] + [tuple(q) for q in Q[1:]], 3)
+        T = tangents(Q, False); ribbon(f"Tail_{name}", [world(q) for q in Q], [(t.cross(n)).normalized() for t in T], (width - .3) / CM, .16 / CM, "Canvas_Strap", bevel=.004)
+        x2 = T[-1]; y2 = n.cross(x2).normalized(); R2 = Matrix((x2, y2, x2.cross(y2))).transposed(); box(f"Tail_{name}_Tab", (1.5 / CM, (width + .1) / CM, .4 / CM), world(Q[-1]), "Paint_Body", .02, 3, rot=R2)
+        ADJUST[name] = (world(c - x * 1.5 - n * .27), R, (Q[len(Q) // 2] - Q[0]).normalized())
+
+    def slack(name, P, width, thick, off):
+        """Second shape of a strap: let out, it bows away from the body."""
+        import bpy
+        k = len(P) - 1; strap("_tmp", [p + grad(p) * 1.5 * math.sin(math.pi * i / k) for i, p in enumerate(P)], width, thick, "Canvas_Strap", off); t, o = bpy.data.objects["_tmp"], bpy.data.objects[name]
+        o.shape_key_add(name="Basis"); q = o.shape_key_add(name="Slack")
+        for a, b in zip(q.data, t.data.vertices): a.co = b.co + t.location - o.location
+        bpy.data.objects.remove(t)
+
     slim = FIT == "clonex"; sternum = []
     for s in (-1, 1):
         L = "LR"[s > 0]
         G = smooth([(s * 9.5, -2.5, -7.2), (s * 9.7, .8, -5), (s * 10.1, 5, 0), (s * 10.3, 10.8, 1.5), (s * 10.5, 17, -1.5), (s * 10.7, 20.5, -7), (s * 11.3, 21, -13.5), (s * 12.6, 18.7, -20.5)], 7)
         P = drape(G, 1.0, 12)
         if slim: P = drape(smooth([(s * x, y, z) for x, y, z in ((8., -1.6, -9), (8.1, -.6, -4.5), (8.2, 3, .6), (8.3, 8, 1.6), (8.5, 13, -1), (8.8, 18, -7), (9.4, 21, -13), (10.6, 20, -19.5))], 7), 1.3, 12, (.12, 1))
+        GUIDE[L] = P
         k = len(P); w = [8.3 if i < k * .8 else 8.3 - 4.3 * (i / (k - 1) - .8) / .2 for i in range(k)]     # 8 cm: lowest shoulder pressure
         strap(f"Shoulder_Pad_{L}", P, w, 1.5, "Canvas", 0, 3.3)
         strap(f"Shoulder_Stiffener_{L}", P[2:-3], 5.6, .15, "PE_Sheet" if "PE_Sheet" in g["MAT"] else "Black", .83)      # stiff layer over the soft pad spreads the load
@@ -106,7 +130,10 @@ def build(g):
         Q = drape(smooth([tuple(e), tuple(e.lerp(V((s * 16.6, 7.7, -39.5)), .5) + V((s * 1.2, 0, 0))), (s * 16.6, 7.7, -39.5)], 12), .6, 4)   # meets the belt just behind the body midline
         if slim: Q = drape(smooth([tuple(e), tuple(e.lerp(V((s * 14.4, 9, -37)), .5) + V((s * .8, 0, 0))), (s * 14.4, 9, -37)], 12), .6, 4)
         strap(f"Shoulder_Lower_{L}", Q, 2.4, .3, "Canvas_Strap", .1)
-        buckle(f"Shoulder_Adjuster_{L}", P[-2], grad(P[-2]), P[-1] - P[-3], 3.4, 4.0, "Metal_Dark")
+        if slim:                                # length adjusters: ladder locks with the spare webbing hanging out of them
+            slack(f"Shoulder_Lower_{L}", Q, 2.4, .3, .1)
+            adjuster(f"Shoulder_{L}", P[-2], grad(P[-2]), P[-1] - P[-3], 2.4, drape([P[-1] + V((-s * .6, .5, -1.2 * j)) for j in range(10)], 1.5, 3))
+        else: buckle(f"Shoulder_Adjuster_{L}", P[-2], grad(P[-2]), P[-1] - P[-3], 3.4, 4.0, "Metal_Dark")
         # lateral stay: carries pack weight from the frame rail straight to the hip belt
         R_ = smooth([(s * 21.6, -4.1, -15), (s * 19.8, -3.2, -22), (s * 17.3, 1.2, -32), (s * 16.8, 6.4, -40.2)] if not slim else [(s * 21.6, -4.1, -15), (s * 18.2, -4.6, -22), (s * 14.6, -2.2, -31), (s * 15.2, 6.6, -37.6)], 10)
         tube(f"Stay_Rod_{L}", [world(q) for q in R_], .055, "Chrome" if "Chrome" in g["MAT"] else "Metal_Bright", 14)
@@ -115,11 +142,13 @@ def build(g):
         # load lifter: shoulder crest to the upper crossbar
         i = min(range(k), key=lambda q: abs(P[q].y - 9)); a = P[i] + grad(P[i]) * 1.0; b = local((CX + s * 1.25, 1.5, 8.62))
         ribbon(f"Load_Lifter_{L}", [world(a.lerp(b, t / 6)) for t in range(7)], (1, 0, 0), 2.0 / CM, .3 / CM, "Canvas_Strap", bevel=.006)
+        if slim: adjuster(f"Lifter_{L}", P[i], grad(P[i]), P[i + 2] - P[i], 2.0, P[i + 1:i + 9], 1.5)
         i = min(range(k), key=lambda q: abs(P[q].z + 13) + (99 if P[q].y < 12 else 0)); sternum.append(P[i] + grad(P[i]) * 1.1)
     a, b = sternum
     P = drape([a.lerp(b, t / 24) for t in range(25)], 1.4 if slim else .8, 4)
     strap("Sternum_Strap", P, 2.2, .3, "Canvas_Strap")
     buckle("Sternum_Buckle", P[12], grad(P[12]), V((1, 0, 0)), 5.2, 3.4, "Metal_Dark")
+    if slim: adjuster("Sternum", P[17], grad(P[17]), P[19] - P[17], 2.2, P[17:21], .4)
     # hip belt, resting on the hip bones
     z = -39 if slim else -42; G = []; rx, ry = (13.2, 9.8) if slim else (16.5, 10.8)
     flat = lambda p: V((p.x / rx ** 2, (p.y - MID) / ry ** 2, 0)).normalized()      # belt stands upright
@@ -136,3 +165,6 @@ def build(g):
         P = [p + flat(p) * max(0, .05 - sd(p)) for p in P]       # the webbing is laid 1 cm outside this line
     strap("Hip_Webbing", P[4:-4], 3.6, .3, "Canvas_Strap", 1.0, 0, flat)
     m = k // 2; buckle("Hip_Buckle", P[m] + flat(P[m]) * 1.0, flat(P[m]), V((1, 0, 0)), 8.0, 5.2, "Paint_Body")
+    if slim:                                    # one each side of the hip buckle, tails running back along the belt
+        for L, j, st in (("R", m + 9, 1), ("L", m - 9, -1)):
+            F = [P[j + st * i] + flat(P[j + st * i]) * 1.0 for i in range(9)]; adjuster(f"Hip_{L}", F[0], flat(F[0]), F[2] - F[0], 3.6, F, .4)

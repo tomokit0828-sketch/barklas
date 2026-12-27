@@ -1,4 +1,4 @@
-"""Sew the pattern round the wearer and let it hang.   python drape.py character.blend out.npz
+"""Sew the pattern round the wearer and let it hang.   python drape.py character.blend out.npz [press.npz]
 Seams are closed from the start; every edge gets its rest length from the flat pattern (extended position-based dynamics: stretch, bending, gravity,
 contact with the body and of cloth with cloth).  Settles in the character's own pose, then the arms come down.  The character is only read, never stored."""
 import math, os, sys, time
@@ -32,6 +32,15 @@ def body():
         e = bpy.data.objects[n].evaluated_get(dg); me = e.to_mesh(); M = e.matrix_world; R = M.to_3x3()
         P += [M @ v.co for v in me.vertices] + [M @ f.center for f in me.polygons]; N += [(R @ v.normal).normalized() for v in me.vertices] + [(R @ f.normal).normalized() for f in me.polygons]; e.to_mesh_clear()
     return np.array([p[:] for p in P]), np.array([n[:] for n in N])
+
+
+def trunk():
+    """Which of those points belong to the trunk and legs, not to an arm."""
+    out = []
+    for n in ("CloneX_Male_SuitGeo", "CloneX_HeadGeo"):
+        o = bpy.data.objects[n]; g = {x.index for x in o.vertex_groups if any(k in x.name for k in ("Shldr", "Forearm", "Hand", "Carpal", "Thumb", "Index", "Mid", "Ring", "Pinky"))}; w = np.array([sum(q.weight for q in v.groups if q.group in g) for v in o.data.vertices]) if len(g) else np.zeros(len(o.data.vertices))
+        out += [w, np.array([w[list(f.vertices)].mean() for f in o.data.polygons])]
+    return np.concatenate(out) < .4
 
 
 KEYS = []                                   # the skin at six stages of the arm movement
@@ -121,14 +130,29 @@ def apart(x, q, gap):
 
 
 SUB = 30; h = 1 / 30 / SUB; w = 1 / m; vel = np.zeros_like(X); snap = {}; t0 = time.time(); BEND = float(os.environ.get("BEND", 6))
-for f in range(1, END + 1):
+FIT = len(sys.argv) > 3; LAST = END + (75 if FIT else 0)                 # with the backpack: pads and straps close on the coat, then it settles
+if FIT:
+    Z = np.load(sys.argv[3]); tr = trunk(); tp, tn = KEYS[5][0][tr], KEYS[5][1][tr]; ttree = cKDTree(tp); bp, bn, tree = tp, tn, ttree; hp = Z["harness"]; j = tree.query(hp)[1]; hd = ((hp - bp[j]) * bn[j]).sum(1); foot = hp - bn[j] * hd[:, None]; ok = (hd > .002) & (hd < .08) & (np.linalg.norm(foot - bp[j], axis=1) < .03); foot, hd = foot[ok], hd[ok]; ftree = cKDTree(foot)
+    slv = np.ones(n, bool); slv[weld[~np.char.startswith(panel, "sleeve")]] = False; c_ = .015; ij = lambda q: (np.clip(((q[:, 0] + .4) / c_).astype(int), 0, 53), np.clip((q[:, 2] / c_).astype(int), 0, 119)); wall = np.full((54, 120), 9.); np.minimum.at(wall, ij(Z["pack"]), Z["pack"][:, 1])
+
+
+def limits(X, bp, bn, j):
+    """How far from the skin each point may be under the nearest strap or pad (large where there is none)."""
+    d = ((X - bp[j]) * bn[j]).sum(1); r, k = ftree.query(X - bn[j] * d[:, None], k=12, distance_upper_bound=.009); q = np.r_[hd, 9.][k]; return d, q.min(1)
+
+
+for f in range(1, LAST + 1):
     s = min(1, max(0, (f - SETTLE) / (LOWER - SETTLE))) * 5; k = min(4, int(s)); a = s - k; bp = KEYS[k][0] * (1 - a) + KEYS[k + 1][0] * a; bn = KEYS[k][1] * (1 - a) + KEYS[k + 1][1] * a; tree = cKDTree(bp)
     for i in range(SUB):
         if i % 6 == 0:
             j = tree.query(X, workers=2)[1]; q = cKDTree(X).query_pairs(.0085, output_type="ndarray"); q = np.array([e for e in q if e[1] not in two[e[0]]] or np.zeros((0, 2)), int).reshape(-1, 2)
         P = X.copy(); g = min(1, f / 15); X += vel * h; X[:, 2] -= 9.81 * g * h * h
         springs(X, w, E2, R2, BEND * .1 / h / h); [springs(X, w, E1, R1, 0.) for _ in range(3)]; apart(X, q, .007); touch(X, P, bp[j], bn[j], .005, .35)
-        vel = (X - P) / h * (1 - (3. if f < 25 or f > END - 15 else 1.2) * h); sp = np.linalg.norm(vel, axis=1); vel *= np.minimum(1, 2.5 / (sp + 1e-9))[:, None]
-    if f in (10, 30, SETTLE, LOWER, END):
+        if f > END:                         # held between skin and harness, and in front of the pack
+            if i % 6 == 0: jt = ttree.query(X, workers=2)[1]; lim = np.where(slv, 9., np.maximum(.0035, limits(X, tp, tn, jt)[1] - .0045) + .13 * max(0, 1 - (f - END) / 45) ** 2)
+            d = ((X - tp[jt]) * tn[jt]).sum(1); hit = (d > lim) & (d < .17); X = np.where(hit[:, None], P + (X - P) * .3, X); d = ((X - tp[jt]) * tn[jt]).sum(1); X -= tn[jt] * np.where(hit, np.maximum(0, d - lim), 0)[:, None]; near_ = X[:, 1] < wall[ij(X)] + .12; X[:, 1] = np.where(near_, np.minimum(X[:, 1], wall[ij(X)] - .004 + .1 * max(0, 1 - (f - END) / 40) ** 2), X[:, 1])
+        vel = (X - P) / h * (1 - (3. if f < 25 or END - 15 < f <= END or f > LAST - 15 else 1.2) * h); sp = np.linalg.norm(vel, axis=1); vel *= np.minimum(1, 2.5 / (sp + 1e-9))[:, None]
+    if f in (10, 30, SETTLE, LOWER, END, LAST):
         snap[f] = X.copy(); l = np.linalg.norm(X[E1[:, 0]] - X[E1[:, 1]], axis=1) / R1; print(f"frame {f}: {time.time() - t0:.0f} s, stretch 1/50/99 % {np.percentile(l, (1, 50, 99)).round(3)}, speed {sp.mean() * 100:.1f} cm/s, z {X[:, 2].min():.2f}..{X[:, 2].max():.2f}", flush=True)
-np.savez_compressed(sys.argv[2], bind=snap[SETTLE][weld], relaxed=snap[END][weld], flat=flat, faces=F, sew=np.array(sew), panel=panel)
+extra = dict(pack=snap[LAST][weld], skin=tp, skin_n=tn, foot=foot, height=hd) if FIT else {}
+np.savez_compressed(sys.argv[2], **extra, bind=snap[SETTLE][weld], relaxed=snap[END][weld], flat=flat, faces=F, sew=np.array(sew), panel=panel)

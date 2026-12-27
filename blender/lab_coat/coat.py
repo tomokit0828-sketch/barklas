@@ -1,6 +1,6 @@
 """Tailor the draped cloth into the finished lab coat.   python coat.py draped.npz lab_coat.blend [character.blend]
 Everything is laid out on the flat pattern and carried onto the cloth, so each part has the same topology in both shapes:
-Basis = the character's own pose (for the rig), shape key "Relaxed" = arms down.  With the character given, its bone weights are copied as vertex groups."""
+Basis = the character's own pose (for the rig), shape keys "Relaxed" = arms down, "Pack" = arms down and held by the backpack's harness.  With the character given, its bone weights are copied as vertex groups."""
 import json, math, os, sys
 import bpy, numpy as np
 from matplotlib.path import Path
@@ -9,7 +9,7 @@ from mathutils.geometry import delaunay_2d_cdt
 from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pattern as pt
-D = np.load(sys.argv[1]); flat, F, panel, sew = D["flat"], D["faces"], D["panel"], D["sew"]; SHAPES = ("bind", "relaxed")
+D = np.load(sys.argv[1]); flat, F, panel, sew = D["flat"], D["faces"], D["panel"], D["sew"]; SHAPES = ("bind", "relaxed") + (("pack",) if "pack" in D else ())
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 
 # ---- cloth surface, smoothed, with normals
@@ -39,6 +39,13 @@ for s in SHAPES:
     POS[s], NOR[s] = P, normals(P)
 i = np.argmax(POS["bind"][:, 1]); SIGN = 1 if NOR["bind"][i, 1] > 0 else -1           # rearmost point: outward is +y
 for s in SHAPES: NOR[s] *= SIGN
+
+
+PRESS = np.ones(len(U))                      # under straps and pads everything sewn onto the cloth lies flatter: share of its normal height
+if "pack" in D:
+    P = POS["pack"]; j = cKDTree(D["skin"]).query(P)[1]; n = D["skin_n"][j]; d = ((P - D["skin"][j]) * n).sum(1); L = np.r_[D["height"], 9.][cKDTree(D["foot"]).query(P - n * d[:, None], k=16, distance_upper_bound=.014)[1]].min(1)
+    slv = np.char.startswith(panel[first], "sleeve"); PRESS = np.where(slv | (d > .1), 1, np.clip((L - d) / .0055, .12, 1)); deg_ = np.bincount(E.ravel(), minlength=len(U))
+    for k in range(5): q = np.zeros(len(U)); np.add.at(q, E[:, 0], PRESS[E[:, 1]]); np.add.at(q, E[:, 1], PRESS[E[:, 0]]); PRESS = np.minimum(PRESS, .4 * PRESS + .6 * q / deg_) if k < 2 else .4 * PRESS + .6 * q / deg_
 
 
 def phong(s, tri, b):
@@ -71,7 +78,7 @@ def locate(p, side, xy):
 def surf(p, side, xy, off=0.):
     """{shape: positions} at `off` cm above the cloth."""
     T, B = locate(p, side, xy); out = {}
-    for s in SHAPES: q, n = phong(s, WF[T], B); out[s] = q + n * np.reshape(off, (-1, 1)) / 100
+    for s in SHAPES: q, n = phong(s, WF[T], B); out[s] = q + n * np.reshape(off, (-1, 1)) / 100 * ((PRESS[WF[T]] * np.clip(B, 0, 1)).sum(1) / np.clip(B, 0, 1).sum(1))[:, None] if s == "pack" else q + n * np.reshape(off, (-1, 1)) / 100
     return out
 
 
@@ -103,7 +110,9 @@ def add(name, shapes, faces, m, uv=None, smooth=True):
     if smooth: me.shade_smooth()
     if uv is not None:
         lay = me.uv_layers.new(name="UVMap"); idx = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", idx); lay.data.foreach_set("uv", (np.asarray(uv)[idx] if len(uv) == len(me.vertices) else np.asarray(uv)).astype(np.float32).ravel())
-    o.shape_key_add(name="Basis"); k = o.shape_key_add(name="Relaxed"); k.data.foreach_set("co", shapes["relaxed"].astype(np.float32).ravel()); k.value = 1; return o
+    o.shape_key_add(name="Basis"); k = o.shape_key_add(name="Relaxed"); k.data.foreach_set("co", shapes["relaxed"].astype(np.float32).ravel()); k.value = 1
+    if "pack" in shapes: k = o.shape_key_add(name="Pack"); k.value = 0; k.data.foreach_set("co", shapes["pack"].astype(np.float32).ravel())
+    return o
 
 
 # ---- shell: every triangle in four, white outside, violet lining inside, folded edge between them

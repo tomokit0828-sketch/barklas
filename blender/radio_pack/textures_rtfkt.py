@@ -60,6 +60,10 @@ def page(kind):
             t(n / 2, 310, f"{physics.STIR * 60 / 2 / math.pi:.0f} rpm", 180); d.line((180, 450, 844, 450), fill=D, width=8)
             t(n / 2, 590, f"\u00b1{physics.DP:.0f} Pa", 160); t(n / 2, 740, "COVER AIR", 84, V)
             for i in range(4): d.rounded_rectangle((292 + (i % 2) * 230, 800 + (i // 2) * 74, 502 + (i % 2) * 230, 860 + (i // 2) * 74), 22, fill=V if i < 2 else D)
+        if kind == "SYNC":                     # cables locked: the pack's beat runs to the headgear and the chest dock
+            d.line((190, 290, 834, 290), fill=V, width=16)
+            for x, w in ((190, "HEAD"), (512, "PACK"), (834, "BODY")): d.ellipse((x - 84, 290 - 84, x + 84, 290 + 84), fill=(7, 2, 16), outline=V, width=16); d.ellipse((x - 34, 290 - 34, x + 34, 290 + 34), fill=W); t(x, 435, w, 66)
+            t(n / 2, 640, f"{60 / physics.BEAT:.0f} / min", 170); q = [(130, 850), (330, 850), (380, 780), (440, 930), (500, 850), (640, 850), (670, 815), (700, 880), (730, 850), (894, 850)]; d.line(q, fill=V, width=14, joint="curve")
         glow(im, 10, .5).save(path)
     return draw
 
@@ -117,6 +121,6 @@ def sky(path, w=2048, h=1024):
 
 def make(folder):
     os.makedirs(folder, exist_ok=True); out = {}
-    for n, fn, ext in (("screen", screen, "png"), ("lens", lens, "png"), ("tank", tank, "jpg"), ("vial", vial, "png"), ("sky", sky, "jpg"), *((k, page(k), "png") for k in ("LOAD", "PACE", "FLUID"))):
+    for n, fn, ext in (("screen", screen, "png"), ("lens", lens, "png"), ("tank", tank, "jpg"), ("vial", vial, "png"), ("sky", sky, "jpg"), *((k, page(k), "png") for k in ("LOAD", "PACE", "FLUID", "SYNC"))):
         out[n] = os.path.join(folder, f"rtfkt_{n}.{ext}"); fn(out[n])
     return out

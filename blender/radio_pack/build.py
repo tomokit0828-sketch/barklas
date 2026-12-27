@@ -13,7 +13,7 @@ from mathutils.geometry import tessellate_polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion, simplify, switches
+import textures, textures_rtfkt, rtfkt_parts, harness, membrane, mechanisms, materials, motion, simplify, switches, sync
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default=HERE)
@@ -31,8 +31,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.preferences.addon_enable(module="cycles")
 scene = bpy.context.scene
 scene.unit_settings.scale_length = harness.CM / 100
-if RT: harness.use("clonex")
-scene["wearer"] = harness.FIT                # the check scripts read this
+COAT = float(os.environ.get("COAT", 1.3))     # cm let out at the adjusters: 1.3 over the lab coat, 0 on the bare suit
+if RT: harness.use("clonex", COAT)
+scene["coat"] = harness.LET; scene["wearer"] = harness.FIT                # the check scripts read this
 
 # ------------------------------------------------------------------ materials
 MAT = {}
@@ -209,7 +210,7 @@ if RT:
     plain("Chrome", "dcd9e6", 1., .09); plain("Glow", "a53cff", 0, .3, .3, 2.2); plain("Hose_Violet", "5614b4", .1, .4, .3)
     plain("Bone", "7a2be0", 0, .42, .2, .22); plain("Hub", "a77bff", 0, .35, .4); 
     plain("Label", "cbb8f2", 0, .5, 0, .35); plain("Ink_Dark", "140a26", 0, .5); plain("Lamp_Off", "24123f", 0, .15, 1); plain("Glow_White", "f1eaff", 0, .3, .3, 2.)
-    for k_ in switches.PAGES[1:]: picture(f"Page_{k_}", tex[k_], 1., .4, .1)
+    for k_ in switches.SCREENS[1:]: picture(f"Page_{k_}", tex[k_], 1., .4, .1)
     plain("Thread_Dim", "5d3a96", 0, .8)            # tone-on-tone stitching
     plain("PE_Sheet", "1b1226", 0, .42)
     plain("Glow_Soft", "b266ff", 0, .4, 0, .9); plain("PTFE", "eceaf0"); plain("Ink", "f4f2f8", 0, .4, 0, .25)
@@ -568,7 +569,7 @@ for j in range(N + 1):
 fs = [(j * (N + 1) + i, j * (N + 1) + i + 1, (j + 1) * (N + 1) + i + 1, (j + 1) * (N + 1) + i) for j in range(N) for i in range(N)]
 add("Display_Screen", vs, fs, "Screen_Map", uv=uv, sharp=180)
 if RT:                                   # one layer per key; motion.py brings the chosen page to the front
-    for k in switches.PAGES[1:]: add(f"Display_Page_{k}", [(x, y, z + .004) for x, y, z in vs], fs, f"Page_{k}", uv=uv, sharp=180)
+    for k in switches.SCREENS[1:]: add(f"Display_Page_{k}", [(x, y, z + .004) for x, y, z in vs], fs, f"Page_{k}", uv=uv, sharp=180)
 
 
 def label(name, text, x, y, z, size=.062, mat="Label"):
@@ -969,6 +970,7 @@ for i, z in enumerate((2.2, 3.5, 4.8, 6.1, 7.4)):
             continue
         softbox(f"Back_Pad_{i+1}{L}", (1.9, .52, .96), (x, 1.66, z), .2, "Canvas_Strap", (0, .09, 0), .03, 14)
 harness.build(globals())
+if RT: sync.build(globals())
 
 if RT:
     rtfkt_parts.setup(globals()); mechanisms.setup(globals())

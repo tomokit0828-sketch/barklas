@@ -41,7 +41,8 @@ def arms(o):
     g = {x.index for x in o.vertex_groups if any(k in x.name for k in ("Shldr", "Forearm", "Hand", "Carpal", "Thumb", "Index", "Mid", "Ring", "Pinky"))}; return [sum(q.weight for q in v.groups if q.group in g) for v in o.data.vertices]
 
 
-for o in coat: o.data.shape_keys.key_blocks["Relaxed"].value = 0
+for o in coat:
+    for k in o.data.shape_keys.key_blocks[1:]: k.value = 0
 bpy.context.view_layer.update(); report("own pose")
 for o in coat: m = o.modifiers.new("Rig", "ARMATURE"); m.object = arm
 for deg in (15, 27): 

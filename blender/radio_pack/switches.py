@@ -15,6 +15,8 @@ TOGGLES = (("SUSP", 1, 241, "Suspension_Lock", 1, 241),         # suspension loc
 BUTTONS = (("TEL", 43, None, "Handset", 50, 188),               # unlatches the handset
            ("GRIP", 83, None, "Handle_Fold", 90, 180))          # unlatches the carry handle
 PAGES = ("HOME", "LOAD", "PACE", "FLUID")                       # keys: page shown on the display
+SCREENS = PAGES + ("SYNC",)                                      # SYNC has no key: it comes up by itself when the cables lock
+SYNC = dict(press=44, leave=50, dock=70, lock=76, free=186, park=208)   # button on the right shoulder strap: cables run out, plug into the chest dock, and back
 KEYS = ((20, 1), (60, 2), (104, 0), (150, 3), (200, 0))         # (frame pressed, page)
 AIR, SHALLOW = (50, 70, 156, 176), .55                          # change to deep breathing and back; share of a full breath when shallow
 
@@ -24,13 +26,17 @@ def page(f):
     p = 0
     for a, k in KEYS:
         if f >= a + 4: p = k
+    if SYNC["lock"] <= f < 108: p = 4
     return p
 
 
+def linked(f): return SYNC["lock"] <= f < SYNC["free"]
+
+
 def lamp(i, f):
-    """Lamps 1-4: that rocker's part is not stowed.  Lamp 5: nothing is out, safe to put on."""
+    """Lamps 1-4: that rocker's part is not stowed.  Lamp 5: nothing is out and the chest cables are parked, safe to put on or take off."""
     out = lambda q: q[4] <= f < q[5]
-    return out(ROCKERS[i]) if i < 4 else not any(out(q) for q in (*ROCKERS, TOGGLES[2], *BUTTONS))
+    return out(ROCKERS[i]) if i < 4 else not any(out(q) for q in (*ROCKERS, TOGGLES[2], *BUTTONS)) and not SYNC["leave"] <= f < SYNC["park"]
 
 
 def air(f):
