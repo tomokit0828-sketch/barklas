@@ -103,10 +103,11 @@ k=cam('CAM_video',(5.9,-2.5,2.0),(0,.42,1.38),43)
 for f,l,t,z in ((1,(5.9,-2.5,2.0),(0,.42,1.38),43),(28,(5.7,-2.4,1.97),(0,.38,1.38),44),(80,(4.4,-1.6,1.72),(0,.02,1.42),62),(96,(4.3,-1.55,1.71),(0,.0,1.42),63)):
     k.data.dof.focus_distance=(Vector(l)-Vector(t)).length-.1; k.data.dof.keyframe_insert('focus_distance',frame=f); k.location=l; look(k,t); k.data.lens=z; k.keyframe_insert('location',frame=f); k.keyframe_insert('rotation_euler',frame=f); k.data.keyframe_insert('lens',frame=f)
 sc.frame_start=1; sc.frame_end=130 if OPEN else 96; sc.render.fps=12; sc.frame_set(90); sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - High Contrast'; sc.view_settings.exposure=EV; sc.cycles.max_bounces=6; sc.cycles.diffuse_bounces=3; sc.cycles.use_light_tree=True
-sc.cycles.volume_bounces=0; sc.cycles.volume_biased=True; sc.cycles.volume_step_rate=1.5; sc.render.use_persistent_data=True; sc.camera=bpy.data.objects[a[1] if a[1]!='save' else 'CAM_cut']
+sc.cycles.volume_bounces=0; sc.cycles.volume_biased=True; sc.cycles.volume_step_rate=1.5; sc.render.use_persistent_data=True; sc.camera=bpy.data.objects[a[1] if a[1] not in('save','none') else 'CAM_cut']
 r=sc.render
 if a[1]=='CAM_inside': sc.view_settings.exposure=EV-1.0
-if a[1]=='save':
+if a[1]=='none': pass      # footage.py から読み込み
+elif a[1]=='save':
     bpy.context.preferences.filepaths.save_version=0; r.resolution_x=1920; r.resolution_y=1200; bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a[2]),compress=True)
 else:
     r.resolution_x=int(a[3]); r.resolution_y=int(a[4]); sc.cycles.samples=int(a[5]); r.image_settings.file_format='PNG'
