@@ -222,7 +222,9 @@ def place(fn,cc,par,name,d,cache={}):
     ob.matrix_basis=L; q.name=name; q.coll=cc; q.reg(M)
 place(mod_eye,cU,lift,'U0_viewport_eye',sph(UP[0],PLAT))
 for k in range(1,5): place(mod_ecr,cU,lift,f'U{k}_ECR_source',sph(UP[k],PLAT))
-for k,fn,n in ((0,mod_manip,'manipulator'),(1,mod_det,'detector'),(2,mod_service,'relief_gauge'),(3,mod_det,'detector'),(4,mod_manip,'manipulator')): place(fn,cL,None,f'L{k}_{n}',sph(LO[k],-PLAT))
+import process; process.materials()
+def mod_draw(cc,par,name): return process.draw_port(cc,par,name,mate)
+for k,fn,n in ((0,mod_manip,'manipulator'),(1,mod_draw,'fiber_draw_port'),(2,mod_service,'relief_gauge'),(3,mod_det,'detector'),(4,mod_manip,'manipulator')): place(fn,cL,None,f'L{k}_{n}',sph(LO[k],-PLAT))
 
 # ---- 上段小ポート CF40: ラングミュアプローブ ----
 for k in range(5):
@@ -265,7 +267,7 @@ for az in (-90,30,150):   # ケージの銘板
     if az==-90:
         p.add(plate(g.segmentize(10),q,3,0,1,16),'accent')
         logo(p,102,'logo_w',lambda u,v,h:q(u-84,v,h),2.6,3.8)
-        text(p,'PLASMA CHAMBER',15,'logo_w',mp=lambda u,v,h:q(u+58,v+20,3+h)); text(p,'SPC-1000 / 10 PORT',10,'logo_w',mp=lambda u,v,h:q(u+58,v-4,3+h)); text(p,'WLL 750 kg',10,'yellow',mp=lambda u,v,h:q(u+58,v-26,3+h))
+        text(p,'FIBER GROWTH',15,'logo_w',mp=lambda u,v,h:q(u+58,v+20,3+h)); text(p,'SPC-1000 / C2H2 CVD',10,'logo_w',mp=lambda u,v,h:q(u+58,v-4,3+h)); text(p,'WLL 750 kg',10,'yellow',mp=lambda u,v,h:q(u+58,v-26,3+h))
     p.add(ring(RC+8,RC+13,928,934,96,1),'frame',M) if az==-90 else None; p.add(ring(RC+8,RC+13,1032,1038,96,1),'frame',M) if az==-90 else None
 p.done()
 
@@ -380,9 +382,11 @@ for i,x in enumerate((-30,-8,14)):
 p.done()
 
 # ===== 10. 内部: 試料ステージ =====
-p=Part('Sample_stage',cL); p.add(cyl(80,-26,-14,64),'sus',T(0,0,ZC-40)); p.add(ring(60,84,-14,-8,64),'copper',T(0,0,ZC-40)); p.add(cyl(48,-14,-9,48),'lens',T(0,0,ZC-40))
+p=Part('Sample_stage',cL); p.add(cyl(80,-26,-14,64),'sus',T(0,0,ZC-40)); p.add(ring(60,84,-14,-8,64),'copper',T(0,0,ZC-40)); p.add(cyl(48,-14,-9,48),'alumina',T(0,0,ZC-40))
 for i in range(3): A=T(0,0,ZC)@R(UP[0]+120*i); p.add(beam((60,0,-66),(112,0,-476),12,12,2),'sus',A)
 p.add(ring(98,125,-492,-476,64),'sus',T(0,0,ZC)); p.done()
+
+process.machine(cL,ZC)
 
 # ===== 11. プラズマ演出 =====
 random.seed(7)

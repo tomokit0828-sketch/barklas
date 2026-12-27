@@ -78,7 +78,7 @@ n=vol('Core_glow',.075,0,1,11,[(1,0),(20,.0),(34,.25),(58,.6),(72,1),(96,1)],Tru
 n=vol('Background_glow',.24,0,1,.16,[(1,0),(20,.2),(60,1),(96,1)],True,.03); put(n,rev([(max(0,480*math.cos(math.radians(t))),480*math.sin(math.radians(t))) for t in range(-90,91,10)],40,0),Matrix.Translation(C))
 mat('hot','#d9ccff',0,.5,emit=1); hb=next(q for q in MATS['hot'][0].node_tree.nodes if q.type=='BSDF_PRINCIPLED').inputs['Emission Strength']
 for f,v in ((1,0),(30,0),(74,1.2),(96,1.2)): hb.default_value=v; hb.keyframe_insert('default_value',frame=f)
-p=Part('Sample_wafer',cE); p.add(cyl(46,-49.5,-46.5,64,.5),'hot',T(0,0,ZC)); p.done()
+# 照射対象は本体側の Growth_stage_last(靴型)
 if OPEN:
     for o in list(cE.objects): bpy.data.objects.remove(o)
 

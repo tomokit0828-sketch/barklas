@@ -38,19 +38,20 @@ def veins(g_,scale,warp,src=None):
     return o
 SPREAD=[]
 def spreadval(g_): v=g_.n('Value'); SPREAD.append(v.outputs[0]); return v.outputs[0]
-# 床の浸食: 中心から広がる
-g_=ooze('ooze_floor'); a_,b_=veins(g_,2.1,.55); x=g_.n('SeparateXYZ'); g_.put(g_.tc,x.inputs[0]); rr=g_.m('SQRT',g_.m('ADD',g_.m('MULTIPLY',x.outputs[0],x.outputs[0]),g_.m('MULTIPLY',x.outputs[1],x.outputs[1]))); rr=g_.m('ADD',rr,g_.rng(g_.noise(1.7,6,.6),.3,.7,-.7,.7)); room=g_.m('SUBTRACT',spreadval(g_),rr)
-w1=g_.rng(room,0,1.8,0,.085); w2=g_.rng(room,.25,2.2,0,.10); g_.o(Alpha=g_.m('MAXIMUM',g_.m('MAXIMUM',g_.m('LESS_THAN',a_,w1),g_.m('LESS_THAN',g_.m('MULTIPLY',b_,1),w2)),g_.m('GREATER_THAN',room,2.1)))
-p=Part('Horror_floor_growth',cP); n=28; p.add(([(-4100+8200*i/n,-6900+8200*j/n+1500,2.6) for j in range(n+1) for i in range(n+1)],[(j*(n+1)+i,j*(n+1)+i+1,(j+1)*(n+1)+i+1,(j+1)*(n+1)+i) for j in range(n) for i in range(n)]),'ooze_floor'); p.done()
-# 装置の浸食: 分割面から上下へ
-for n in ('white','purple','accent','sus','frame','gold'):
-    m=bpy.data.materials[n]; h=G.__new__(G); h.nt=m.node_tree; h.b=next(q for q in h.nt.nodes if q.type=='BSDF_PRINCIPLED'); h.tc=next(q for q in h.nt.nodes if q.type=='TEX_COORD').outputs['Object']
-    a_,b_=veins(h,6.5,.16); x=h.n('SeparateXYZ'); h.put(h.tc,x.inputs[0]); dz=h.m('ABSOLUTE',h.m('SUBTRACT',x.outputs[2],1.36)); room=h.m('SUBTRACT',h.m('MULTIPLY',spreadval(h),.22),h.m('ADD',dz,h.rng(h.noise(5,5,.6),.3,.7,-.14,.14)))
-    f=h.m('MAXIMUM',h.m('LESS_THAN',a_,h.rng(room,0,.45,0,.032)),h.m('LESS_THAN',b_,h.rng(room,.08,.6,0,.036)))
-    for sock,v in (('Base Color',(.008,.005,.011,1)),('Roughness',.08),('Metallic',0.)):
-        i=h.b.inputs[sock]; src=i.links[0].from_socket if i.is_linked else i.default_value
-        if sock=='Base Color': h.put(h.mix(f,src if i.is_linked else tuple(src),v),i)
-        else: h.put(h.m('ADD',h.m('MULTIPLY',src,h.m('SUBTRACT',1,f)),h.m('MULTIPLY',f,v)),i)
+if not os.environ.get('CLEAN'):            # found.py では床と装置の浸食を使わない
+    # 床の浸食: 中心から広がる
+    g_=ooze('ooze_floor'); a_,b_=veins(g_,2.1,.55); x=g_.n('SeparateXYZ'); g_.put(g_.tc,x.inputs[0]); rr=g_.m('SQRT',g_.m('ADD',g_.m('MULTIPLY',x.outputs[0],x.outputs[0]),g_.m('MULTIPLY',x.outputs[1],x.outputs[1]))); rr=g_.m('ADD',rr,g_.rng(g_.noise(1.7,6,.6),.3,.7,-.7,.7)); room=g_.m('SUBTRACT',spreadval(g_),rr)
+    w1=g_.rng(room,0,1.8,0,.085); w2=g_.rng(room,.25,2.2,0,.10); g_.o(Alpha=g_.m('MAXIMUM',g_.m('MAXIMUM',g_.m('LESS_THAN',a_,w1),g_.m('LESS_THAN',g_.m('MULTIPLY',b_,1),w2)),g_.m('GREATER_THAN',room,2.1)))
+    p=Part('Horror_floor_growth',cP); n=28; p.add(([(-4100+8200*i/n,-6900+8200*j/n+1500,2.6) for j in range(n+1) for i in range(n+1)],[(j*(n+1)+i,j*(n+1)+i+1,(j+1)*(n+1)+i+1,(j+1)*(n+1)+i) for j in range(n) for i in range(n)]),'ooze_floor'); p.done()
+    # 装置の浸食: 分割面から上下へ
+    for n in ('white','purple','accent','sus','frame','gold'):
+        m=bpy.data.materials[n]; h=G.__new__(G); h.nt=m.node_tree; h.b=next(q for q in h.nt.nodes if q.type=='BSDF_PRINCIPLED'); h.tc=next(q for q in h.nt.nodes if q.type=='TEX_COORD').outputs['Object']
+        a_,b_=veins(h,6.5,.16); x=h.n('SeparateXYZ'); h.put(h.tc,x.inputs[0]); dz=h.m('ABSOLUTE',h.m('SUBTRACT',x.outputs[2],1.36)); room=h.m('SUBTRACT',h.m('MULTIPLY',spreadval(h),.22),h.m('ADD',dz,h.rng(h.noise(5,5,.6),.3,.7,-.14,.14)))
+        f=h.m('MAXIMUM',h.m('LESS_THAN',a_,h.rng(room,0,.45,0,.032)),h.m('LESS_THAN',b_,h.rng(room,.08,.6,0,.036)))
+        for sock,v in (('Base Color',(.008,.005,.011,1)),('Roughness',.08),('Metallic',0.)):
+            i=h.b.inputs[sock]; src=i.links[0].from_socket if i.is_linked else i.default_value
+            if sock=='Base Color': h.put(h.mix(f,src if i.is_linked else tuple(src),v),i)
+            else: h.put(h.m('ADD',h.m('MULTIPLY',src,h.m('SUBTRACT',1,f)),h.m('MULTIPLY',f,v)),i)
 # 覗き窓: 紫に光るガラスの内側に黒い塊が張り付く
 WV_={}
 def window(R):

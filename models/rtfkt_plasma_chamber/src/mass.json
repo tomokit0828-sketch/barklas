@@ -480,7 +480,7 @@
 ]
 },
 {
-"name": "L1_detector_nozzle",
+"name": "L1_fiber_draw_port_nozzle",
 "coll": "02_LOWER_hemisphere",
 "kg": 16.09,
 "cg": [
@@ -490,13 +490,13 @@
 ]
 },
 {
-"name": "L1_detector",
+"name": "L1_fiber_draw_port",
 "coll": "02_LOWER_hemisphere",
-"kg": 14.0,
+"kg": 35.09,
 "cg": [
-631.9,
-205.1,
-1017.8
+649.2,
+210.5,
+1009.7
 ]
 },
 {
@@ -807,6 +807,26 @@
 -0.0,
 0.0,
 1085.0
+]
+},
+{
+"name": "Growth_stage_last",
+"coll": "02_LOWER_hemisphere",
+"kg": 2.6,
+"cg": [
+0.6,
+19.1,
+1349.9
+]
+},
+{
+"name": "Gas_shower_ring",
+"coll": "02_LOWER_hemisphere",
+"kg": 1.1,
+"cg": [
+60.4,
+83.1,
+1465.0
 ]
 },
 {

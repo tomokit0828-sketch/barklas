@@ -82,6 +82,7 @@ def machine():
     metal('bolt','#a3a3a4',.33,.2,.2,.8); metal('gold','#a6a6a7',.38,.7); metal('brass','#a2a1a0',.32,.3); metal('copper','#94796a',.34,.4,.1,.7)
     for n,r in (('hose',.5),('cable',.55),('cable_v',.52)): rubber(n,r)
     bpy.data.materials['hose'].node_tree.nodes['Principled BSDF' if 'Principled BSDF' in bpy.data.materials['hose'].node_tree.nodes else 0].inputs['Metallic'].default_value=.6
+    if 'cf' in bpy.data.materials: rubber('cf',.42,.12)
     lamp('cyan','#77757f',0); lamp('redglow','#cfc4f5',.35); lamp('screen','#8d86a6',.35)
     for n in('logo_w','logo_p'):
         g=G(bpy.data.materials[n]); c=tuple(g.b.inputs['Base Color'].default_value); c=tuple(x*.86 for x in c[:3])+(1,) if n=='logo_w' else c; F=g.noise(30,7,.75); g.o(Base_Color=g.mix(g.rng(F,.35,.75,0,.18),c,tuple(x*.6 for x in c[:3])+(1,)),Roughness=g.rng(F,.3,.7,.38,.58))
@@ -218,6 +219,7 @@ def hall(cP):
     p=Part('Hall_floor_marking',cP); p.add(ring(1880,1940,0,1.2,160,0),'h_tape',T(0,300,0)); p.done()
     mat('h_logo','#4b4c50',0,.7); g=G(MATS['h_logo'][0]); F=g.noise(14,9,.75); g.o(Alpha=g.rng(F,.30,.36,.35,.97)); kit.FONT_LOGO=bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'fonts','Anybody-UltraExpandedBlack.ttf'),check_existing=True)
     p=Part('Hall_wall_logo',cP); logo(p,1050,'h_logo',lambda u,v,h:Vector((X0+1+h,u-1050,2180+v)),-.3,.6); p.done()
+    import process; process.lab(cP,X0,X1,Y0,Y1,H0)
 
 def post(path,seed=1,bloom=.10,grain=.0055):
     """写真らしさ: 弱いハレーション、周辺減光、粒状感"""
