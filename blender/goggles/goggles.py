@@ -26,7 +26,7 @@ def mat(name, col, rough, metal=0., coat=0., glow=0., bump=None):
     MAT[name] = m
 
 
-mat("Body", "1d1b23", .38, coat=.25); mat("Strap", "17151c", .85, bump=900); mat("Black", "121016", .45); mat("Glass", "08060d", .06, coat=1.); mat("Foam", "1b1822", .95, bump=1400); mat("Ring", "2c2a33", .25, 1.); mat("Lens", "2a1260", .03, coat=1.); mat("Pupil", "050308", .05, coat=1.); mat("Glow", "a53cff", .3, glow=3.); mat("Violet", "8d55ff", .35, glow=.25)
+mat("Body", "1d1b23", .38, coat=.25); mat("Armour", "34313d", .3, .75, .2); mat("Strap", "17151c", .85, bump=900); mat("Black", "121016", .45); mat("Glass", "08060d", .06, coat=1.); mat("Foam", "1b1822", .95, bump=1400); mat("Ring", "2c2a33", .25, 1.); mat("Lens", "2a1260", .03, coat=1.); mat("Pupil", "050308", .05, coat=1.); mat("Glow", "a53cff", .3, glow=3.); mat("Violet", "8d55ff", .35, glow=.25)
 
 
 def add(name, v, f, m, bevel=0., sharp=35):
@@ -37,14 +37,15 @@ def add(name, v, f, m, bevel=0., sharp=35):
 
 
 def plate(name, poly, on, top, bottom, m, bevel=0., step=.3):
-    """Flat shape laid on a curved surface: on(x, z, height) -> point; closed solid between the two heights."""
+    """Flat shape laid on a curved surface: on(x, z, height) -> point; closed solid between the two heights (top may be a function of the place)."""
+    up = top if callable(top) else lambda x, z: top
     v, f = [], []
     for g in getattr(poly, "geoms", [poly]):
         g = g.simplify(.004); rings = [np.array(r.segmentize(step).coords)[:-1] for r in (g.exterior, *g.interiors)]; x0, y0, x1, y1 = g.bounds; inner = g.buffer(-step * .45); P, E = [], []
         for r in rings: k = len(P); P += [tuple(q) for q in r]; E += [(k + i, k + (i + 1) % len(r)) for i in range(len(r))]
         nb = len(P); P += [(x, y) for x in np.arange(x0, x1, step) for y in np.arange(y0, y1, step) if inner.contains(Point(x, y))]
         W, _, T, *_ = delaunay_2d_cdt([V(q) for q in P], E, [], 0, 1e-6); T = [t for t in T if g.contains(Point(sum(W[i][0] for i in t) / 3, sum(W[i][1] for i in t) / 3))]; n, k = len(W), len(v)
-        v += [on(p[0], p[1], top) for p in W] + [on(p[0], p[1], bottom) for p in W]; f += [tuple(k + i for i in t) for t in T] + [tuple(k + n + i for i in reversed(t)) for t in T]; cnt = {}
+        v += [on(p[0], p[1], up(p[0], p[1])) for p in W] + [on(p[0], p[1], bottom) for p in W]; f += [tuple(k + i for i in t) for t in T] + [tuple(k + n + i for i in reversed(t)) for t in T]; cnt = {}
         for t in T:
             for i in range(3): e = (t[i], t[(i + 1) % 3]); cnt[tuple(sorted(e))] = None if tuple(sorted(e)) in cnt else e
         f += [(k + e[1], k + e[0], k + n + e[0], k + n + e[1]) for e in cnt.values() if e]
@@ -58,7 +59,7 @@ def loft(name, rings, m, caps=False, closed=True, sharp=35, loop=False):
 
 
 # ------------------------------------------------------------------ body
-Z0, FRONT, N = 146.6, -17.5, 200
+Z0, FRONT, N, BOW, CROWN = 146.6, -17.6, 200, 2.7, .85         # the front is domed both ways
 bend = lambda x, k: k * (abs(x) / 9) ** 2.3
 
 
@@ -72,29 +73,39 @@ def outline(a, t, b, notch=0., n=3.3, wide=1.7):
     return P
 
 
-def ring(o, d, k): return [(x, FRONT + d + bend(x, k) + .3 * (z / 4) ** 2 * max(0, 1 - d / 2), Z0 + z) for x, z in o]
+def ring(o, d, k): return [(x, FRONT + d + bend(x, k) + CROWN * (z / 4) ** 2 * max(0, 1 - d / 2), Z0 + z) for x, z in o]
 
 
-face = lambda x, z, h: (x, FRONT + bend(x, 2.1) + .3 * (z / 4) ** 2 - h, Z0 + z)       # the front surface; h towards the viewer
+face = lambda x, z, h: (x, FRONT + bend(x, BOW) + CROWN * (z / 4) ** 2 - h, Z0 + z)       # the front surface; h towards the viewer
 A = outline(9., 4.1, 4.1, .25); edge = Polygon(outline(8.72, 3.84, 3.84, .22)); 
 k = 9.                                      # four bolts make an X: broad ends at the centre, tails to the corners, as large as the front allows
 while True:
-    g = affinity.scale(BOLT, k, k, origin=(0, 0)); x0, y0, x1, y1 = g.bounds; g = affinity.translate(g, -.3 - x1, .17 - y0)      # natural slope of the mark: upper left arm
-    if edge.buffer(-.27).contains(g): break
+    g = affinity.scale(BOLT, k, k, origin=(0, 0)); x0, y0, x1, y1 = g.bounds; g = affinity.translate(g, -.34 - x1, .2 - y0)      # natural slope of the mark: upper left arm
+    if edge.buffer(-.62).contains(g): break
     k -= .05
 bolts = {"UR": g, "UL": affinity.scale(g, -1, 1, origin=(0, 0)), "LR": affinity.scale(g, 1, -1, origin=(0, 0)), "LL": affinity.scale(g, -1, -1, origin=(0, 0))}; print("bolt width %.1f cm" % (k * .98))       # wearer's left and right
-holes = unary_union([b.buffer(.13, join_style=1) for b in bolts.values()]); w_ = affinity.scale(WORD, 2.6, 2.6, origin=(0, 0)); x0, y0, x1, y1 = w_.bounds; word = affinity.translate(w_, -(x0 + x1) / 2, 2.75 - (y0 + y1) / 2)
-plate("Front", edge.difference(holes), face, 0., -.45, "Body", .05, .35); plate("Word", word, face, .025, -.02, "Violet", 0, .25)
+SLOPE, RISE = .62, .55                      # each window sits in a chiselled frame: it climbs from the front to the rim of the window, then drops inside
+X = unary_union([b.buffer(.1, join_style=1) for b in bolts.values()]); frame = X.buffer(SLOPE, join_style=2, mitre_limit=2.5).intersection(edge.buffer(-.08)); climb = lambda x, z: .04 + RISE * max(0, 1 - X.distance(Point(x, z)) / SLOPE) ** .85
+rest = edge.buffer(-.55).difference(frame.buffer(.28)); cheeks = [q.buffer(-.18).buffer(.18, 12) for q in getattr(rest, "geoms", [rest]) if q.area > 2 and abs(q.centroid.x) > 3]; holes = unary_union([X, *cheeks])
+k = 3.
+while True:                                 # the name in the notch between the upper arms, clear of the frame
+    w_ = affinity.scale(WORD, k, k, origin=(0, 0)); x0, y0, x1, y1 = w_.bounds; word = affinity.translate(w_, -(x0 + x1) / 2, 3.42 - y1)
+    if word.distance(frame) > .1: break
+    k -= .05
+plate("Front", edge.difference(holes), face, 0., -.5, "Body", .06, .35); plate("X_Frame", frame.difference(X), face, climb, -.45, "Armour", .025, .16); plate("Word", word, face, .09, -.02, "Violet", .012, .25)
+for q in cheeks:                            # sunk side fields with ribs
+    L = "L" if q.centroid.x > 0 else "R"; plate(f"Cheek_{L}", q.buffer(.05), face, -.34, -.5, "Black", 0, .3); x0, y0, x1, y1 = q.bounds
+    ribs = unary_union([affinity.skew(box(x0 + .35 + i * .74, y0 - 1, x0 + .35 + i * .74 + .34, y1 + 1), xs=-24 * math.copysign(1, q.centroid.x), origin=(q.centroid.x, 0)) for i in range(int((x1 - x0) / .74) + 1)]).intersection(q.buffer(-.12)); ribs = unary_union([g for g in getattr(ribs, "geoms", [ribs]) if g.area > .05]); plate(f"Cheek_{L}_Ribs", ribs, face, -.12, -.4, "Armour", .025, .2)
 for L, b in bolts.items():                  # sensor windows
-    plate(f"Window_{L}", b.buffer(.14, join_style=1), face, -.22, -.4, "Glass", 0, .25); plate(f"Window_{L}_Light", b.buffer(.12, join_style=1).difference(b.buffer(-.015)), face, -.05, -.3, "Glow", 0, .25)
+    plate(f"Window_{L}", b.buffer(.14, join_style=1), face, -.3, -.5, "Glass", 0, .25); plate(f"Window_{L}_Light", b.buffer(.11, join_style=1).difference(b.buffer(-.02)), face, .3, -.35, "Glow", 0, .25)
     free = b.buffer(-.1)                    # two sensors in the widest places: four cameras above, a camera and an infrared light in each lower arm
     for i in range(2):
         g = max(getattr(free, "geoms", [free]), key=lambda q: polylabel(q, .02).distance(q.exterior)); c = polylabel(g, .01); r = min(.62, c.distance(g.boundary)); free = free.difference(c.buffer(r + .1)); q = lambda r0, r1: c.buffer(r0, 40).difference(c.buffer(r1, 40)) if r1 else c.buffer(r0, 40)
-        if i == 0 or L[0] == "U": plate(f"Sensor_{L}{i+1}", q(r, r * .72), face, -.02, -.25, "Ring", .03, .15); plate(f"Sensor_{L}{i+1}_Step", q(r * .74, r * .46), face, -.1, -.25, "Black", .02, .15); plate(f"Sensor_{L}{i+1}_Lens", q(r * .48, 0), lambda x, z, h, c=c, r=r: face(x, z, h + .1 * (1 - ((x - c.x) ** 2 + (z - c.y) ** 2) / (r * .48) ** 2)), -.14, -.25, "Lens", 0, .08); plate(f"Sensor_{L}{i+1}_Pupil", q(r * .16, 0), face, -.03, -.1, "Pupil", 0, .05)
-        else: plate(f"Sensor_{L}{i+1}", q(r, 0), face, -.08, -.25, "Pupil", .03, .15)
-plate("Status", Point(0, 2.1).buffer(.07), face, .01, -.05, "Glow", 0, .05)
-shell = [ring(outline(8.78, 3.9, 3.9, .24), .5, 2.1), ring(outline(8.8, 3.92, 3.92, .24), .1, 2.1), ring(outline(8.9, 4.03, 4.03, .25), .02, 2.1), ring(A, .1, 2.1), ring(outline(9.12, 4.12, 4.16, .27), .3, 2.15), ring(outline(9.2, 4.12, 4.2, .5), 1.2, 2.3), ring(outline(9.2, 4.1, 4.2, .7), 1.85, 2.5), ring(outline(9.15, 3.98, 4.18, .8), 2.02, 2.55), ring(outline(9.1, 2.95, 4.15, .9), 2.1, 2.6), ring(outline(9.08, 2.75, 4.1, 1.3), 2.35, 2.75), ring(outline(9., 2.7, 4., 1.8), 3.2, 3.3), ring(outline(8.85, 2.58, 3.88, 1.85), 3.25, 3.3), ring(outline(8.8, 2.5, 3.8, 1.85), 2.9, 3.2)]
-loft("Shell", shell, "Body", sharp=40); loft("Seam_Light", [ring(outline(8.79, 3.91, 3.91, .24), .2, 2.1), ring(outline(8.7, 3.82, 3.82, .22), .2, 2.1)], "Violet")
+        if i == 0 or L[0] == "U": plate(f"Sensor_{L}{i+1}", q(r, r * .72), face, .42, -.35, "Ring", .035, .15); plate(f"Sensor_{L}{i+1}_Step", q(r * .74, r * .46), face, .24, -.35, "Black", .02, .15); plate(f"Sensor_{L}{i+1}_Lens", q(r * .48, 0), lambda x, z, h, c=c, r=r: face(x, z, h + .16 * (1 - ((x - c.x) ** 2 + (z - c.y) ** 2) / (r * .48) ** 2)), .12, -.3, "Lens", 0, .08); plate(f"Sensor_{L}{i+1}_Pupil", q(r * .16, 0), face, .285, .1, "Pupil", 0, .05)
+        else: plate(f"Sensor_{L}{i+1}", q(r, 0), face, .1, -.35, "Pupil", .05, .15)
+plate("Status", Point(0, 2.55).buffer(.07), face, .01, -.05, "Glow", 0, .05)
+shell = [ring(outline(8.78, 3.9, 3.9, .24), .5, BOW), ring(outline(8.8, 3.92, 3.92, .24), .1, BOW), ring(outline(8.9, 4.03, 4.03, .25), .02, BOW), ring(A, .1, BOW), ring(outline(9.12, 4.12, 4.16, .27), .3, BOW), ring(outline(9.2, 4.12, 4.2, .5), 1.2, 2.75), ring(outline(9.2, 4.1, 4.2, .7), 1.85, 2.8), ring(outline(9.15, 3.98, 4.18, .8), 2.02, 2.8), ring(outline(9.1, 2.95, 4.15, .9), 2.1, 2.85), ring(outline(9.08, 2.75, 4.1, 1.3), 2.35, 2.95), ring(outline(9., 2.7, 4., 1.8), 3.2, 3.3), ring(outline(8.85, 2.58, 3.88, 1.85), 3.25, 3.3), ring(outline(8.8, 2.5, 3.8, 1.85), 2.9, 3.2)]
+loft("Shell", shell, "Body", sharp=40); loft("Seam_Light", [ring(outline(8.79, 3.91, 3.91, .24), .2, BOW), ring(outline(8.7, 3.82, 3.82, .22), .2, BOW)], "Violet")
 inner = lambda x, z, h: (x, FRONT + 3.1 + bend(x, 3.) + h, Z0 + z)            # eyepieces behind the light seal
 plate("Inner", Polygon(outline(8.75, 2.45, 3.75, 1.9)), inner, 0., -.25, "Black", 0, .4)
 for s, L in ((-1, "R"), (1, "L")): c = Point(s * 3.3, -.35); plate(f"Eyepiece_{L}_Ring", c.buffer(2.25, 48).difference(c.buffer(1.95, 48)), inner, .5, -.1, "Ring", .05, .3); plate(f"Eyepiece_{L}", c.buffer(1.97, 48), lambda x, z, h, c=c: inner(x, z, h + .3 * (1 - ((x - c.x) ** 2 + (z - c.y) ** 2) / 3.9)), .15, 0., "Lens", 0, .25)
@@ -115,7 +126,7 @@ def cushion(r0, m, name, n=14, ribs=0.):
 cushion(.4, "Foam", "Cushion", ribs=.05); S0 = ring(outline(8.82, 2.52, 3.82, 1.85), 3.1, 3.25); S1 = [(p.x, p.y - .55, p.z) for p in C]
 loft("Seal", [[tuple(V(a).lerp(V(b), t) + V((0, 0, .0))) for a, b in zip(S0, S1)] for t in (0, .25, .5, .75, 1)], "Black", sharp=60)
 # lower lip: volume and power keys, slanted like the bolt
-under = lambda x, d, h: (x, FRONT + d + bend(x, 2.3), min(p[1] for p in outline(9.2, 4.12, 4.2, .5) if abs(p[0] - x) < .4) + Z0 - h)
+under = lambda x, d, h: (x, FRONT + d + bend(x, 2.75), min(p[1] for p in outline(9.2, 4.12, 4.2, .5) if abs(p[0] - x) < .4) + Z0 - h)
 slant = lambda x, d, w, t: Polygon([(x - w / 2 + t * .6, d - t / 2), (x + w / 2 + t * .6, d - t / 2), (x + w / 2 - t * .6, d + t / 2), (x - w / 2 - t * .6, d + t / 2)]).buffer(.04)
 plate("Key_Volume", slant(-5.0, 1.2, 1.9, .34), under, .07, -.2, "Body", .03, .15); plate("Key_Power", slant(-3.1, 1.2, .55, .34), under, .07, -.2, "Violet", .03, .15)
 for i in range(4): plate(f"Vent_{i+1}", slant(3.3 + .55 * i, 1.2, .16, .6), under, .015, -.1, "Black", 0, .15)
@@ -130,8 +141,8 @@ for s, L in ((-1, "R"), (1, "L")):
     if at(3)[1].x < 0: raise SystemExit("arm normal points inwards")
     hgt = lambda u: np.interp(u / T, (0, .12, .35, .6, .8, 1), (1.35, 1.62, 1.68, 1.5, 1.05, .8)); body = Polygon([(u, hgt(u)) for u in np.linspace(0, T, 40)] + [(u, -hgt(u) * (1.05 if u < T * .7 else 1)) for u in np.linspace(T, 0, 40)]).buffer(-.35).buffer(.35, 24)
     g = affinity.scale(BOLT, 4.6, 4.6, origin=(0, 0)); c = g.envelope.centroid; g = affinity.translate(g, T * .4 - c.x, -c.y)
-    plate(f"Arm_{L}", body.difference(g.buffer(.05)), side, .45, -.3, "Body", .1, .35); plate(f"Speaker_{L}", g.buffer(.06), side, .3, -.1, "Black", 0, .2); lines = unary_union([box(T * .4 - 3 + .28 * i, -2, T * .4 - 3 + .28 * i + .09, 2) for i in range(24)]); lines = affinity.skew(lines, xs=-24, origin=(T * .4, 0)).intersection(g.buffer(-.08))
-    lines = [q for q in getattr(lines, "geoms", [lines]) if q.area > .012]; plate(f"Speaker_{L}_Light", unary_union(lines), side, .33, .2, "Glow", 0, .2)
+    k2 = g.buffer(.05); fr = k2.buffer(.42, join_style=2, mitre_limit=2.5).intersection(body.buffer(-.12)); plate(f"Arm_{L}", body.difference(k2), side, .4, -.3, "Body", .12, .35); plate(f"Arm_{L}_Frame", fr.difference(k2), side, lambda x, z: .42 + .32 * max(0, 1 - k2.distance(Point(x, z)) / .42) ** .85, .1, "Armour", .02, .16); plate(f"Speaker_{L}", g.buffer(.06), side, .22, -.1, "Black", 0, .2); lines = unary_union([box(T * .4 - 3 + .28 * i, -2, T * .4 - 3 + .28 * i + .09, 2) for i in range(24)]); lines = affinity.skew(lines, xs=-24, origin=(T * .4, 0)).intersection(g.buffer(-.08))
+    lines = [q for q in getattr(lines, "geoms", [lines]) if q.area > .012]; plate(f"Speaker_{L}_Light", unary_union(lines), side, .3, .1, "Glow", 0, .2)
 rows = []; angs = np.linspace(-98, 98, 99); r = []
 for a in angs:                               # strap round the back of the head, under the headgear band
     a = math.radians(a); d = V((math.sin(a), math.cos(a), 0)); hh = [HEAD.ray_cast(V((0, -1.6, z)) + d * 40, -d)[0] for z in (147.3, 148., 148.8)]; r.append(max((h - V((0, -1.6, h.z))).length for h in hh if h))
