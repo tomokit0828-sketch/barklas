@@ -64,7 +64,8 @@ def finish_all():
     mclass()                                   # 先に種別をそろえ
     try:
         import mats as _MT; _MT.apply()         # 仕様書のある材質は一つずつ作り込む (mats.SPEC)
-    except Exception as e: print('mats:',e)
+    except Exception as e:
+        import traceback; traceback.print_exc()
     skip=('logo_','pr_ink','ge_glow','ge_dig','ge_lamp','ge_frost','screen','h_tape','vl_')
     it=[]
     for n in list(MATS):
