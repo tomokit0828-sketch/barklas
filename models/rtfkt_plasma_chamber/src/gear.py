@@ -61,7 +61,10 @@ def bevel_all(w=.0006,seg=2):
     return n
 def finish_all():
     """登録済みの材質すべてに仕上げを入れる。発光・透過・文字用は素のまま"""
-    mclass()                                   # 先に種別をそろえてから仕上げる
+    mclass()                                   # 先に種別をそろえ
+    try:
+        import mats as _MT; _MT.apply()         # 仕様書のある材質は一つずつ作り込む (mats.SPEC)
+    except Exception as e: print('mats:',e)
     skip=('logo_','pr_ink','ge_glow','ge_dig','ge_lamp','ge_frost','screen','h_tape','vl_')
     it=[]
     for n in list(MATS):
