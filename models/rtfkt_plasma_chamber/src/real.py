@@ -229,6 +229,8 @@ def hall(cP):
     p=Part('Hall_wall_name',cP)
     kit.text(p,'PERPETUUS',150,'h_logo',T(X0+2,-1050,1560)@_W)
     kit.text(p,'FACILITY 07   CONTINUOUS OPERATION',46,'h_logo',T(X0+2,-1050,1430)@_W)
+    kit.text(p,'KEEPER   MELLOW',46,'h_logo',T(X0+2,-1050,1352)@_W)
+    p.add(box(1180,6,3,0),'h_logo',T(X0+3,-1050,1400))               # 二行を分ける細い罫
     p.done()
     import process; process.lab(cP,X0,X1,Y0,Y1,H0)
 
