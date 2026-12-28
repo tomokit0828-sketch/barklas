@@ -1,0 +1,77 @@
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0b0b0c;color:#e8e8ea;overflow:hidden;
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none}
+canvas{display:block}
+button{font:inherit;color:#e8e8ea;background:#17171a;border:1px solid #2e2e33;border-radius:2px;
+  padding:6px 10px;font-size:11px;letter-spacing:.06em;cursor:pointer}
+button:hover{background:#24242a}
+button.on{background:#e8e8ea;color:#0b0b0c;border-color:#e8e8ea}
+
+#top{position:fixed;top:0;left:0;right:0;z-index:4;display:flex;gap:14px;align-items:center;
+  padding:10px 12px;background:linear-gradient(#0b0b0cdd,#0b0b0c00);pointer-events:none}
+#top nav{display:flex;gap:6px;pointer-events:auto}
+#tag{font-size:10px;letter-spacing:.18em;opacity:.45;white-space:nowrap}
+#here{font-size:11.5px;letter-spacing:.08em;opacity:.85}
+@media(max-width:560px){#tag{display:none}}
+
+#hint{position:fixed;left:12px;bottom:12px;font-size:10px;line-height:1.8;opacity:.5;max-width:34ch;z-index:3}
+#map{position:fixed;right:12px;bottom:12px;width:184px;z-index:3;
+  background:#111114cc;border:1px solid #2a2a30;border-radius:3px;padding:8px}
+#map svg{display:block;width:100%;height:auto}
+#map .dot{fill:#6b6b74;cursor:pointer}
+#map .dot:hover,#map .dot.on{fill:#e8e8ea}
+#map .you{fill:none;stroke:#e8e8ea;stroke-width:1.2}
+@media(max-width:560px){#map{width:124px}#hint{display:none}}
+
+.hs{position:fixed;transform:translate(-50%,-50%);cursor:pointer;text-align:center;z-index:2}
+.hs b{display:block;width:30px;height:30px;margin:0 auto;border:1px solid #e8e8eacc;border-radius:50%;
+  background:#0b0b0c55;line-height:28px;font-size:13px;font-weight:400}
+.hs span{display:block;margin-top:3px;font-size:9.5px;letter-spacing:.06em;
+  text-shadow:0 0 4px #000,0 0 10px #000;white-space:nowrap}
+.hs:hover b{background:#e8e8ea;color:#0b0b0c}
+
+#info{position:fixed;left:12px;top:52px;width:330px;max-height:calc(100% - 140px);overflow:auto;z-index:5;
+  background:#111114ee;border:1px solid #2a2a30;border-radius:3px;padding:14px 15px 16px}
+#info.hide{display:none}
+#info h2{font-size:13px;letter-spacing:.1em;font-weight:400;margin-bottom:8px}
+#info p{font-size:11px;line-height:1.85;opacity:.75;margin-bottom:10px}
+#info table{width:100%;border-collapse:collapse;font-size:10.5px}
+#info td{padding:3px 0;border-bottom:1px solid #22222a;vertical-align:top}
+#info td:first-child{opacity:.55;padding-right:10px;white-space:nowrap}
+#info td:last-child{text-align:right}
+#infoclose{position:absolute;right:8px;top:8px;padding:2px 7px;font-size:12px}
+@media(max-width:560px){#info{width:calc(100% - 24px);max-height:48%}}
+
+#parts{position:fixed;left:0;right:0;bottom:0;z-index:4;display:flex;gap:8px;overflow-x:auto;
+  padding:10px 12px 12px;background:linear-gradient(#0b0b0c00,#0b0b0ce6 40%);scroll-snap-type:x proximity}
+#parts.hide{display:none}
+#parts button{scroll-snap-align:start;white-space:nowrap}
+
+#load{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:13px;background:#0b0b0c;transition:opacity .4s}
+#load p{font-size:11px;letter-spacing:.2em;opacity:.7}
+#track{width:210px;height:1px;background:#2e2e33}
+#fill{height:100%;width:0;background:#e8e8ea;transition:width .25s}
+#fade{position:fixed;inset:0;background:#0b0b0c;opacity:0;pointer-events:none;transition:opacity .22s;z-index:6}
+#stage{position:fixed;inset:0}
+#stage img.spin{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+
+#tag b{font-weight:600;letter-spacing:.18em}
+#tag i{font-style:normal;opacity:.45;margin-left:.8em;font-size:11px;letter-spacing:.14em}
+#brand{text-align:center;margin-bottom:28px;line-height:1.9}
+#brand b{display:block;font-size:26px;letter-spacing:.42em;font-weight:500}
+#brand i{display:block;font-style:normal;font-size:10px;letter-spacing:.3em;opacity:.42}
+#sub{margin-top:22px;font-size:10px;letter-spacing:.34em;opacity:.3}
+#state{position:fixed;left:12px;bottom:70px;text-align:left;font-size:10px;line-height:1.8;letter-spacing:.08em;
+  opacity:.5;pointer-events:none;z-index:4}
+#state b{font-weight:400;color:#cfd3cf}
+@media(max-width:560px){#state{bottom:120px}}
+
+/* 様式ごとの出し分け */
+body[data-mode=part] #map,body[data-mode=part] #state{display:none}
+body[data-mode=part] #stage{background:#0b0b0c}
+body[data-mode=walk] #hint{bottom:12px}
+#hint{max-width:40ch}
+#state{max-width:40ch}
+#irefs{font-size:9.5px;line-height:1.9;opacity:.45;margin-top:10px;border-top:1px solid #22222a;padding-top:8px}

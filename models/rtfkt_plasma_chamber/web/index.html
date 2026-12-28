@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PERPETUUS — FACILITY 07</title>
+<meta name="claude:search" content="An explorable virtual research laboratory in the RTFKT universe, built in Blender. Three modes in one page: walk through a real-time 3D model, look around path-traced 360 panoramas shot at twelve standpoints, and spin individual machines rendered at full quality. Each machine carries its purpose, back-calculated engineering figures and cited papers. Dark monochrome interface with Japanese labels; similar to a virtual showroom or a museum walkthrough.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="load">
+  <div id="brand"><b>PERPETUUS</b><i>FACILITY 07   CONTINUOUS OPERATION</i><i>KEEPER   MELLOW</i></div>
+  <p id="msg">真空引き</p><div id="track"><div id="fill"></div></div>
+  <p id="sub">RTFKT INDUSTRY</p>
+</div>
+<div id="fade"></div>
+
+<header id="top">
+  <span id="tag"><b>PERPETUUS</b><i>FACILITY 07 / KEEPER MELLOW</i></span>
+  <nav id="modes">
+    <button data-mode="walk">歩く</button>
+    <button data-mode="look" class="on">見回す</button>
+    <button data-mode="part">物を見る</button>
+  </nav>
+  <span id="here"></span>
+</header>
+
+<div id="stage"></div>
+
+<aside id="info" class="hide">
+  <button id="infoclose">×</button>
+  <h2 id="ititle"></h2>
+  <p id="ilead"></p>
+  <table id="ispec"></table>
+  <p id="irefs"></p>
+</aside>
+
+<div id="state"></div>
+<div id="hint"></div>
+<div id="map"></div>
+<div id="parts" class="hide"></div>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js",
+            "three/addons/":"./vendor/addons/"}}
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
