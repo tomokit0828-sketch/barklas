@@ -12,6 +12,43 @@ def gmats():
     for n,sc,d in(('ge_cloth',900,.0008),('ge_foam',420,.0010),('ge_web',1500,.0005)):       # 布目・発泡材の細かい凹凸
         nt=MATS[n][0].node_tree; b=nt.nodes.new('ShaderNodeBump'); t=nt.nodes.new('ShaderNodeTexNoise'); c=nt.nodes.new('ShaderNodeTexCoord'); t.inputs['Scale'].default_value=sc; b.inputs['Strength'].default_value=.6; b.inputs['Distance'].default_value=d; nt.links.new(c.outputs['Object'],t.inputs['Vector']); nt.links.new(t.outputs[0],b.inputs['Height']); nt.links.new(b.outputs[0],bs(n).inputs['Normal'])
     finish()
+CLASS={   # 材質の種別をはっきりさせる。半端な金属性 (0.2 や 0.45) をやめ、金属は 1、非金属は 0 にする
+ 'metal':  dict(metal=1.,rough=.38,aniso=0.),                 # 素地の金属
+ 'sus':    dict(metal=1.,rough=.20,aniso=.30,col='#c6cacb'),  # ステンレス (ヘアライン、冷たい色)
+ 'alu':    dict(metal=1.,rough=.34,aniso=.18,col='#b3b4b3'),  # アルミ押出・アルマイト
+ 'galv':   dict(metal=1.,rough=.50,col='#9ea4a8'),            # 亜鉛めっき (青みの灰)
+ 'mill':   dict(metal=1.,rough=.62,col='#7e8186'),            # 黒皮の鋼
+ 'paint':  dict(metal=0.,rough=.33,coat=.38,crough=.11),      # 焼付塗装 (薄い塗膜が光る)
+ 'plast':  dict(metal=0.,rough=.44,ior=1.52,spec=.5),         # ABS/PC
+ 'rubber': dict(metal=0.,rough=.88,sheen=.22),                # ゴム・ケーブル被覆
+ 'cloth':  dict(metal=0.,rough=.96,sheen=.45),                # 布・紙・不織布
+ 'rough':  dict(metal=0.,rough=.72),                          # コンクリート・壁
+}
+OF={ 'st_ss':'sus','st_al':'alu','st_gal':'galv','h_galv':'galv','dt_cond':'galv','h_steel':'mill',
+ 'bolt':'metal','ge_mid':'alu','ge_dk':'alu','h_mid':'paint','st_w':'paint','st_g':'paint','st_d':'paint',
+ 'ge_shell':'paint','cp_w':'paint','ge_pur':'paint','st_blk':'plast','p_plast':'plast','ge_lil':'plast',
+ 'h_cyl':'paint','dt_plate':'plast','p_crt':'plast','p_bin':'plast','ge_rub':'rubber','cable':'rubber',
+ 'cable_v':'rubber','hose':'rubber','h_joint':'rubber','p_chair':'rubber','dt_tie':'rubber','cl_mat':'rubber',
+ 'ge_cloth':'cloth','p_card':'cloth','p_paper':'cloth','cl_gown':'cloth','h_wood':'cloth','ge_foam':'cloth',
+ 'st_wall':'rough','h_tape':'rough','st_fib':'plast','h_dark':'paint','tbl':'paint','p_tapeb':'plast'}
+def mclass():
+    """材質を種別ごとに物理的にそろえる。これをやらないと、金属も塗装も樹脂も同じ灰色に見える"""
+    import bpy
+    for n,k in OF.items():
+        if n not in MATS: continue
+        c=CLASS[k]; m=MATS[n][0]
+        b=next((q for q in m.node_tree.nodes if q.type=='BSDF_PRINCIPLED'),None)
+        if not b: continue
+        b.inputs['Metallic'].default_value=c['metal']; b.inputs['Roughness'].default_value=c['rough']
+        if 'aniso' in c and 'Anisotropic' in b.inputs: b.inputs['Anisotropic'].default_value=c['aniso']
+        if 'coat' in c: b.inputs['Coat Weight'].default_value=c['coat']; b.inputs['Coat Roughness'].default_value=c['crough']
+        if 'sheen' in c and 'Sheen Weight' in b.inputs: b.inputs['Sheen Weight'].default_value=c['sheen']
+        if 'ior' in c: b.inputs['IOR'].default_value=c['ior']
+        if 'spec' in c and 'Specular IOR Level' in b.inputs: b.inputs['Specular IOR Level'].default_value=c['spec']
+        if 'col' in c and not b.inputs['Base Color'].links:
+            h=c['col'].lstrip('#'); v=[ (int(h[i:i+2],16)/255) for i in(0,2,4)]
+            v=[ (x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4) for x in v]
+            b.inputs['Base Color'].default_value=(*v,1)
 def bevel_all(w=.0006,seg=2):
     """全てのメッシュに極小の面取りを付ける。現実の部品に完全な角は無く、
     角が光を拾うかどうかで写真らしさが決まる (0.6 mm、2 分割)"""
@@ -24,6 +61,7 @@ def bevel_all(w=.0006,seg=2):
     return n
 def finish_all():
     """登録済みの材質すべてに仕上げを入れる。発光・透過・文字用は素のまま"""
+    mclass()                                   # 先に種別をそろえてから仕上げる
     skip=('logo_','pr_ink','ge_glow','ge_dig','ge_lamp','ge_frost','screen','h_tape','vl_')
     it=[]
     for n in list(MATS):
