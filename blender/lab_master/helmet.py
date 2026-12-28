@@ -397,7 +397,7 @@ gs = lambda P_: ((lambda H_: (spline([(q + m_ * .006)[:] for q, m_ in H_], 40), 
 p, n = spot("L", 470, 548, False, .014); Q = frame(p + n * .008, n) @ Matrix.Scale(.86, 4); ring(Q, [(.0145, -.006, 0), (.0145, .0030, 0), (.0132, .0052, 0), (.0116, .0054, 0), (.0108, .0040, 1), (.0100, .0040, 1), (.0096, .0070, 2), (.0080, .0078, 2), (.0070, .0066, 2), (0, .0066, 2)], ["H_Purple", "H_Black", "H_Chrome"], 40, "Stud"); slab("Stud_Slot", frame(Q @ V((0, 0, .0062)), n, (.3, .4, 1)), round_rect(.0110, .0024, .0006), .0006, "H_Dark", HD, 0)
 # wearer's right: one blue housing from the brow down to the jaw, three rubber stops, chrome lever
 relief("Cheek_R", TR(.012), fil(pp([(604, 425), (655, 405), (700, 420), (705, 640), (748, 688), (702, 742), (655, 748), (560, 706), (552, 640), (566, 590), (560, 520), (551, 472), (570, 440)]), .004), .0120, "H_Blue", .0030, [(fil(pp([(549, 690), (600, 713), (594, 730), (546, 706)]), .001), -.0030, .0012, 1)], .0022, mats=["H_Blue", "H_Black"])
-for nm_, T_, P_ in (("R0", "R", ((598, 640), (582, 654), (564, 668))), ("R1", "R", ((651, 684), (638, 704), (621, 724))), ("R2", "R", ((717, 690), (710, 709), (703, 728))), ("L0", "L", ((470, 640), (480, 660), (493, 678))), ("L1", "L", ((420, 686), (424, 706), (431, 726)))): H_ = [spot(T_, x_, y_, False, .014) for x_, y_ in P_]; bar(f"Stop_{nm_}", np.array([(q + m_ * .0120)[:] for q, m_ in H_]), .0056, .0056, np.array(H_[1][1]), "H_Navy", HD, 2.2, 20, .9)
+for nm_, T_, P_ in (("R0", "R", ((598, 640), (582, 654), (564, 668))), ("R1", "R", ((651, 684), (638, 704), (621, 724))), ("L0", "L", ((470, 640), (480, 660), (493, 678))), ("L1", "L", ((420, 686), (424, 706), (431, 726)))): H_ = [spot(T_, x_, y_, False, .014) for x_, y_ in P_]; bar(f"Stop_{nm_}", np.array([(q + m_ * .0120)[:] for q, m_ in H_]), .0056, .0056, np.array(H_[1][1]), "H_Navy", HD, 2.2, 20, .9)
 a_, b_ = [(lambda h: h[0] + h[1] * .012)(spot("R", 541, y_, False, .010)) for y_ in (482, 531)]; tube("Lever", np.array([a_[:], ((a_ + b_) / 2)[:], b_[:]]), .0034, "H_Gun", HD, 14, .6); ring(frame(a_, (-1, 0, 0)), [(.0050 * math.sin(k_), .0050 * math.cos(k_)) for k_ in np.linspace(.01, math.pi - .01, 12)], ["H_Chrome"], 20, "Lever_Ball")
 # dark pipes under the jaw
 for s in (1, -1): X = [at("R", x_, y_, 0, -X_) for x_, y_, X_ in ((492, 706, .118), (510, 730, .114), (545, 768, .104), (590, 795, .092), (640, 806, .080), (700, 806, .062))]; pipe(f"Jaw_Pipe{s}", [(flipx(p) if s > 0 else p)[:] for p in X], .0074, "H_Pipe"); ring(frame((flipx(X[3]) if s > 0 else X[3]), (flipx(X[4]) - flipx(X[3])) if s > 0 else X[4] - X[3]), [(.0078, -.010, 0), (.0088, -.008, 0), (.0088, .006, 0), (.0078, .008, 0)], ["H_Dark"], 28, f"Jaw_Pipe_Joint{s}")
@@ -407,7 +407,10 @@ MR = ((1.4700, .004, -.180, -.170), (1.4635, .0134, -.182, -.168), (1.4535, .023
 def loft(name, rs, mat):
     rows = [[(w_ * math.copysign(abs(math.cos(t)) ** .82, math.cos(t)), yb + (yf - yb) * abs(math.sin(t)) ** .80, z_) for t in np.linspace(0, math.pi, 29)] + [(-w_ * .6, yb + .006, z_), (0, yb + .008, z_), (w_ * .6, yb + .006, z_)] for z_, w_, yf, yb in rs]
     rows = spline(np.array(rows).reshape(len(rows), -1), 40).reshape(40, -1, 3); k = rows.shape[1]; part(name, rows.reshape(-1, 3), [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for j in range(39) for i in range(k)] + [tuple(range(k)), tuple(39 * k + i for i in range(k))], mat, HD, [(i * .3, j * .3) for j in range(40) for i in range(k)], 60); return rows
-loft("Mask_Seal", [(z_ - .002, w_ * .88, yb - .004, -.100) for z_, w_, yf, yb in MR], "H_Cushion"); rows = loft("Mask", MR, "H_Rubber")          # front plate with its bead; the seal behind it closes the gap to the face
+loft("Mask_Seal", [(z_ - .002, w_ * .90, yb - .002, -.100) for z_, w_, yf, yb in MR], "H_Blue"); rows = loft("Mask", MR, "H_Rubber")          # front plate with its bead; the cheek housing runs up to its edge
+SEAL_ = ground([o for o in PARTS if o.name == "Mask_Seal"]); H_ = [SEAL_.ray_cast(*line("R", x_, y_))[:2] for x_, y_ in ((716, 690), (709, 709), (702, 728))]
+if any(h is None for h, _ in H_): raise ValueError("third stop misses the housing")
+bar("Stop_R2", np.array([(h + n * .0010)[:] for h, n in H_]), .0056, .0056, np.array(H_[1][1]), "H_Navy", HD, 2.2, 20, .9)
 edge = np.array([rows[j][0] for j in range(39, -1, -1)] + [rows[j][28] for j in range(40)]); tube("Mask_Lip", spline(edge[::3], 90), .0046, "H_Rubber", HD, 16)
 VF = Matrix(((1, 0, 0, 0), (0, .0, -1, YV), (0, 1, .0, ZV), (0, 0, 0, 1))) @ Matrix.Scale(.955, 4); lathe("Valve", VF, [(.0490, -.030, 0), (.0490, .0010, 0), (.0478, .0040, 0), (.0466, .0046, 0), (.0460, .0036, 2), (.0452, .0036, 2), (.0448, .0058, 1), (.0440, .0062, 1), (.0434, .0056, 0), (.0428, .0056, 0), (.0424, .0074, 0), (.0410, .0078, 0), (.0392, .0060, 0), (.0375, .0010, 2), (.0370, -.0060, 2), (0, -.0060, 2)], ["H_Rubber", "H_Gun", "H_Black"], HD, 72, 25)
 for s in (1, -1):
@@ -419,18 +422,28 @@ for i, y_ in enumerate((-.0040, -.0220)): ring(VF @ Matrix.Translation((0, y_, .
 # prints and small openings of the mask
 def on_mask(x_, z_):
     o = MASK.ray_cast(V((x_, -.4, z_)), V((0, 1, 0))); return o[0], o[1]
+def pocket(name, M, outline, depth):
+    """Cut a pocket with black walls into a finished part."""
+    o = next(q for q in PARTS if q.name == name); M = Matrix(M); n = len(outline); me = bpy.data.meshes.new("Cutter"); me.from_pydata([M @ V((x, y, z)) for z in (-depth, .006) for x, y in outline], [], [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]); me.materials.append(bpy.data.materials["H_Black"]); c = bpy.data.objects.new("Cutter", me); bpy.context.scene.collection.objects.link(c)
+    m = o.modifiers.new("Cut", "BOOLEAN"); m.operation, m.solver, m.material_mode, m.object = "DIFFERENCE", "MANIFOLD", "TRANSFER", c; bpy.context.view_layer.update(); new = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()), preserve_all_data_layers=True, depsgraph=bpy.context.evaluated_depsgraph_get()); o.modifiers.clear(); o.data = new
+    if len(new.vertices) < 100: raise ValueError(f"cutting {name} failed")
+    bpy.data.objects.remove(c)
+
+
 MASK = ground([o for o in PARTS if o.name == "Mask"]); pm = lambda x0, z0: (lambda a, b: (lambda h: h[0] + h[1] * .0004)(on_mask(x0 + a, z0 + b))); star = [[(math.cos(t) * u - math.sin(t) * w_, math.sin(t) * u + math.cos(t) * w_) for u, w_ in ((-.0006, -.0014), (.0080, -.0021), (.0080, .0021), (-.0006, .0014))] for t in [math.pi / 2 + 2 * math.pi * i / 5 for i in range(5)]]
 for i, l in enumerate(star): flat(f"Mask_Star{i}", pm(0, 1.4450), [l], 0, "H_White")
 slabp = round_rect(.0300, .0072, .0005); flat("Mask_Label", pm(0, 1.4322), [slabp], 0, "H_Grey")
 for s in (1, -1):
     h, n, *_ = MASK.ray_cast(*(lambda l_: l_ if s > 0 else [flipx(q) for q in l_])(line("L", 235, 637))); Q = frame(h, n, (0, 0, 1)) @ Matrix.Scale(1.18, 4); ring(Q, [(.0100, -.003, 0), (.0100, .0030, 0), (.0088, .0042, 0), (.0076, .0042, 0), (.0072, .0010, 1), (0, .0010, 1)], ["H_Rubber", "H_Black"], 40, f"Mask_Vent{s}"); ring(Q, [(.0026, .001, 0), (.0026, .0036, 0), (0, .0040, 0)], ["H_Chrome"], 18, f"Mask_VentHub{s}"); [bar(f"Mask_VentArm{s}{i}", np.array([(Q @ V((math.cos(a) * r_, math.sin(a) * r_, .0024)))[:] for r_ in (-.0078, 0, .0078)]), .0008, .0008, n, "H_Rubber", HD, 3., 8, 0) for i, a in enumerate((.6, .6 + math.pi / 2))]
-    for i, (x_, y_) in enumerate(((275, 697), (279, 727), (302, 719))):
-        h, n, *_ = MASK.ray_cast(*(lambda l_: l_ if s > 0 else [flipx(q) for q in l_])(line("L", x_, y_))); Q = frame(h - n * .0008, n, (0, 0, 1)); w_, h_ = ((.0082, .0145), (.0076, .0125), (.0190, .0075))[i]; c_ = .0036 if i < 2 else .0014
-        slab(f"Mask_Hole_Rim{s}{i}", Q, round_rect(w_ + .0024, h_ + .0024, c_ + .0010), .0016, "H_Gun", HD, .0006); slab(f"Mask_Hole{s}{i}", Q, round_rect(w_, h_, c_), .0020, "H_Black", HD, 0)
-        if i == 2: slab(f"Mask_Light{s}", Q, round_rect(.0145, .0044, .0008), .0024, "H_Teal", HD, .0003)
+    for i, (x_, y_) in enumerate(((595, 688), (602, 722), (608, 713)) if s > 0 else ((390, 688), (381, 722), (374, 713))):       # two slots cut right into the rubber, and the framed light at the edge
+        h, n, *_ = MASK.ray_cast(*line("F", x_, y_))
+        if h is None: raise ValueError(f"mask opening {s} {i} misses the mask")
+        Q = frame(h, n, (0, 0, 1)); w_, h_ = ((.0078, .0130), (.0074, .0115), (.0180, .0060))[i]
+        if i < 2: pocket("Mask", Q, round_rect(w_, h_, .0034), .0045)
+        else: Q = Q @ Matrix.Translation((0, 0, -.0008)); slab(f"Mask_Hole_Rim{s}{i}", Q, round_rect(w_ + .0024, h_ + .0024, .0024), .0016, "H_Gun", HD, .0006); slab(f"Mask_Hole{s}{i}", Q, round_rect(w_, h_, .0014), .0020, "H_Black", HD, 0); slab(f"Mask_Light{s}", Q, round_rect(.0145, .0036, .0008), .0024, "H_Teal", HD, .0003)
 P_ = []                                                                                # hood over the valve
 for a in np.linspace(-.05, math.pi + .05, 60):
-    h, n = on_mask(.0500 * math.cos(a), ZV + .0500 * math.sin(a))
+    h, n = on_mask(.0470 * math.cos(a), ZV + .0500 * math.sin(a))
     if h is not None: P_.append((h - n * .0010)[:])
 X = spline(P_, 90)
 for _ in range(30): X[1:-1] = X[1:-1] * .5 + (X[2:] + X[:-2]) * .25
