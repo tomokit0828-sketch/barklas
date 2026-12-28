@@ -87,7 +87,7 @@ function buildHotspots(){
     const d=toThree(D.spots[j]).sub(toThree(D.spots[cur]));
     const dist=d.length(); d.normalize().multiplyScalar(6); d.y=-2.5;
     const el=document.createElement('div'); el.className='hs';
-    el.innerHTML='<b>↑</b><span>'+D.spots[j].name+' '+dist.toFixed(1)+' m</span>';
+    el.innerHTML='<b>'+D.spots[j].id.slice(0,2)+'</b><span>'+D.spots[j].name+'  '+dist.toFixed(1)+' M</span>';
     el.onclick=()=>goSpot(j); el.dir3=d; document.body.appendChild(el); hsEls.push(el);
   }
 }
@@ -179,20 +179,21 @@ addEventListener('resize',drawScale);
 function buildPartBar(){
   const bar=$('#parts'); bar.innerHTML='';
   D.parts.forEach((p,k)=>{ const b=document.createElement('button'); b.textContent=p.name; b.dataset.k=k;
+    b.dataset.n=String(k+1).padStart(2,'0');
     b.onclick=()=>goPart(k); bar.appendChild(b); });
 }
 
 // ---- 説明 ----
 function showInfo(o){
   $('#info').classList.remove('hide');
-  $('#ititle').textContent=o.title||''; $('#ilead').textContent=o.lead||'';
+  $('#ititle').textContent=o.title||''; $('#icode').textContent=o.code||''; $('#ilead').textContent=o.lead||'';
   $('#ispec').innerHTML=(o.spec||[]).map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
   $('#irefs').textContent=o.refs||'';
 }
 $('#infoclose').onclick=()=>$('#info').classList.add('hide');
 function showLog(){                                // 主の日誌
   $('#info').classList.remove('hide');
-  $('#ititle').textContent=D.log.title; $('#ilead').textContent='';
+  $('#ititle').textContent=D.log.title; $('#icode').textContent='LOG / DAY 0001 - 1435'; $('#ilead').textContent='';
   $('#ispec').innerHTML=D.log.entries.map(([a,b])=>`<tr><td>${a}</td><td class="lg">${b}</td></tr>`).join('');
   $('#irefs').textContent='運転開始から数えた日。日付は施設の時計に合わせてある。';
 }
@@ -288,8 +289,19 @@ tick(); setInterval(tick,1000);
 
 // ---- 始める ----
 buildPartBar();
+const BOOT=[['VC-1 CARTRIDGE','600 kWh / 20.7 h'],['BUS','18.0 kW  CONV 0.62'],
+ ['SPC-1000 CHAMBER','8.0E-6 Pa'],['CR-1','ISO 14644-1 CLASS 5  +15 Pa'],
+ ['FFU 18','25,328 m3/h  568 ACH'],['EI-1','37.5 C  32 %RH  DAY 45'],
+ ['AD-3','01 02 CHARGED  03 EMPTY'],['AUTOMATON 01-03','ONLINE'],['KEEPER MELLOW','PRESENT']];
+const boot=document.getElementById('boot');
+for(let i=0;i<BOOT.length;i++){
+  const [a,b]=BOOT[i];
+  boot.innerHTML+=(i?'\n':'')+a.padEnd(22,'.')+' <span class="k">'+b+'</span>';
+  fill.style.width=(8+i*5)+'%';
+  await new Promise(r=>setTimeout(r,105));
+}
 msg.textContent='真空引き';
-await pano(0); fill.style.width='60%';
+await pano(0); fill.style.width='70%';
 await setMode('look');
 fill.style.width='100%';
 load.style.opacity=0; setTimeout(()=>load.style.display='none',420);

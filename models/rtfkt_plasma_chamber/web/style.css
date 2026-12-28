@@ -95,3 +95,99 @@ body[data-mode=walk] #hint{bottom:12px}
 #scalebtn{margin-left:6px}
 body:not([data-mode=part]) #scalebtn{display:none}
 @media(max-width:560px){#scale{display:none}}
+
+
+/* ================================================================
+   RTFKT の語彙に寄せる。黒・白・一色 (#6b53d8 — ラボの紫そのもの)。
+   ラテン文字は総大文字、字間を広く、数字は等幅。仕様書の体裁。
+   ================================================================ */
+:root{--ac:#6b53d8;--ac2:#3b0090;--ink:#e8e8ea;--bg:#0b0b0c;--line:#23232a}
+
+/* 画面全体に走査線と周辺減光。ごく薄く */
+body::after{content:'';position:fixed;inset:0;z-index:20;pointer-events:none;
+  background:repeating-linear-gradient(#0000 0 2px,#00000014 2px 3px),
+             radial-gradient(142% 108% at 50% 50%,#0000 62%,#00000059 100%)}
+
+button{text-transform:uppercase;letter-spacing:.14em;border-radius:0;background:#0f0f12;border-color:var(--line)}
+button:hover{background:#17171c;border-color:#3a3a44}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+
+/* 見出しの錠 */
+#tag b{letter-spacing:.44em;font-size:11px}
+#tag i{letter-spacing:.2em;opacity:.38}
+#tag::before{content:'';display:inline-block;width:3px;height:11px;background:var(--ac);
+  margin-right:10px;vertical-align:-1px}
+#here{text-transform:uppercase;letter-spacing:.2em;font-size:10.5px;opacity:.7}
+
+/* 隅の括弧 (技術図面の体裁) */
+#info,#map{position:fixed;background:#0c0c0ff2;border:1px solid var(--line);border-radius:0}
+#info::before,#info::after,#map::before,#map::after{content:'';position:absolute;width:9px;height:9px;
+  border:1px solid var(--ac);pointer-events:none}
+#info::before,#map::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+#info::after,#map::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+
+#info h2{text-transform:none;letter-spacing:.12em;font-size:12.5px;padding-bottom:9px;
+  border-bottom:1px solid var(--line);margin-bottom:11px}
+#info td:first-child{letter-spacing:.1em;opacity:.46;font-size:10px}
+#info td:last-child{font-variant-numeric:tabular-nums}
+#info td{border-bottom:1px solid #1a1a20}
+#irefs{opacity:.38;letter-spacing:.02em}
+
+/* 地点の印 — 丸ではなく角括弧の照準 */
+.hs b{width:26px;height:26px;border-radius:0;border:1px solid #ffffff55;line-height:24px;font-size:11px;
+  background:#0b0b0c66;position:relative}
+.hs:hover b{background:var(--ac);border-color:var(--ac);color:#fff}
+.hs span{letter-spacing:.14em;text-transform:uppercase;font-size:9px;opacity:.78;font-variant-numeric:tabular-nums}
+
+/* 図面 */
+#map .dot{fill:#55555f}
+#map .dot:hover,#map .dot.on{fill:var(--ac)}
+#map .you{stroke:var(--ink)}
+
+/* 品目の帯 — 通し番号を振る */
+#parts{gap:0;border-top:1px solid var(--line);background:#0a0a0cf2;padding:0}
+#parts button{border:0;border-right:1px solid var(--line);padding:11px 14px;background:#0a0a0c;font-size:10px}
+#parts button::before{content:attr(data-n);color:var(--ac);margin-right:8px;font-variant-numeric:tabular-nums}
+#parts button.on::before{color:#fff}
+
+/* 常時表示の計器 */
+#state{letter-spacing:.14em;text-transform:uppercase;opacity:.6;font-variant-numeric:tabular-nums}
+#state b{color:var(--ac);font-weight:400}
+#hint{letter-spacing:.1em;opacity:.34}
+
+/* 起動 */
+#load{gap:0;justify-content:center}
+#brand b{letter-spacing:.56em;font-size:22px;font-weight:500;text-indent:.56em}
+#brand i{letter-spacing:.34em;opacity:.34;margin-top:7px}
+#boot{width:min(430px,82vw);margin:4px 0 20px;font-size:9.5px;line-height:2.05;letter-spacing:.1em;
+  text-transform:uppercase;opacity:.5;font-variant-numeric:tabular-nums;white-space:pre}
+#boot .k{color:var(--ac);opacity:.95}
+#track{width:min(430px,82vw);background:#1c1c22}
+#fill{background:var(--ac)}
+#load p{letter-spacing:.34em;text-transform:uppercase;font-size:10px;opacity:.55;margin-top:14px}
+#sub{letter-spacing:.44em;opacity:.26;margin-top:26px}
+
+/* 扉 */
+#gate b{letter-spacing:.46em;font-size:12px}
+#gate b::after{content:'';display:block;width:34px;height:1px;background:var(--ac);margin:14px auto 0}
+#gate i{letter-spacing:.2em;text-transform:uppercase}
+
+#scale{opacity:.7}
+
+/* 下左の計器と手引き */
+#state{bottom:78px;max-width:52ch;font-size:9.5px;line-height:1.72}
+#hint{bottom:14px;max-width:52ch;font-size:9.5px;line-height:1.7}
+body[data-mode=part] #hint{bottom:58px}
+@media(max-width:560px){#state{bottom:126px}}
+
+#parts button.on{background:#14101f;color:#fff;box-shadow:inset 0 2px 0 var(--ac)}
+#parts button.on::before{color:var(--ac)}
+#modes button{min-width:76px;text-align:center}
+
+#icode{font-size:9px;letter-spacing:.2em;color:var(--ac);opacity:.9;margin:-6px 0 11px;text-transform:uppercase}
+#icode:empty{display:none}
+#info h2{border-bottom:0;padding-bottom:4px;margin-bottom:7px}
+#info{padding-top:15px;border-top:2px solid var(--ac)}
+#hint,#state{text-shadow:0 0 5px #000,0 0 12px #000}
+.hs b{font-variant-numeric:tabular-nums;letter-spacing:.04em;color:var(--ac);border-color:var(--ac)}
+.hs:hover b{color:#fff}
