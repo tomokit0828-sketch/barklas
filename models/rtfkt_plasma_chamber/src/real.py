@@ -225,6 +225,11 @@ def hall(cP):
     p=Part('Hall_floor_marking',cP); p.add(ring(1880,1940,0,1.2,160,0),'h_tape',T(0,300,0)); p.done()
     mat('h_logo','#4b4c50',0,.7); g=G(MATS['h_logo'][0]); F=g.noise(14,9,.75); g.o(Alpha=g.rng(F,.30,.36,.35,.97)); kit.FONT=kit.FONT_LOGO=kit.font()
     p=Part('Hall_wall_logo',cP); logo(p,1050,'h_logo',lambda u,v,h:Vector((X0+1+h,u-1050,2180+v)),-.3,.6); p.done()
+    from process import WEST as _W                                   # 施設名。ロゴの下、西壁に
+    p=Part('Hall_wall_name',cP)
+    kit.text(p,'PERPETUUS',150,'h_logo',T(X0+2,-1050,1560)@_W)
+    kit.text(p,'FACILITY 07   CONTINUOUS OPERATION',46,'h_logo',T(X0+2,-1050,1430)@_W)
+    p.done()
     import process; process.lab(cP,X0,X1,Y0,Y1,H0)
 
 def post(path,seed=1,bloom=.10,grain=.0055):
