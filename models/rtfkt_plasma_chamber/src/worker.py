@@ -78,6 +78,17 @@ def _clone(objs):
                 for c in b.constraints:
                     if getattr(c,'target',None) in m: c.target=m[c.target]
     return [m[o] for o in objs]
+def _badge(coll,g,i):
+    """背の番号板。三体は主の無人機なので、機材と同じ流儀で番号を背負う。
+       素材は局所 -Y を向いて立っているので、背は +Y 側"""
+    from kit import Part,box,text,T
+    from process import SOUTH
+    p=Part(f'Worker{i}_tag',coll)
+    p.add(box(210,6,70,1),'sign',T(0,172,1378))
+    text(p,f'AUTOMATON {i:02d}',32,'mk_k',T(0,176,1378)@SOUTH)
+    o=p.done(); o.parent=g; o.matrix_parent_inverse=Matrix()
+    return o
+
 def install(coll,spots=None):
     """三人を置く。足元を床に合わせ、指定の向きに回す"""
     if not os.path.exists(SRC): print('worker: 素材なし'); return
@@ -100,6 +111,7 @@ def install(coll,spots=None):
         z=_foot(objs,bpy.context.evaluated_depsgraph_get())
         if z<1e8: g.matrix_world=Matrix.Translation((0,0,-z))@g.matrix_world
         for o in objs: o.name=f'Worker{i+1}_{o.name}'
+        _badge(coll,g,i+1)
         bpy.context.view_layer.update()
         print(f'worker {i+1}: {act} ({x},{y}) 足元補正 {-z:+.3f} 物体 {len(objs)}')
 

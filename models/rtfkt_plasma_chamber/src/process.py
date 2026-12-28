@@ -84,7 +84,7 @@ def dressing(cP,X0):
     P_.done(); import props; props.desk(cP,T(1850,-8280,729)@R(183))      # 検査机の小物: 放射温度計・光学ノード
 WEST=R(90)@R(90,'X'); SOUTH=R(180)@R(90,'X'); NORTH=R(90,'X')
 def lab(cP,X0,X1,Y0,Y1,H0):
-    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); import vial as _VL; _VL.COLL=cP; dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); import stations; stations.install(cP,X0,X1,Y0,Y1,H0); import gear; gear.install(cP,X0,X1,Y0,Y1,H0); import vial; vial.install(cP,X0,X1,Y0,Y1,H0); import charge; charge.install(cP,X0,X1,Y0,Y1,H0); import console; console.install(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
+    global CP; CP=cP; materials(); kit.FONT=kit.FONT_LOGO=kit.font(); import vial as _VL; _VL.COLL=cP; dressing(cP,X0); import lab as L_; L_.equip(cP,X0,X1,Y0,Y1,H0); import stations; stations.install(cP,X0,X1,Y0,Y1,H0); import gear; gear.install(cP,X0,X1,Y0,Y1,H0); import vial; vial.install(cP,X0,X1,Y0,Y1,H0); import charge; charge.install(cP,X0,X1,Y0,Y1,H0); import dock; dock.install(cP,X0,X1,Y0,Y1,H0); import keeper; keeper.install(cP); import console; console.install(cP,X0,X1,Y0,Y1,H0); kit.FONT=kit.FONT_LOGO=pen=kit.font(); r=random.Random(9)
     def hand(p,s,h,m,M,x=0,y=0):      # 手書き: 行ごとに少し傾く。左揃え
         v,f=textpoly(s,h*.62,pen); x0=min(q.x for q in v); p.add(([q+Vector((-x0,0,0)) for q in v],f),m,M@T(x,y,.8)@R(r.uniform(-1.2,1.2)))
     # 巻取機
