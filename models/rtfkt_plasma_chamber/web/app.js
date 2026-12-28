@@ -64,9 +64,17 @@ function pano(i){
 let cur=0;
 const panoScene=new THREE.Scene();
 const hsEls=[];
+async function passGate(g){                       // 扉。通るのに手間がかかることを見せる
+  const el=document.getElementById('gate');
+  el.innerHTML='<b>'+g.title+'</b>'+g.lines.map(x=>'<i>'+x+'</i>').join('');
+  el.classList.add('on'); await new Promise(r=>setTimeout(r,g.sec||2000));
+  el.classList.remove('on'); await new Promise(r=>setTimeout(r,320));
+}
 async function goSpot(i,quiet){
   const t=await pano(i);
-  if(!quiet){ fade.style.opacity=1; await new Promise(r=>setTimeout(r,200)); }
+  const g=D.spots[i].gate;
+  if(!quiet&&g&&i!==cur){ fade.style.opacity=1; await new Promise(r=>setTimeout(r,200)); await passGate(g); }
+  else if(!quiet){ fade.style.opacity=1; await new Promise(r=>setTimeout(r,200)); }
   cur=i; panoScene.background=t; here.textContent=D.spots[i].name;
   if(D.spots[i].info) showInfo(D.spots[i].info);
   buildHotspots(); drawMap(); fade.style.opacity=0;
@@ -141,7 +149,33 @@ async function goPart(k){
   }
   showFrame();
   for(const b of document.querySelectorAll('#parts button')) b.classList.toggle('on',+b.dataset.k===k);
+  drawScale();
 }
+// ---- 実寸の目安 ----
+let scaleOn=false;
+function drawScale(){
+  const el=document.getElementById('scale');
+  if(!scaleOn||mode!=='part'||!part||!part.px_per_m){ el.innerHTML=''; el.classList.add('hide'); return; }
+  el.classList.remove('hide');
+  const k=Math.min(innerWidth,innerHeight)/(D.render?D.render.px:900);   // 絵は contain で出しているので短辺で決まる
+  const m=part.px_per_m*k;                                               // 画面上の 1 m
+  const h=1.70*m, w=0.46*m, y0=innerHeight-56;
+  const man=`M${w*.5},0 c${w*.13},0 ${w*.13},${h*.105} 0,${h*.105} c-${w*.13},0 -${w*.13},-${h*.105} 0,-${h*.105} Z`;
+  el.innerHTML=`<svg width="${w*2.6}" height="${h+48}" viewBox="0 0 ${w*2.6} ${h+48}">
+    <g transform="translate(${w*0.1},24)" fill="#8d8d96">
+      <ellipse cx="${w*.5}" cy="${h*.055}" rx="${w*.115}" ry="${h*.052}"/>
+      <path d="M${w*.5-w*.21},${h*.115} h${w*.42} l${w*.05},${h*.33} h-${w*.11} l-${w*.02},${h*.5} h-${w*.1} l-${w*.04},-${h*.33}
+               l-${w*.04},${h*.33} h-${w*.1} l-${w*.02},-${h*.5} h-${w*.11} Z"/>
+    </g>
+    <g transform="translate(${w*1.5},24)" stroke="#8d8d96" stroke-width="1" fill="none">
+      <line x1="0" y1="0" x2="0" y2="${m}"/><line x1="-5" y1="0" x2="5" y2="0"/><line x1="-5" y1="${m}" x2="5" y2="${m}"/>
+    </g>
+    <text x="${w*1.5+10}" y="${24+m*.5}" fill="#8d8d96" font-size="10" dominant-baseline="middle">1 m</text>
+    <text x="0" y="${h+42}" fill="#8d8d96" font-size="9.5">身長 1.70 m／被写体の中心の奥行きでの比較</text>
+  </svg>`;
+  el.style.bottom='56px';
+}
+addEventListener('resize',drawScale);
 function buildPartBar(){
   const bar=$('#parts'); bar.innerHTML='';
   D.parts.forEach((p,k)=>{ const b=document.createElement('button'); b.textContent=p.name; b.dataset.k=k;
@@ -156,6 +190,14 @@ function showInfo(o){
   $('#irefs').textContent=o.refs||'';
 }
 $('#infoclose').onclick=()=>$('#info').classList.add('hide');
+function showLog(){                                // 主の日誌
+  $('#info').classList.remove('hide');
+  $('#ititle').textContent=D.log.title; $('#ilead').textContent='';
+  $('#ispec').innerHTML=D.log.entries.map(([a,b])=>`<tr><td>${a}</td><td class="lg">${b}</td></tr>`).join('');
+  $('#irefs').textContent='運転開始から数えた日。日付は施設の時計に合わせてある。';
+}
+$('#logbtn').onclick=showLog;
+$('#scalebtn').onclick=()=>{ scaleOn=!scaleOn; $('#scalebtn').classList.toggle('on',scaleOn); drawScale(); };
 
 // ---- 図面 ----
 function drawMap(){
@@ -185,6 +227,7 @@ const HINT={
 async function setMode(m){
   if(m===mode&&m!=='look') return;
   mode=m; hint.innerHTML=HINT[m]; document.body.dataset.mode=m;
+  renderer.domElement.style.display=(m==='part')?'none':'block';   // three が画布に display を直書きするので打ち消す
   for(const b of document.querySelectorAll('#modes button')) b.classList.toggle('on',b.dataset.mode===m);
   $('#parts').classList.toggle('hide',m!=='part');
   imgs.forEach(i=>i.style.display='none');
@@ -201,7 +244,7 @@ async function setMode(m){
     scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b0b0c);
     if(!part) await goPart(0); else { imgs.forEach((im,i)=>im.style.display=(i===pf)?'block':'none'); here.textContent=part.name; }
   }
-  buildHotspots(); drawMap();
+  buildHotspots(); drawMap(); drawScale();
 }
 for(const b of document.querySelectorAll('#modes button')) b.onclick=()=>setMode(b.dataset.mode);
 

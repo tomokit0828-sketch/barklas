@@ -71,7 +71,27 @@ button.on{background:#e8e8ea;color:#0b0b0c;border-color:#e8e8ea}
 /* 様式ごとの出し分け */
 body[data-mode=part] #map,body[data-mode=part] #state{display:none}
 body[data-mode=part] #stage{background:#0b0b0c}
+body[data-mode=part] #stage canvas{display:none}
 body[data-mode=walk] #hint{bottom:12px}
 #hint{max-width:40ch}
 #state{max-width:40ch}
 #irefs{font-size:9.5px;line-height:1.9;opacity:.45;margin-top:10px;border-top:1px solid #22222a;padding-top:8px}
+
+/* 扉 */
+#gate{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:#07070a;opacity:0;pointer-events:none;transition:opacity .3s;text-align:center}
+#gate.on{opacity:1}
+#gate b{font-size:13px;letter-spacing:.34em;font-weight:500;margin-bottom:18px}
+#gate i{display:block;font-style:normal;font-size:10px;letter-spacing:.16em;opacity:.42;line-height:2.2}
+/* 日誌 */
+#logbtn,#scalebtn{pointer-events:auto}
+#logbtn{margin-left:10px}
+#info td.lg{text-align:left;opacity:.8;line-height:1.95;padding:6px 0 6px 12px}
+#info td:first-child{white-space:nowrap;letter-spacing:.1em}
+
+/* 実寸の目安 */
+#scale{position:fixed;right:18px;bottom:56px;text-align:right;z-index:4;pointer-events:none;opacity:.85}
+#scale.hide{display:none}
+#scalebtn{margin-left:6px}
+body:not([data-mode=part]) #scalebtn{display:none}
+@media(max-width:560px){#scale{display:none}}

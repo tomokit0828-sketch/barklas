@@ -21,3 +21,13 @@ Blender は Z 上向き、glTF は Y 上向きで書き出す (`export_yup=True`
 - gltf-transform の `simplify --ratio 0.005` は使わない (容量はほとんど変わらないのに形が壊れる)
 - 動作つきの glTF 書き出しは一時間かかっても終わらない。`export_animations=False` で出す
 - 全天球は一枚を縦の短冊に割り、短冊ごとに別過程で焼く (記憶容量 15 GB のため)
+
+## 実寸の目安
+`radii.py` が `pano_src.blend` を開いて、回転撮影の画枠から
+「被写体の中心の奥行きで 1 m が何画素か」を出し `radii.json` に書く。
+part1.py と同じ式 (レンズ 56 mm、センサ 36 mm、900 画素、距離 = 0.95·rad/tan19° と高さ 0.40·rad) を使う。
+tour.json の各品目の `px_per_m` がそれ。ページ側は短辺 / 900 を掛けて画面上の 1 m にする。
+
+## 扉
+`tour.json` の地点に `gate` があると、その地点へ移るとき暗転して掲示を出す。
+無菌室 CR-1 の中は前室からしか線を張っていない。

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PERPETUUS — FACILITY 07</title>
-<meta name="claude:search" content="An explorable virtual research laboratory in the RTFKT universe, built in Blender. Three modes in one page: walk through a real-time 3D model, look around path-traced 360 panoramas shot at twelve standpoints, and spin individual machines rendered at full quality. Each machine carries its purpose, back-calculated engineering figures and cited papers. Dark monochrome interface with Japanese labels; similar to a virtual showroom or a museum walkthrough.">
+<meta name="claude:search" content="An explorable virtual research laboratory in the RTFKT universe, built in Blender. Three modes in one page: walk through a real-time 3D model, look around path-traced 360 panoramas shot at fourteen standpoints, and spin individual machines rendered at full quality, with exploded views and a to-scale human figure for size. Each machine carries its purpose, back-calculated engineering figures and cited papers, and the keeper keeps a dated log. Dark monochrome interface with Japanese labels; similar to a virtual showroom or a museum walkthrough.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,6 +14,7 @@
   <p id="sub">RTFKT INDUSTRY</p>
 </div>
 <div id="fade"></div>
+<div id="gate"></div>
 
 <header id="top">
   <span id="tag"><b>PERPETUUS</b><i>FACILITY 07 / KEEPER MELLOW</i></span>
@@ -22,6 +23,8 @@
     <button data-mode="look" class="on">見回す</button>
     <button data-mode="part">物を見る</button>
   </nav>
+  <button id="logbtn">日誌</button>
+  <button id="scalebtn">実寸</button>
   <span id="here"></span>
 </header>
 
@@ -39,6 +42,7 @@
 <div id="hint"></div>
 <div id="map"></div>
 <div id="parts" class="hide"></div>
+<div id="scale" class="hide"></div>
 
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js",
