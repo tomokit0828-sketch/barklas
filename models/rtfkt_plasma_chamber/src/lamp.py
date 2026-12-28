@@ -25,7 +25,8 @@ def install(coll,spots,name='Lava_lamp'):
     src=_load()
     if src is None: return None
     g=bpy.data.collections.new('Lamps'); coll.children.link(g)
-    src.hide_render=True; g.children.link(src)                 # 元データは描画しない
+    # 元データのコレクションは場面に繋がない。繋いだ上で hide_render を立てると
+    # インスタンスまで描画されなくなる。繋がないままでもインスタンスからは参照できる
     bpy.context.view_layer.update()
     out=[]
     for i,(x,y,rot) in enumerate(spots):
