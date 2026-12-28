@@ -145,4 +145,10 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     p.done()
     import dogwalk as _DW                                  # 点検ロボット: 工程の順路を見回る
     _DW.install(cP,[(2.8,-2.4,0),(2.8,-.9,0),(.6,-2.0,0),(-1.8,-2.5,0),(-3.0,-4.4,0),(-.8,-3.4,0),(1.8,-3.0,0)])
+    import incubator as _IN                                # 孵卵器 EI-1 と、その中の卵
+    _IN.install(cP,T(6750,-2200,0))
+    _IN.egg(cP,(6.75,-2.20,1.14))
+    import lamp as _LP                                     # 溶岩ランプ (利用者提供の素材。LAMP 未設定なら何もしない)
+    _LP.install(cP,[(5.45,-.75,20),(6.85,-8.35,-35),(7.80,-1.40,15),(1.60,-8.30,70),(-3.60,3.00,-20)])
+    import cockpit as _CK; _CK.place(cP)                  # 操作席 (利用者提供の素材。CHAIR 未設定なら何もしない)
     import gear as _GF; _GF.finish_all()      # 仕上げ: 全材質に細かい凹凸と粗さのムラ
