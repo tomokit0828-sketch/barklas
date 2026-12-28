@@ -549,13 +549,27 @@ for j in range(n_ + 1):
     u = j / n_; z_ = 1.312 + (1.388 - 1.312) * u; c_ = V((0, -.017 - .003 * u, z_)); k_ = .0425 + .0030 * (abs(math.cos(u * math.pi * 7)) ** .7 * 2 - 1); rows += [c_ + V((math.cos(2 * math.pi * i / L_) * k_, math.sin(2 * math.pi * i / L_) * k_ * .86, 0)) for i in range(L_)]
 part("Neck_Bellows", rows, [(j * L_ + i, j * L_ + (i + 1) % L_, (j + 1) * L_ + (i + 1) % L_, (j + 1) * L_ + i) for j in range(n_) for i in range(L_)], "H_Rubber", "neck", None, 80)
 # ---- size: modelled at the size that would fit over a head; as the head itself it is smaller and stands a little higher, clear of the collar.  The bellows narrow and stretch to meet it
+# prints face away from what they are printed on (a letter turned round would be baked black)
+FLAT = [o for o in PARTS if any(m and m.name.startswith("H_White") for m in o.data.materials) and o.name.startswith(("Canister_Text", "Aerial_", "Mask_Star", "Mask_Label"))]; turned = 0
+q_, f_ = [], []
+for o in PARTS:
+    if o not in FLAT: k_ = len(q_); q_ += [o.matrix_world @ v.co for v in o.data.vertices]; f_ += [[k_ + i for i in p.vertices] for p in o.data.polygons]
+under = BVHTree.FromPolygons(q_, f_)
+for o in FLAT:
+    M_ = o.matrix_world; flip_ = []
+    for p in o.data.polygons:
+        c_, n_ = M_ @ p.center, (M_.to_3x3() @ p.normal).normalized(); u_ = under.find_nearest(c_)[0]
+        if (c_ - u_).dot(n_) < 0: flip_.append(p.index)
+    if flip_: b_ = bmesh.new(); b_.from_mesh(o.data); b_.faces.ensure_lookup_table(); bmesh.ops.reverse_faces(b_, faces=[b_.faces[i] for i in flip_]); b_.to_mesh(o.data); b_.free(); turned += len(flip_)
+print("PRINTS", len(FLAT), "faces turned", turned)
 SIZE, LIFT = float(os.environ.get("SIZE", .66)), float(os.environ.get("LIFT", .034))
 for o in PARTS:
     P_ = np.array([o.matrix_world @ v.co for v in o.data.vertices]); I_ = o.matrix_world.inverted()
     if SIZE != 1:          # worn: the right tab stands clear of the suit's neck ring, the cords hang in front of the chest
         if o.name == "Tab_R": P_[:, 2] += .050
         if o.name == "Fin_L": P_[:, 2] += .012; P_[:, 0] += .006
-        if o.name in ("Cord0", "Cord1"): w_ = np.clip((1.345 - P_[:, 2]) / .09, 0, 1); P_[:, 1] -= .075 * w_ * w_ * (3 - 2 * w_) * np.clip((P_[:, 1] + .20) / .06, 0, 1)
+        if o.name == "Cord0":          # hangs clear of the collar: swept forward below, the change spread evenly along the cord so that it never turns a corner
+            k_ = np.minimum(np.arange(len(P_)) // 10, (len(P_) - 1) // 10); C_ = np.array([P_[k_ == a].mean(0) for a in range(k_[-1] + 1)]); w_ = np.clip((1.345 - C_[:, 2]) / .09, 0, 1); d_ = .080 * w_ * w_ * (3 - 2 * w_) * np.clip((C_[:, 1] + .22) / .09, 0, 1); G_ = np.exp(-.5 * (np.arange(-30, 31) / 9.) ** 2); d_ = np.convolve(np.pad(d_, 30), G_ / G_.sum(), "valid"); P_[:, 1] -= d_[k_]
     if o["bone"] == "head": P_ = NC + (P_ - NC) * SIZE + np.array((0, 0, LIFT))
     else: u = np.clip((P_[:, 2] - 1.325) / .060, 0, 1); u = u * u * (3 - 2 * u); P_[:, :2] = NC[:2] + (P_[:, :2] - NC[:2]) * (1 - (1 - SIZE) * u)[:, None]; P_[:, 2] += LIFT * u
     if SIZE != 1 and o.name == "Neck_Bellows": u = np.clip((P_[:, 2] - 1.360) / .030, 0, 1); u = 1 - u * u * (3 - 2 * u); P_[:, :2] = NC[:2] + (P_[:, :2] - NC[:2]) * (1 - .38 * u)[:, None]; P_[:, 1] += .006 * u          # slips into the neck ring of the suit
