@@ -29,4 +29,7 @@ for o in bpy.data.objects:
     for m in o.modifiers:
         if m.type == "ARMATURE": m.show_viewport = False
 for t in arm.animation_data.nla_tracks: t.mute = False
+for m in bpy.data.materials:          # glTF has no weight for sheen and the exporter drops it: put it into the colour, or black rubber turns grey
+    for n in (m.node_tree.nodes if m.node_tree else ()):
+        if n.type == "BSDF_PRINCIPLED" and n.inputs["Sheen Weight"].default_value > 0: w = n.inputs["Sheen Weight"].default_value; n.inputs["Sheen Tint"].default_value = (w, w, w, 1)
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(sys.argv[3]), export_format="GLB", export_image_format="JPEG", export_image_quality=88, export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True); print("GLB", round(os.path.getsize(sys.argv[3]) / 1e6, 1), "MB")
