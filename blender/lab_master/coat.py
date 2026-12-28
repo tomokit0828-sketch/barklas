@@ -50,7 +50,7 @@ win = pt.resample(EB["window"], 90); strip("Window_Binding", [("back", 1, win), 
 
 # ---- stand collar
 nb, nf = pt.resample(EB["neck"], 22), pt.resample(EF["roll"][::-1], 26)[1:]; nf = nf[nf[:, 0] > .55]; half = [("back", *q) for q in nb] + [("front", *q) for q in nf]; K = len(half); order = [(-1, i) for i in range(K - 1, 0, -1)] + [(1, i) for i in range(K)]; NS, kk = 12, 2 * K - 1
-u_ = np.array([abs(i) / (K - 1) for _, i in order]); base = [surf(half[i][0], sd, [half[i][1:]]) for sd, i in order]; tall = np.interp(u_, (0, .45, .9, 1), (4.1, 3.4, 3.5, 3.2)) / 100; sh = {}
+u_ = np.array([abs(i) / (K - 1) for _, i in order]); base = [surf(half[i][0], sd, [half[i][1:]]) for sd, i in order]; tall = np.interp(u_, (0, .45, .9, 1), (1.1, 1.0, 1.4, 1.6)) / 100; sh = {}
 for s in SHAPES:
     B0 = np.array([b[s][0] for b in base])
     for _ in range(10): B0[1:-1] = B0[1:-1] * .5 + (B0[2:] + B0[:-2]) * .25
