@@ -486,6 +486,7 @@ for o in PARTS:
         if o.name in ("Cord0", "Cord1"): w_ = np.clip((1.345 - P_[:, 2]) / .09, 0, 1); P_[:, 1] -= .075 * w_ * w_ * (3 - 2 * w_) * np.clip((P_[:, 1] + .20) / .06, 0, 1)
     if o["bone"] == "head": P_ = NC + (P_ - NC) * SIZE + np.array((0, 0, LIFT))
     else: u = np.clip((P_[:, 2] - 1.325) / .060, 0, 1); u = u * u * (3 - 2 * u); P_[:, :2] = NC[:2] + (P_[:, :2] - NC[:2]) * (1 - (1 - SIZE) * u)[:, None]; P_[:, 2] += LIFT * u
+    if SIZE != 1 and o.name == "Neck_Bellows": u = np.clip((P_[:, 2] - 1.360) / .030, 0, 1); u = 1 - u * u * (3 - 2 * u); P_[:, :2] = NC[:2] + (P_[:, :2] - NC[:2]) * (1 - .38 * u)[:, None]; P_[:, 1] += .006 * u          # slips into the neck ring of the suit
     for v, q in zip(o.data.vertices, P_): v.co = I_ @ V(q)
     o.data.update()
 bpy.ops.outliner.orphans_purge(do_recursive=True)
