@@ -5,6 +5,14 @@
   一人ずつ別の作業の姿を作る。骨組みは空の親に吊り、置き場所は親の側で与える。
   置き場所はいずれも機械の操作側で、通路と点検ロボットの経路を塞がない位置を選んである。
 
+  歩かせ方 (walk() 以下)
+    骨を正弦で振って歩容を作り、接地している足が床に対して止まるように胴の速度を逆算する。
+    犬 (dogwalk.py) と同じ考え方で、素材に歩容が無い分だけ歩容そのものも作っている。
+    歩調は 1.75 歩/秒 (105 歩/分。成人のふつうの歩調) とし、一周期 = 2 歩。
+    膝は遊脚のときだけ曲げる (立脚で曲げると脚が縮んで歩幅が出ない)。
+    一周期の歩幅は「接地中に足が胴に対して後ろへ送られる量」の 2 倍を測って決めるので、
+    足は床の上で滑らない。立ち寄り先では歩容を止め、作業の姿勢へ移る。
+
 単位 m (読み込んだ素材のまま。背丈は兜の天で 1.64 m、空中線の先で 2.0 m)"""
 import bpy,math,os
 from mathutils import Vector,Matrix
@@ -94,3 +102,129 @@ def install(coll,spots=None):
         for o in objs: o.name=f'Worker{i+1}_{o.name}'
         bpy.context.view_layer.update()
         print(f'worker {i+1}: {act} ({x},{y}) 足元補正 {-z:+.3f} 物体 {len(objs)}')
+
+# ---- 自動で歩き回らせる ----------------------------------------------------
+CADENCE=1.75                                   # 歩/秒 (105 歩/分)
+SWING={'lThighBend':(-24,0),'rThighBend':(-24,math.pi),'lShin':(52,-.75*math.pi),'rShin':(52,.25*math.pi),
+       'lFoot':(-9,.4),'rFoot':(-9,math.pi+.4),
+       'lShldrBend':(17,math.pi),'rShldrBend':(17,0),'lForearmBend':(-12,math.pi),'rForearmBend':(-12,0)}
+def _swing(arm,th):
+    """位相 th の歩容を骨に入れる。腕は脚と逆位相で振る"""
+    for n,(amp,ph) in SWING.items():
+        b=arm.pose.bones.get(n)
+        if not b: continue
+        b.rotation_mode='XYZ'
+        v=amp*math.cos(th+ph)
+        if n.endswith('Shin'): v=max(0.,amp*math.sin(th+ph))        # 膝は曲がる側にだけ
+        if n.endswith('ForearmBend'): v=-22+v
+        b.rotation_euler=(math.radians(v),0,0)
+    for n,a in (('abdomenLower',4),('chestUpper',0),('neckLower',2)):
+        b=arm.pose.bones.get(n)
+        if b: b.rotation_mode='XYZ'; b.rotation_euler=(math.radians(a),0,0)
+def _table(arm,g,n):
+    """一周期を n 等分し、胴から見た両足の位置を測って表にする"""
+    T=[]
+    for k in range(n):
+        _swing(arm,2*math.pi*k/n); bpy.context.view_layer.update()
+        dg=bpy.context.evaluated_depsgraph_get(); e=arm.evaluated_get(dg)
+        M=g.matrix_world.inverted()
+        q={s:M@(e.matrix_world@e.pose.bones[s+'Foot'].tail) for s in('l','r')}
+        T.append({s:(q[s].y,q[s].z) for s in q})                     # 正面 -Y なので y が後ろ向き
+    return T
+def _advance(T):
+    """接地している足が床の上で止まるように、1 コマの胴の進みを表から出す"""
+    n=len(T); out=[]
+    for k in range(n):
+        a,b=T[k-1],T[k]
+        s='l' if b['l'][1]<b['r'][1] else 'r'                        # 低い方を接地と見なす
+        sp='l' if a['l'][1]<a['r'][1] else 'r'
+        d=(b[s][0]-a[s][0]) if s==sp else None                       # 足が後ろへ送られた分だけ胴が進む
+        out.append(d)
+    m=[d for d in out if d is not None and d>0]
+    av=sum(m)/len(m) if m else .02
+    return [av if (d is None or d<=0) else d for d in out]
+def _settle(coll,i,g,fps):
+    """何コマか測って、一番沈むところで靴の底が床に来るよう高さをそろえる"""
+    sc=bpy.context.scene; ms=[o for o in bpy.data.objects if o.name.startswith(f'Worker{i}_') and o.type=='MESH'
+                              and not any(k in o.name for k in SKIP)]
+    ad=g.animation_data
+    if not ad or not ad.action: return
+    fs=[k.co[0] for fc in _fcs(ad.action) for k in fc.keyframe_points]
+    if not fs: return
+    f0,f1=int(min(fs)),int(max(fs)); z=1e9
+    for t in range(12):
+        sc.frame_set(int(f0+(f1-f0)*t/11)); bpy.context.view_layer.update()
+        dg=bpy.context.evaluated_depsgraph_get()
+        for o in ms:
+            e=o.evaluated_get(dg)
+            for q in e.bound_box: z=min(z,(e.matrix_world@Vector(q)).z)
+    sc.frame_set(1)
+    if z>1e8 or abs(z)<1e-4: return
+    for fc in _fcs(g.animation_data.action):
+        if fc.data_path=='location' and fc.array_index==2:
+            for k in fc.keyframe_points: k.co[1]-=z; k.handle_left[1]-=z; k.handle_right[1]-=z
+    print(f'worker {i}: 床合わせ {-z:+.3f} m')
+def _fcs(A):
+    if hasattr(A,'fcurves'): return list(A.fcurves)
+    F=[]
+    for L in A.layers:
+        for st in L.strips:
+            for cb in st.channelbags: F+=list(cb.fcurves)
+    return F
+def walk(coll,i,pts,stay=(),fps=None,loop=True):
+    """i 番目の作業員を pts (m) に沿って歩かせる。stay=((点の番号, 止まるコマ数, 姿勢), ...)"""
+    import dogwalk as DW
+    fps=fps or bpy.context.scene.render.fps                          # 場面の毎秒コマ数に合わせる
+    g=bpy.data.objects.get(f'Worker{i}')
+    arm=next((o for o in bpy.data.objects if o.name.startswith(f'Worker{i}_') and o.type=='ARMATURE'),None)
+    if not g or not arm: print('worker: 居ない',i); return None
+    arm.animation_data_clear()
+    nc=max(6,int(round(fps*2/CADENCE)))                              # 一周期のコマ数 (2 歩)
+    T=_table(arm,g,nc); A=_advance(T)
+    L1=sum(A)                                                        # 一周期で進む距離 = 一周期の歩幅
+    Q=DW.route(list(pts)+([pts[0]] if loop else []),r=.6)
+    seg=[(Q[k+1]-Q[k]).length for k in range(len(Q)-1)]; L=sum(seg)
+    SD={}                                                            # 立ち寄りは元の点の番号で受け、丸めた道の近い点に割り付ける
+    for a_,b_,c_ in stay:
+        tgt=Vector((pts[int(a_)][0],pts[int(a_)][1],0))
+        SD[min(range(len(Q)),key=lambda j:(Q[j]-tgt).length)]=(int(b_),c_)
+    ad=arm.animation_data_create(); act=bpy.data.actions.new(f'Worker{i}_walk'); ad.action=act
+    try: ad.action_slot=act.slots.new(id_type='OBJECT',name=arm.name) if not act.slots else act.slots[0]
+    except Exception: pass
+    g.rotation_mode='XYZ'
+    bones=sorted(set(list(SWING)+['abdomenLower','chestUpper','neckLower']+[k for p in POSE.values() for k in p]))
+    def key(f):
+        for n in bones:
+            b=arm.pose.bones.get(n)
+            if b: b.keyframe_insert('rotation_euler',frame=f)
+        g.keyframe_insert('location',frame=f); g.keyframe_insert('rotation_euler',frame=f)
+    def at(s):
+        s=min(max(s,0),L); k=0
+        while k<len(seg)-1 and s>seg[k]: s-=seg[k]; k+=1
+        d=Q[k+1]-Q[k]; t=s/seg[k] if seg[k]>1e-9 else 0.
+        return Q[k]+d*t,math.atan2(d.y,d.x),k
+    z0=g.location.z; s=0.; f=1; done=set()
+    while s<L-1e-6:
+        th=2*math.pi*((f-1)%nc)/nc
+        _swing(arm,th)
+        p,ang,k=at(s)
+        g.location=(p.x,p.y,z0-.012*math.cos(2*th)); g.rotation_euler=(0,0,ang+math.pi/2)
+        key(f); f+=1; s+=A[(f-1)%nc]
+        for kk,(nf,pose) in SD.items():                              # 立ち寄り先で作業の姿勢になって止まる
+            if kk in done or (Q[kk]-p).length>.25: continue
+            done.add(kk)
+            for n in bones:
+                b=arm.pose.bones.get(n)
+                if b: b.rotation_euler=(0,0,0)
+            for n,(rx,ry,rz) in POSE[pose].items():
+                b=arm.pose.bones.get(n)
+                if b: b.rotation_mode='XYZ'; b.rotation_euler=(math.radians(rx),math.radians(ry),math.radians(rz))
+            g.location=(p.x,p.y,z0)
+            key(f+8); key(f+nf-8); f+=nf
+    _settle(coll,i,g,fps)
+    for A_ in (act,g.animation_data.action if g.animation_data else None):   # 一周を繰り返す
+        if not A_: continue
+        for fc in _fcs(A_):
+            if not any(m.type=='CYCLES' for m in fc.modifiers): fc.modifiers.new('CYCLES')
+    return {'一周期の歩幅_m':round(L1,3),'一周期のコマ数':nc,'歩調_歩_秒':round(fps*2/nc,2),
+            '速度_m_s':round(L1*fps/nc,2),'一周の距離_m':round(L,2),'コマ数':f-1,'立ち寄り':len(SD),'繰り返し':'一周を巡回'}

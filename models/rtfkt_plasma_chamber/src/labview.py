@@ -40,5 +40,6 @@ if __name__=='__main__':
         cam.type='PANO'
         try: cam.panorama_type='EQUIRECTANGULAR'
         except Exception: cam.cycles.panorama_type='EQUIRECTANGULAR'
+    sc.frame_set(int(os.environ.get('FRAME','1')))        # 作業員・犬の動きを見るコマ
     for s in A[4:]:
         n,q=s.split(':'); q=[float(x) for x in q.split(',')]; o.location=q[:3]; o.rotation_euler=(Vector(q[3:6])-o.location).to_track_quat('-Z','Y').to_euler(); cam.lens=q[6]; cam.dof.focus_distance=(Vector(q[3:6])-Vector(q[:3])).length; r.filepath=os.path.abspath(f'{A[0]}/{n}.png'); bpy.ops.render.render(write_still=True)

@@ -150,7 +150,12 @@ def lab(cP,X0,X1,Y0,Y1,H0):
     import display as _DS                                  # 展示物 (ドラゴン) と注射器
     _DS.dragon(cP)
     import cleanroom as _CR; _CR.install(cP)
-    import worker as _WK; _WK.install(cP)              # 作業員 3 名        # 計測ステーションごと無菌室で囲う
+    import worker as _WK; _WK.install(cP)              # 作業員 3 名
+    _WN=[_WK.walk(cP,1,[(3.75,-1.60,0),(2.95,-1.15,0),(2.55,-1.75,0),(3.40,-1.25,0)],((0,120,'controls'),)),
+         _WK.walk(cP,2,[(1.60,-2.05,0),(-.20,-2.20,0),(.10,-3.50,0),(1.45,-3.60,0)]),
+         _WK.walk(cP,3,[(-1.00,-2.15,0),(.20,-2.35,0),(-.30,-1.45,0)],((0,150,'deploy'),))]
+    print('作業員の歩行',[q for q in _WN if q])
+    bpy.context.scene.frame_end=max([360]+[q['コマ数'] for q in _WN if q])        # 計測ステーションごと無菌室で囲う
     _DS.syringes(cP,[(4.52,-1.15,-28),(7.80,-2.05,12),(6.35,-8.52,-60),(2.05,-8.22,40),(1.30,-5.25,8),(5.05,-0.62,70)])
     import incubator as _IN                                # 孵卵器 EI-1 と、その中の卵
     _IN.install(cP,T(6750,-2200,0))
