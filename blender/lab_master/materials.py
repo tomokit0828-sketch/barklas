@@ -23,6 +23,7 @@ TABLE = {
     "H_Gun": ("ガンメタル", dict(metal=1., rough=.42, ior=2.5)),
     "H_Dark": ("鋳造合金_ダーク", dict(metal=.9, rough=.46, ior=2.5)),
     "H_Chrome": ("研磨スチール", dict(metal=.9, rough=.42, ior=2.5)),
+    "H_Ring": ("研磨スチール_暗", dict(metal=1., rough=.30, ior=2.4)),
     "H_Can": ("鋳造アルミ_艶消し黒塗装", dict(metal=0., rough=.62, ior=1.5)),
     "H_Foam": ("六角ウレタンフォーム", dict(metal=0., rough=.92, ior=1.35)),
     "H_Cushion": ("合成レザー", dict(metal=0., rough=.52, ior=1.5, sheen=(.12, .4))),
