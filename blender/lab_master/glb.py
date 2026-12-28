@@ -1,0 +1,30 @@
+"""The lab master as one rigged GLB (metres).  Contains the wearer's own files: do not commit the result.
+WEARER=posed.blend RIG=dressed.blend NAME=... python glb.py gear.blend lab_master_coat.blend out.glb [texture_px]      SAVE=scene.blend keeps the scene"""
+import os, sys
+import bpy
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE]; bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.fps = 30; sc.frame_end = 241; NAME = os.environ.get("NAME", "LabMaster"); sc.name = NAME
+HEAD = ("Wearer_Head", "Wearer_M_", "Wearer_CloneX_Inner", "Wearer_Clonex_Eyes")               # the helmet replaces the head
+HELMET = os.environ.get("HELMET", os.path.join(HERE, "helmet.blend"))
+for path, pre in ((os.environ["WEARER"], "Wearer_"), (sys.argv[1], ""), (sys.argv[2], ""), (HELMET, "")):
+    with bpy.data.libraries.load(os.path.abspath(path)) as (a, b): b.objects = [n for n in a.objects if n.startswith(pre) and not n.startswith(HEAD)]
+    for o in b.objects:
+        sc.collection.objects.link(o)
+        if o.type == "MESH" and o.data.shape_keys and "Pack" in o.data.shape_keys.key_blocks: q = o.data.shape_keys.key_blocks["Pack"]; co = [0.] * (3 * len(o.data.vertices)); q.data.foreach_get("co", co); o.shape_key_clear(); o.data.vertices.foreach_set("co", co)
+import rig, materials; sys.path.append(os.path.join(HERE, "..", "lab_coat")); import suitlight; suitlight.recolour()
+for m in bpy.data.materials:
+    if m.name.startswith("H_Screen"): q = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs; q["Coat Weight"].default_value = 0; q["Roughness"].default_value = .6
+    if m.name in ("M_Spine", "M_Suit_Parts"): next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value *= .5
+import bmesh
+for n in ("Wearer_Suit_Parts", "Wearer_Suit", "Wearer_Spine"):      # what would stick into the underside of the helmet
+    o = bpy.data.objects[n]; bm = bmesh.new(); bm.from_mesh(o.data); q = [v for v in bm.verts if (o.matrix_world @ v.co).z > 1.372]; bmesh.ops.delete(bm, geom=q, context="VERTS"); bm.to_mesh(o.data); bm.free(); print("cut off under the helmet", n, len(q))
+bpy.context.view_layer.update(); arm = rig.dress(rig.skeleton(os.environ["RIG"], NAME))
+[materials.apply(m) for m in bpy.data.materials]; materials.title(); [setattr(m, "name", m.name.replace("H_Screen", "Helmet_表示画面")) for m in bpy.data.materials if m.name.startswith("H_Screen")]
+if os.environ.get("SAVE"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ["SAVE"]))
+px = int(sys.argv[4]) if len(sys.argv) > 4 else 2048
+for i in bpy.data.images:
+    if max(i.size) > px and not i.name.startswith("Bake_"): i.scale(max(1, i.size[0] * px // max(i.size)), max(1, i.size[1] * px // max(i.size)))
+for o in bpy.data.objects:
+    for m in o.modifiers:
+        if m.type == "ARMATURE": m.show_viewport = False
+for t in arm.animation_data.nla_tracks: t.mute = False
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(sys.argv[3]), export_format="GLB", export_image_format="JPEG", export_image_quality=88, export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True); print("GLB", round(os.path.getsize(sys.argv[3]) / 1e6, 1), "MB")

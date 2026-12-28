@@ -1,0 +1,76 @@
+"""Skeleton for the lab master, on top of ../lab_coat/rig.py.
+  coat, suit, character: skinned     frame: skinned along the spine     belt, hip unit -> hip     helmet -> head     helper arms: seven bones each, children of the hip
+Clips  Work: the head turns to the sample, one arm shows it, the other scans it     Stow: both arms fold away behind the back and return"""
+import importlib.util, math, os, sys
+import bpy, numpy as np
+from mathutils import Matrix, Vector as V
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import arms as A
+_s = importlib.util.spec_from_file_location("coat_rig", os.path.join(HERE, "..", "lab_coat", "rig.py")); R = importlib.util.module_from_spec(_s); _s.loader.exec_module(R)
+CHAIN = ("turret", "upper", "fore", "roll", "hand"); LEVEL = (("hip", 1.035), ("abdomenUpper", 1.11), ("chestLower", 1.19), ("chestUpper", 1.285))
+
+
+SPAN = {"sprA": "upper", "coil": "upper", "sprB": "turret", "actA": "upper", "actB": "fore", **{f"hoseE{i}": "upper" for i in range(A.SEG)}, **{f"hoseW{i}": "fore" for i in range(A.SEG)}}        # parts that span a joint, and the link they hang on
+
+
+def skeleton(path, name):
+    arm = R.skeleton(path, name); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT"); E = arm.data.edit_bones
+    for n in ("goggles_arm_L", "goggles_arm_R", "goggles"): E.remove(E[n])
+    for s, L in ((1, "L"), (-1, "R")):
+        m = A.solve(A.REST, s); par = E["hip"]
+        for k in CHAIN:
+            b = E.new(f"arm_{L}_{k}"); M = m[k]; b.head = M[:3, 3]; b.tail = M[:3, 3] + M[:3, 2] * {"turret": .05, "upper": A.L1, "fore": A.L2 * .57, "roll": A.L2, "hand": .06}[k]; b.align_roll(V(M[:3, 1])); b.parent = par; par = b
+        w, c, _, _ = A.spans(m, s)
+        for k, p in SPAN.items(): b = E.new(f"arm_{L}_{k}"); M = w["sprA" if k == "coil" else k]; b.head = M[:3, 3]; b.tail = M[:3, 3] + M[:3, 2] * (A.HOSE[k[4]] / A.SEG if k.startswith("hose") else .04); b.align_roll(V(M[:3, 1])); b.parent = E[f"arm_{L}_{p}"]
+        if s > 0:
+            for q, j in ((1, "A"), (-1, "B")): b = E.new(f"arm_{L}_jaw{j}"); b.head = (Matrix(m["hand"]) @ V((q * .0155, 0, .0685))); b.tail = Matrix(m["hand"]) @ V((q * .0155, 0, .115)); b.align_roll(V(m["hand"][:3, 1])); b.parent = E[f"arm_{L}_hand"]
+    bpy.ops.object.mode_set(mode="OBJECT"); return arm
+
+
+def dress(arm, trim=True):
+    O = [o for o in bpy.data.objects if o.type == "MESH"]; body = [o for o in O if o.name.startswith("Wearer_")]; gear = [o for o in O if "bone" in o]
+    if trim: R.trim([o for o in O if o.name.startswith(("Coat_Shell", "Collar"))], [o for o in body if o.name in ("Wearer_Suit", "Wearer_Suit_Parts", "Wearer_Spine")])
+    for o in O:
+        if o not in gear: R.skin(arm, o)
+    groups = {}
+    for o in gear: groups.setdefault(o["bone"], []).append(o)
+    for b, q in groups.items():
+        o = R.join(q, {"hip": "Hip_Unit", "head": "Helmet", "chestUpper": "Yoke_Hooks", "strut": "Back_Frame", "neck": "Neck"}.get(b, b[0].upper() + b[1:]))
+        for u in o.data.uv_layers[:1]: u.active = u.active_render = True          # joining forgets which map the textures use
+        if b.startswith("skin:"): o.name = o.data.name = b[5:]; R.skin(arm, o)
+        elif b == "neck": z = np.array([(o.matrix_world @ v.co).z for v in o.data.vertices]); u = np.clip((z - 1.318) / .066, 0, 1); u = u * u * (3 - 2 * u); R.skin(arm, o, np.stack([np.interp(u, (0, .5, 1), q) for q in ((1, 0, 0), (0, 1, 0), (0, 0, 1))], 1), ["chestUpper", "neckLower", "head"])
+        elif b == "strut":                     # bends with the spine
+            z = np.array([(o.matrix_world @ v.co).z for v in o.data.vertices]); n = [k for k, _ in LEVEL]; h = [q for _, q in LEVEL]; R.skin(arm, o, np.stack([np.interp(z, h, np.eye(4)[i]) for i in range(4)], 1), n)
+        else: R.rigid(arm, o, b)
+    clip(arm, "Work", A.moment, look); clip(arm, "Stow", A.folded, None); return arm
+
+
+def look(f):
+    """Head: turn to the wearer's left, down (degrees); it goes first and the arms follow, as with a gaze-led machine."""
+    t = (f - 1) / 30; u = A.ease((t - .75) / 1.3) * (1 - A.ease((t - 5.1) / 1.6)); return 13 * u, 9 * u
+
+
+def clip(arm, name, poses, head):
+    B = arm.data.bones; rest = {L: A.solve(A.REST, s) for s, L in ((1, "L"), (-1, "R"))}; last = {}; first = {L: A.spans(rest[L], s) for s, L in ((1, "L"), (-1, "R"))}; curve = {L: first[L][1] for L in first}
+    for f in range(1, 242, 2):
+        q = poses(f)
+        for i, (s, L) in enumerate(((1, "L"), (-1, "R"))):
+            m = A.solve(q[i], s); up = None; W = {}
+            for k in CHAIN:
+                b = B[f"arm_{L}_{k}"]; now = Matrix(m[k] @ np.linalg.inv(rest[L][k])) @ b.matrix_local; pn, pr = (b.parent.matrix_local, b.parent.matrix_local) if up is None else up; d = (pr.inverted() @ b.matrix_local).inverted() @ pn.inverted() @ now; up = W[k] = now, b.matrix_local; r = d.to_quaternion(); p = arm.pose.bones[b.name]
+                if b.name in last and last[b.name].dot(r) < 0: r.negate()
+                last[b.name] = r.copy(); p.rotation_quaternion = r; p.keyframe_insert("rotation_quaternion", frame=f)
+                if f == 1 or d.to_translation().length > 1e-5: assert d.to_translation().length < 1e-4, (name, f, b.name, d.to_translation())
+            w, curve[L], ls, _ = A.spans(m, s, curve[L] if f > 1 else first[L][1])
+            for k, par in SPAN.items():
+                k_ = "sprA" if k == "coil" else k; b = B[f"arm_{L}_{k}"]; now = Matrix(w[k_] @ np.linalg.inv(first[L][0][k_])) @ b.matrix_local; pn, pr = W[par]; d = (pr.inverted() @ b.matrix_local).inverted() @ pn.inverted() @ now; r = d.to_quaternion(); p = arm.pose.bones[b.name]
+                if b.name in last and last[b.name].dot(r) < 0: r.negate()
+                last[b.name] = r.copy(); p.rotation_quaternion = r; p.keyframe_insert("rotation_quaternion", frame=f)
+                if k.startswith("hose"): p.location = d.to_translation(); p.keyframe_insert("location", frame=f)
+                if k == "coil": p.scale = (1, (ls - .028) / (first[L][2] - .028), 1); p.location = (0, .016 * (1 - p.scale[1]), 0); p.keyframe_insert("scale", frame=f); p.keyframe_insert("location", frame=f)
+        if head:
+            a, d = head(f)
+            for n, w in (("neckLower", .3), ("head", .7)):
+                b = B[n]; L_ = b.matrix_local.to_3x3(); q_ = (Matrix.Rotation(math.radians(a * w), 3, "Z") @ Matrix.Rotation(math.radians(d * w), 3, "X")); p = arm.pose.bones[n]; p.rotation_quaternion = (L_.inverted() @ q_ @ L_).to_quaternion(); p.keyframe_insert("rotation_quaternion", frame=f)
+    ad = arm.animation_data; a, s = ad.action, ad.action_slot; a.name = name; ad.action = None; t = ad.nla_tracks.new(); t.name = name; q = t.strips.new(name, 1, a); t.mute = name != "Work"
+    if q.action_slot is None: q.action_slot = s
+    for p in arm.pose.bones: p.matrix_basis = Matrix.Identity(4)

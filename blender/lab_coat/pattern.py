@@ -8,6 +8,7 @@ from matplotlib.path import Path
 
 STEP = .85                                                     # mesh size, cm
 LENGTH, ARM_Y, VENT = -82., -18.5, -54.                         # hem, underarm level, top of the back vent
+FLARE = 5.5                                                     # how much wider each side seam ends at the hem
 NECK, SHOULDER, DROP, NAPE = 7., 15., 2., -1.8                  # half neck width, half shoulder width, shoulder slope, back neck drop
 QB, QF, EXT = 23.5, 22.5, 2.                                    # back / front quarter chest, button extension
 BREAK = -31.                                                    # where the lapel starts to roll
@@ -30,15 +31,15 @@ def resample(p, n):
 def line(*p): return np.array(p, float)
 
 
-def side(q): return np.r_[bez((q, ARM_Y), (q - 1.2, -26), (q - 1.2, -34), (q + .4, -46)), line((q + 5.5, LENGTH))]       # slightly waisted, flared skirt
+def side(q): return np.r_[bez((q, ARM_Y), (q - 1.2, -26), (q - 1.2, -34), (q + .4, -46)), line((q + FLARE, LENGTH))]       # slightly waisted, flared skirt
 
 
 SP = (SHOULDER, -DROP)
 EDGE = {"back": {"neck": bez((0, NAPE), (3.5, NAPE), (6, -1.4), (NECK, 0)), "shoulder": line((NECK, 0), SP),
                  "arm": bez(SP, (SHOULDER - .9, -9), (SHOULDER - .4, ARM_Y + .5), (QB, ARM_Y)), "side": side(QB),
-                 "hem": line((QB + 5.5, LENGTH), (0, LENGTH)), "vent": line((0, LENGTH), (0, VENT)), "centre": line((0, VENT), (0, NAPE))},
+                 "hem": line((QB + FLARE, LENGTH), (0, LENGTH)), "vent": line((0, LENGTH), (0, VENT)), "centre": line((0, VENT), (0, NAPE))},
         "front": {"shoulder": line((NECK, 0), SP), "arm": bez(SP, (SHOULDER - 2.6, -9), (SHOULDER - 2.2, ARM_Y + .2), (QF, ARM_Y)), "side": side(QF),
-                  "hem": line((QF + 5.5, LENGTH), (-EXT, LENGTH)), "edge": line((-EXT, LENGTH), (-EXT, BREAK)), "roll": bez((-EXT, BREAK), (1.2, -20), (5.2, -9), (NECK, 0))}}
+                  "hem": line((QF + FLARE, LENGTH), (-EXT, LENGTH)), "edge": line((-EXT, LENGTH), (-EXT, BREAK)), "roll": bez((-EXT, BREAK), (1.2, -20), (5.2, -9), (NECK, 0))}}
 
 
 def cap(h, n=121):
@@ -58,7 +59,11 @@ SEAMS = [(("back", "shoulder"), ("front", "shoulder"), 0), (("back", "side"), ("
          (("sleeve", "cap_front"), ("front", "arm"), 0), (("sleeve", "under_f"), ("sleeve", "under_b"), 1)]
 
 
-def mesh():
+ORDER = {"back": ("neck", "shoulder", "arm", "side", "hem", "vent", "centre"), "front": ("shoulder", "arm", "side", "hem", "edge", "roll"), "sleeve": ("cap_back", "cap_front", "under_f", "hem", "under_b")}
+CENTRE = [("back", "centre")]                                   # edges sewn to their mirror image
+
+
+def mesh(EDGE=EDGE, SEAMS=SEAMS, ORDER=ORDER):
     """{panel: (points, triangles, {edge: vertex indices})} for the left half."""
     count = {}
     for p, es in EDGE.items():
@@ -66,10 +71,8 @@ def mesh():
     for a, b, _ in SEAMS: count[a] = count[b] = max(count[a], count[b])
     out = {}
     for p, es in EDGE.items():
-        order = {"back": ("neck", "shoulder", "arm", "side", "hem", "vent", "centre"), "front": ("shoulder", "arm", "side", "hem", "edge", "roll"),
-                 "sleeve": ("cap_back", "cap_front", "under_f", "hem", "under_b")}[p]
         rim, ids = [], {}
-        for e in order:
+        for e in ORDER[p]:
             q = resample(es[e], count[p, e]); ids[e] = list(range(len(rim), len(rim) + len(q))); rim += list(q[:-1])
         n = len(rim); ids = {e: [i % n for i in v] for e, v in ids.items()}; rim = np.array(rim); path = Path(rim)
         lo, hi = rim.min(0), rim.max(0); pts = []

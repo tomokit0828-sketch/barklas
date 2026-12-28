@@ -1,2 +1,4 @@
 _dbg.html
 out/
+__pycache__/
+*.blend1

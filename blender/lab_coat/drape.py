@@ -6,7 +6,7 @@ import bpy, numpy as np
 from numba import njit
 from scipy.spatial import cKDTree
 from mathutils import Matrix
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.environ.get("PATTERN") or os.path.dirname(os.path.abspath(__file__)))
 import pattern as pt
 try: bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1]), use_scripts=False, load_ui=False)
 except RuntimeError: pass                   # harmless shape-key warnings in the character file
@@ -59,7 +59,7 @@ def wrap(p, x, y):
         L = np.linalg.norm(E - A); d1, d2 = (E - A) / L, (W - E) / np.linalg.norm(W - E); k = min(1, max(0, (s - L + .05) / .1)); d = d1 * (1 - k) + d2 * k; d /= np.linalg.norm(d)
         c = A + d1 * s if s < L else E + d2 * (s - L); up = np.cross(d, (0, -1, 0)); up /= np.linalg.norm(up); up = up if up[2] > 0 else -up
         return c + r * (math.cos(a) * up + math.sin(a) * np.array((0, -1, 0))) * (1 if a <= math.pi else 1)
-    z = 1.352 + y / 100; full = 2 * (pt.QB + pt.QF) + 2 * np.interp(-y, (18, 46, 82), (0, .8, 11)); half_ = full / 2
+    z = 1.352 + y / 100; full = 2 * (pt.QB + pt.QF) + 2 * np.interp(-y, (18, 46, -pt.LENGTH), (0, .8, 2 * pt.FLARE)); half_ = full / 2
     arc = x if p == "back" else half_ - x; th = math.pi * arc / half_           # 0 at the centre back, pi at the centre front
     b = full / 200 / math.pi * .86; a_ = full / 200 / math.pi * 1.13; top = max(0, (y + 16) / 16); cy = C * (1 - top) - .015 * top
     return np.array((a_ * math.sin(th), cy + b * (1 - .72 * top) * math.cos(th), z))
@@ -73,8 +73,8 @@ for s in (1, -1):
         T = T if (p != "front") == (s > 0) else T[:, ::-1]; faces += [tuple(int(i) + base[p] for i in t) for t in T]
     for (pa, ea), (pb, eb), rev in pt.SEAMS:
         a, b = half[pa][2][ea], half[pb][2][eb]; sew += [(base[pa] + i, base[pb] + j) for i, j in zip(a, b[::-1] if rev else b)]
-    if s > 0: first = base["back"]
-    else: sew += [(first + i, base["back"] + i) for i in half["back"][2]["centre"]]
+    if s > 0: first = base
+    else: sew += [(first[p] + i, base[p] + i) for p, e in pt.CENTRE for i in half[p][2][e]]
 verts, flat, panel = np.array(verts), np.array(flat), np.array([f"{p}{'L' if s > 0 else 'R'}" for p, s in panel]); F = np.array(faces)
 print(len(verts), "points", len(F), "triangles, seams start", round(max(np.linalg.norm(verts[a] - verts[b]) for a, b in sew) * 100, 1), "cm apart", flush=True)
 root = np.arange(len(verts))                # weld the seams
