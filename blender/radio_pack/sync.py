@@ -197,7 +197,8 @@ def animate(M, steps):
         M.mechanisms.shape_track(ob, "Controls", val); M.mechanisms.shape_track(J[f"Sync_Lead_{L}_Core"], "Controls", val)
         far, near = (DOCKED[L][0] - LEAD[L][0]).length * 1.24, (HOLD[L][0] - LEAD[L][0]).length       # turns of the reel: length paid out / circumference
         c = H.local((H.CX + (1 if L == "R" else -1) * 1.72, 1.36, 8.28)); M.joint(f"Sync_Reel_{L}", rf"Sync_Reel_Disc_{L}(_Mark\d)?", W(c), "Controls", [(f, O, (0, 360 * (far - near) / (2 * math.pi * 1.6) * pose(L, f)[2], 0)) for f in range(1, END + 1)], size=.1)
-    for ob, z in RUN: light.track(M, ob, [a for a, q in pulses() if q == z])
+    for obs, z in RUN:
+        for ob in obs: light.track(M, ob, [a for a, q in pulses() if q == z])
     y = Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0)))
     c = sum((v for v in (J["Dock_Ring"].matrix_world @ q.co for q in J["Dock_Ring"].data.vertices)), V()) / len(J["Dock_Ring"].data.vertices)
     beat = lambda f: sum(z * math.exp(-(f - a - FLIGHT) / 5) for a, z in pulses() if f >= a + FLIGHT)

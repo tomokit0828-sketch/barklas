@@ -1,5 +1,6 @@
 """Tidy a finished GLB.   python slim.py in.glb out.glb
   - the clip Goggles_Up keeps only the goggles' own channels, so it can play on top of any pose or walk
+  - the clip Showcase plays Deploy, Idle, Controls and Goggles_Up together
   - the running light needs no normals in its shapes (it glows); data nothing refers to is dropped"""
 import json, struct, sys
 
@@ -13,6 +14,18 @@ for m in j["meshes"]:
     if "Light_" in m["name"]:
         for p in m["primitives"]:
             for t in p.get("targets", []): t.pop("NORMAL", None); t.pop("TANGENT", None)
+show = {"name": "Showcase", "channels": [], "samplers": []}; taken = set()          # one clip that plays everything at once; it comes first, so simple viewers start with it
+for a in j["animations"]:
+    if a["name"] not in ("Deploy", "Idle", "Controls", "Goggles_Up"): continue
+    k = len(show["samplers"]); show["samplers"] += [dict(s) for s in a["samplers"]]
+    for c in a["channels"]:
+        key = (c["target"]["node"], c["target"]["path"])
+        if key in taken: print("driven twice:", name[key[0]], key[1]); continue
+        taken.add(key); show["channels"].append({"sampler": c["sampler"] + k, "target": dict(c["target"])})
+j["animations"].insert(0, show)
+for m in j["materials"]:                     # the running light must stay the brightest thing without film response or bloom
+    glow = {"Light_Run": 14.0, "Light_Halo": 3.2}.get(m["name"].split(".")[0])
+    if glow: m["emissiveFactor"] = [.5, .8, 1]; m.setdefault("extensions", {})["KHR_materials_emissive_strength"] = {"emissiveStrength": glow}; j["extensionsUsed"] = sorted({*j.get("extensionsUsed", []), "KHR_materials_emissive_strength"})      # viewers' tone mapping turns violet to pink
 use = set()
 for m in j["meshes"]:
     for p in m["primitives"]:

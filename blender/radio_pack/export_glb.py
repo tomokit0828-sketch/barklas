@@ -108,9 +108,9 @@ for n, alpha, col in (("Glass", .16, None), ("Liquid_Dark", .85, (.12, .01, .5, 
     b.inputs["IOR"].default_value = max(1.3, b.inputs["IOR"].default_value); b.inputs["Roughness"].default_value = .05
     for l in [l for l in q.node_tree.links if l.to_socket.name == "Volume"]: q.node_tree.links.remove(l)
 q = bpy.data.materials.get("Jacket")        # clear wall: in Cycles a thin-glass mix, here plain alpha
-if q: nt = q.node_tree; nt.links.new(next(k for k in nt.nodes if k.type == "BSDF_PRINCIPLED").outputs[0], next(k for k in nt.nodes if k.type == "OUTPUT_MATERIAL").inputs[0])
+if q: nt = q.node_tree; nt.links.new(next(k for k in nt.nodes if k.type == "BSDF_PRINCIPLED").outputs[0], next(k for k in nt.nodes if k.type == "OUTPUT_MATERIAL").inputs[0]); b = next(k for k in nt.nodes if k.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.01, .004, .03, 1); b.inputs["Alpha"].default_value = .14      # dark, so that daylight does not veil the fibres
 q = bpy.data.materials.get("Light_Run")     # viewers have no film response: the picture already holds the falloff
-if q: next(k for k in q.node_tree.nodes if k.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = 2.5
+if q: next(k for k in q.node_tree.nodes if k.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value = 10.
 m = bpy.data.materials.new("RadioPack_Atlas"); nt = m.node_tree; N, L = nt.nodes, nt.links; N.clear()
 out, b = N.new("ShaderNodeOutputMaterial"), N.new("ShaderNodeBsdfPrincipled"); L.new(b.outputs[0], out.inputs[0])
 t = {}

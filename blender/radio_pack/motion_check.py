@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils.bvhtree import BVHTree
 bpy.ops.wm.open_mainfile(filepath=sys.argv[1]); sc = bpy.context.scene
-objs = [o for c in bpy.data.collections if c.name not in ("Studio", "Joints") for o in c.objects if o.type == "MESH" and "Stitch" not in o.name]
+objs = [o for c in bpy.data.collections if c.name not in ("Studio", "Joints") for o in c.objects if o.type == "MESH" and "Stitch" not in o.name and not o.name.endswith("_Halo")]
 dg = bpy.context.evaluated_depsgraph_get(); G = {}
 for o in objs:
     me = o.evaluated_get(dg).to_mesh(); G[o] = ([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons]); o.evaluated_get(dg).to_mesh_clear()

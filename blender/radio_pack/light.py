@@ -2,7 +2,10 @@
 
 A pulse has a steep, almost white front and a violet afterglow that dies away behind it (exponential), with finer packets in the tail.  The three fibres
 carry it slightly out of step.  At the end it follows the fibre round the ring of the dock or port and drains.  The front is a mesh that lies on the
-fibres, one shape key per frame, coloured by one small picture: the same thing is seen in Cycles and in the GLB."""
+fibres, one shape key per frame, coloured by one small picture: the same thing is seen in Cycles and in the GLB.
+
+Light on the surroundings is computed in Cycles only.  For the GLB each pulse also has a halo: three thin shells that travel with it and fade outwards
+(objects *_Halo, not rendered in Cycles)."""
 import math, os
 import bpy
 import numpy as np
@@ -65,6 +68,30 @@ def picture(path):
     Image.fromarray((a * 255 + .5).astype("uint8")[::-1]).save(path)
 
 
+def halo_picture(path):
+    from PIL import Image
+    x = np.linspace(0, 1, 256); a = np.exp(-(1 - x) * 5) * np.clip(x / .4, 0, 1) ** 2 * np.clip((1 - x) / .03, .35, 1); rows = [a * q for q in (.42, .2, .1) for _ in range(8)]; im = np.zeros((24, 256, 4)); im[..., :3] = (.60, .22, 1.); im[..., 3] = np.stack(rows)
+    Image.fromarray((im * 255 + .5).astype("uint8")[::-1]).save(path)
+
+
+def halo(g, name, P, cable, z, W, v, tail):
+    s = length(P); U = carry(P, start(P)); end = s[-1]; n, m = 26, 12; q = [1 - (1 - i / (n - 1)) ** 1.8 for i in range(n)]; R = (.42, .72, 1.1)
+    def shape(x):
+        out = []
+        for r_ in R:
+            for u in q:
+                t = min(end, max(0., x - (1 - u) * tail + .25)); i = min(len(P) - 2, int(t / end * (len(P) - 1))); f = min(1, max(0, (t - s[i]) / (s[i + 1] - s[i]))); a, w = U[i]; c = P[i].lerp(P[i + 1], f)
+                r = 0 if t <= 0 or t >= end else r_ * min(1, (1 - u) * tail / 1.4 + .001) ** .5 * (1 if t < cable else .45); out += [c + (a * math.cos(2 * math.pi * j / m) + w * math.sin(2 * math.pi * j / m)) * r for j in range(m)]
+        return out
+    fs = [(b + i * m + j, b + i * m + (j + 1) % m, b + (i + 1) * m + (j + 1) % m, b + (i + 1) * m + j) for b in (0, n * m, 2 * n * m) for i in range(n - 1) for j in range(m)]
+    ob = g["add"](name, [W(c) for c in shape(min(cable, tail + 2.))], fs, "Light_Halo", sharp=180, uv=[(.004 + .992 * u, (k + .5) / 3) for k in range(3) for u in q for _ in range(m)]); ob.hide_render = True; ob.shape_key_add(name="Basis")
+    for d, c in zip(ob.data.shape_keys.key_blocks[0].data, shape(0)): d.co = W(c) - ob.location
+    for j in range(1, SPAN + 1):
+        K = ob.shape_key_add(name=f"T{j:02d}")
+        for d, c in zip(K.data, shape(v * j)): d.co = W(c) - ob.location
+    return ob
+
+
 def materials(g):
     new, lin = g["new_mat"], g["lin"]; F = lin("4d1499")
     m, nt, b = new("Jacket"); N, L = nt.nodes, nt.links; out = next(n for n in N if n.type == "OUTPUT_MATERIAL")       # thin clear wall: no refraction needed, light passes freely
@@ -74,6 +101,9 @@ def materials(g):
     m, nt, b = new("Fibre"); b.inputs["Base Color"].default_value = F; b.inputs["Roughness"].default_value = .28; b.inputs["Emission Color"].default_value = lin("7a20e0"); b.inputs["Emission Strength"].default_value = .12
     m, nt, b = new("Light_Run"); p = os.path.join(g["TEX"], "light_run.png"); picture(p); t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(p); t.image.pack(); t.extension = "EXTEND"
     b.inputs["Base Color"].default_value = F; b.inputs["Roughness"].default_value = .28; nt.links.new(t.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = STRENGTH
+    m, nt, b = new("Light_Halo"); p = os.path.join(g["TEX"], "light_halo.png"); halo_picture(p); t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(p); t.image.pack(); t.extension = "EXTEND"; m.use_backface_culling = True
+    for a, c in ((0, "Base Color"), (0, "Emission Color"), (1, "Alpha")): nt.links.new(t.outputs[a], b.inputs[c])
+    b.inputs["Emission Strength"].default_value = 1.6; b.inputs["Roughness"].default_value = 1; b.inputs["Specular IOR Level"].default_value = 0
     m, nt, b = new("Ring_Lit"); b.inputs["Base Color"].default_value = F; b.inputs["Roughness"].default_value = .2; b.inputs["Coat Weight"].default_value = 1; b.inputs["Emission Color"].default_value = lin("7c22e6"); b.inputs["Emission Strength"].default_value = .55
 
 
@@ -96,7 +126,7 @@ def front(g, name, P, cable, z, W, flight):
     for j in range(1, SPAN + 1):
         K = ob.shape_key_add(name=f"T{j:02d}")
         for d, c in zip(K.data, shape(v * j)): d.co = W(c) - ob.location
-    return ob
+    return ob, halo(g, name + "_Halo", P, cable, z, W, v, tail)
 
 
 def track(M, ob, starts):
