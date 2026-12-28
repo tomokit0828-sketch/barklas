@@ -37,7 +37,7 @@ def plinth(coll,M,w=2800,d=1800,h=250,name='Display_plinth'):
     lbl(p,'FLAME DRAGON',24,M@T(w/2-360,-d/2-9,h-95)); lbl(p,'SPECIMEN REF. FD-01',12,M@T(w/2-360,-d/2-9,h-125))
     logo(p,120,'logo_p',lambda u,v,hh:M@Vector((-w/2+320+u,-d/2-4-hh,h-110+v)),0,1)
     p.done(); return p
-def dragon(coll,at=(-2.37,-4.05),deg=10.,name='Flame_dragon'):
+def dragon(coll,at=(-2.31,-4.05),deg=10.,name='Flame_dragon'):
     """計測ステーションの回転台に据える。底面が回転台の天端 (300 mm) に合うよう高さを合わせる"""
     import scan as _SC; _SC.station(coll,T(at[0]*1000,at[1]*1000,0)@R(deg))
     c=_load('DRAGON','FlameDragon')

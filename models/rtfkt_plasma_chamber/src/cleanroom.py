@@ -23,6 +23,7 @@
 
 正面 = +Y (前室側)、単位 mm"""
 import math
+import hydra as HY
 from hydra import *
 from stations import U,lbl,panel,screws,foot,handle,hmi,estop,smats
 from clean import cmats,_wall,door,passbox,gauge
@@ -70,10 +71,20 @@ def ceiling(p):
         for i in range(nx+1):
             p.add(box(60,d,80,3),'st_al',T(x0+w*i/nx,(y0+y1)/2,H+100))
         for i in range(nx):
-            for y in(y0+300,y1-300): p.add(cyl(10,0,300,12,1),'steel_b',T(x0+w*(i+.5)/nx,y,H+140))
+            for y in(y0+300,y1-300):
+                X=x0+w*(i+.5)/nx
+                p.add(cyl(10,0,300,12,1),'steel_b',T(X,y,H+140))          # 吊りボルト M20
+                HY.clamp(p,T(X,y,H+180)@R(90,'X'),13,26)                  # 吊り元の割り締め
+            A=Vector((x0+w*(i+.5)/nx,y0+300,H+440)); B=Vector((x0+w*(i+.5)/nx,y1-300,H+150))
+            HY.turnbuckle(p,T(0,0,0)@frame(B-A,0,A),(B-A).length,11)      # 振れ止め (天井の水平力)
     x0,y0,x1,y1=RECT[0]
-    p.add(box(700,620,420,6),'st_g',T(x1-500,y1-560,H+230))          # 送風機と H14 の箱
+    B=T(x1-500,y1-560,H+230)
+    p.add(box(700,620,420,6),'st_g',B)                               # 送風機と H14 の箱
     p.add(box(420,260,260,4),'st_gal',T(x1-900,y1-560,H+230))
+    HY.cap_plain(p,B@T(0,-316,0)@R(-90,'X'),120)                     # 点検口
+    HY.clamp(p,B@T(-350,0,0)@R(90,'Y'),132,40)                       # 送風機との継ぎ目
+    for x in(-250,0,250):                                            # 箱の縁のボルト
+        for z in(-190,190): p.add(bolt(8),'bolt',B@T(x,-312,z)@R(-90,'X'))
     lbl(p,'H14 HEPA',22,T(x1-500,y1-872,H+330))
 def chase(p,x,y,a):
     """隅の戻りダクト。床近くで吸って天井の送風チャンバへ返す"""
@@ -98,7 +109,7 @@ def shell(p):
             continue
         _wall(p,M,L,H)
     for x0,y0,x1,y1 in RECT:                                          # 巾木
-        for x,y,w,d in(((x0+x1)/2,y0+80,x1-x0,160),((x0+x1)/2,y1-80,x1-x0,160),(x0+80,(y0+y1)/2,160,y1-y0),(x1-80,(y0+y1)/2,160,y1-y0)):
+        for x,y,w,d in(((x0+x1)/2,y0+45,x1-x0,90),((x0+x1)/2,y1-45,x1-x0,90),(x0+45,(y0+y1)/2,90,y1-y0),(x1-45,(y0+y1)/2,90,y1-y0)):
             p.add(box(w,d,90,16),'st_ss',T(x,y,45))
     chase(p,-3780.,-5800.,45); chase(p,-3780.,-3000.,135)
 def glovebox(p,M):
@@ -112,6 +123,11 @@ def glovebox(p,M):
     p.add(rev([(0,0),(120,0),(124,20),(124,900),(0,900)],24,3),'st_gal',M@T(560,120,0))   # 窒素の容器
     p.add(cyl(26,900,1010,16,2),'brass',M@T(560,120,0)); p.add(cyl(60,1010,1060,16,2),'st_al',M@T(560,120,0))
     p.add(beam((560,120,1040),(380,60,1540),14,10,2),'cable',M)
+    P=M@T(-460,0,1240)@R(90,'Y')                                     # 受け渡し口 (左側面)
+    p.add(cyl(190,0,120,40,3),'st_al',P); HY.clamp(p,P@T(0,0,90),196,52); HY.cap_lock(p,P@T(0,0,118),186)
+    HY.canister(p,M@T(300,180,880)@R(180,'X'),300,80)                # 窒素を回す送風機
+    HY.block(p,M@T(120,180,880)@R(180,'X'),180,120,90,3)             # ガスの分配ブロック
+    HY.feed(p,[M@Vector(v) for v in((560,120,1040),(500,180,1180),(300,180,1060),(180,180,960))],13,'hy_hose',2)
     lbl(p,'N2 GLOVE BOX',22,M@T(0,-316,1680)); lbl(p,'O2 < 0.1 %',14,M@T(0,-316,1652))
     V.port(p,M@T(-300,-316,960),1,1,11)
 def airlock(p,M,W=1000,D=1000,HA=2400):
@@ -120,6 +136,10 @@ def airlock(p,M,W=1000,D=1000,HA=2400):
     p.add(box(W+120,D+120,24,2),'st_g',M@T(0,0,12)); p.add(box(W-40,D-40,2,0),'cl_mat',M@T(0,0,25))
     for y in(-hd,hd): _wall(p,M@T(0,y,0),W,HA,60)                     # 側壁 (南北)
     d1=door(p,M@T(hw,0,0)@R(90),900,2000,-14)                         # 外扉 (ホール側)
+    for z in(300,1700):                                               # 丁番 (重い扉を 2 枚の板で持つ)
+        HY.knuckle(p,M@T(hw,hd-60,z)@R(90,'X'),30,52,0)
+    HY.barrel(p,M@T(hw-40,hd-120,2060),260,18)                        # 閉扉器
+    HY.link(p,M@T(hw-40,hd-120,2060)@T(0,0,260)@R(90,'Y'),240,16,22)
     door(p,M@T(-hw,0,0)@R(90),900,2000,0)                             # 内扉 (室側。閉)
     p.add(box(W,D,60,4),'st_w',M@T(0,0,HA+30))
     p.add(box(W-160,D-160,150,4),'st_w',M@T(0,0,HA+120)); p.add(box(W-220,D-220,16,2),'st_al',M@T(0,0,HA-8))

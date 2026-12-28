@@ -23,6 +23,7 @@
 
 正面 = -Y、単位 mm"""
 import math
+import hydra as HY
 from hydra import *
 from stations import U,lbl,panel,screws,foot,handle,hmi,estop,smats
 import vial as V
@@ -55,15 +56,32 @@ def smats2():
 def turntable(p,M,RT=1300,H=300):
     """回転台。外周に 24 分割の割り出し目盛、側面に駆動箱"""
     p.add(ring(0,RT+90,0,60,96,3),'st_d',M)                               # 据え付け板
-    for i in range(6): p.add(cyl(48,-6,46,20,2),'st_al',M@R(60*i)@T(0,RT+30,0))
+    for i in range(6):                                                     # 水準出しの足 (6 点支持、500 kg)
+        HY.foot(p,M@R(60*i)@T(0,RT+30,0)@R(90),150,110,74)
     p.add(ring(0,RT-40,60,H-40,96,2),'st_g',M)                            # 下部 (軸受と駆動)
     p.add(ring(0,RT,H-40,H,96,2),'st_ss',M)                               # 天板
     for i in range(24):                                                   # 割り出し目盛
         p.add(box(6,70,2,0),'st_blk',M@R(15*i)@T(0,RT-45,H+1))
     for i in range(4): lbl(p,f'{i*90:03d}',46,M@R(90*i)@T(0,RT-150,H+2)@R(90,'X')@R(180,'Z'))
     p.add(ring(0,420,H,H+12,64,2),'st_al',M)                             # 中央の受け
-    p.add(box(420,360,300,6),'ge_dk',M@T(RT-40,-240,170))                 # 駆動箱 (ウォーム + サーボ)
-    p.add(cyl(70,0,140,24,2),'st_al',M@T(RT-40,-440,170)@R(-90,'X'))
+    drive(p,M,RT)
+def drive(p,M,RT):
+    """回転台の駆動。サーボ缶 -> ウォーム -> 平歯車 -> 旋回軸。側面の窓から歯車が見える"""
+    import mech as MC
+    D=M@T(RT-40,-240,170)
+    p.add(box(420,360,300,6),'ge_dk',D)                                   # 駆動箱
+    p.add(box(300,8,180,2),'cl_glass',D@T(0,-184,10))                     # 点検窓
+    MC.gear(p,D@T(-60,-40,-70),20,5,16,0,40,'st_ss')                      # 平歯車 (m5 z20)
+    MC.gear(p,D@T(-60,-40,-20),20,5,16,0,40,'st_ss')
+    p.add(helix(22,7,-130,60,8,8,20),'st_al',D@T(60,-40,-25)@R(90,'Y'))   # ウォーム
+    HY.hub(p,D@T(-60,-40,60)@R(-90,'Y'),58,46)                            # 旋回軸の出口
+    HY.canister(p,D@T(150,-40,-120)@R(-90,'Y'),240,58)                    # サーボ
+    for z in(-90,90):                                                     # 箱の合わせ目のボルト
+        for x in(-170,0,170): p.add(bolt(9),'bolt',D@T(x,-181,z)@R(-90,'X'))
+    E=M@R(-6)@T(0,RT-60,70)                                               # 18 ビット絶対値エンコーダの読み取り頭
+    p.add(box(90,70,60,3),'st_g',E); p.add(box(60,10,30,1),'st_blk',E@T(0,-40,0))
+    lbl(p,'18 BIT ABS',9,E@T(0,-41,34))
+    p.add(ring(RT-110,RT-70,56,60,96,.6),'st_ss',M)                       # 読み取りの目盛環
     lbl(p,'500 KG',22,M@T(RT-40,-424,230)); lbl(p,'15 DEG INDEX',14,M@T(RT-40,-424,200))
 def head(p,M):
     """計測ヘッド: 中央に投影器、左右にカメラ。基線 532、内向き 12.5 度"""
@@ -75,6 +93,8 @@ def head(p,M):
         p.add(cyl(32,-78,-76,24,0),'lens',Q@R(-90,'X'))
         p.add(box(60,40,30,3),'st_blk',Q@T(0,40,80))
     p.add(box(700,30,30,3),'st_al',M@T(0,70,0))
+    HY.knuckle(p,M@T(0,92,0)@R(-90,'X'),46,70,-8)                         # 俯角の関節 (段取りで -8 度)
+    HY.mesh_sleeve(p,M@T(-150,112,0)@R(-90,'X'),16,170,12,2.2)            # 配線の保護筒
     lbl(p,'SC-1',18,M@T(0,-92,96))
 def gantry(p,M,W=2900,H=2700):
     """門型。片側の柱を昇降キャリッジが上下し、腕の先に計測ヘッドが付く"""
@@ -86,8 +106,16 @@ def gantry(p,M,W=2900,H=2700):
         for z in(600,1500,2400): p.add(box(200,200,14,2),'st_g',X@T(0,0,z))
     p.add(box(W,180,180,6),'st_al',M@T(0,0,H-90))
     p.add(box(W-420,60,60,3),'st_gal',M@T(0,-120,H-230))                  # 配線のレール
-    Z=1500                                                                 # キャリッジの高さ
+    for s in(-1,1):                                                        # 筋かい (測る門型は捩れを嫌う)
+        A=Vector((s*W/2,120,H-180)); B=Vector((s*(W/2-60),760,420))
+        HY.turnbuckle(p,M@frame(B-A,0,A),(B-A).length,26)
+    Z=2300                                                                 # キャリッジの高さ (対象の頂部 1.99 m を越えて上から見下ろす)
     C=M@T(-W/2,0,Z)
+    for y in(-70,70):                                                      # 直線案内 (柱の前面、2 条)
+        p.add(box(28,20,2300,1),'st_ss',M@T(-W/2,y,H/2-100))
+        for z in(-130,130): HY.block(p,C@T(-14,y,z)@R(90,'Y')@R(90),120,96,30,2)
+    G=C@T(96,150,-60)@R(180,'X')                                           # つり合いのガススプリング (下向き)
+    HY.barrel(p,G,780,26); HY.rod(p,G@T(0,0,780)@R(180,'X'),420,26,13)
     p.add(box(260,300,360,6),'st_g',C@T(110,0,0)); p.add(box(60,60,900,3),'steel_b',C@T(0,-110,0))
     p.add(box(1150,120,90,4),'st_al',C@T(575+90,-150,0))                   # 腕
     head(p,C@T(1250,-150,-60)@R(180))
