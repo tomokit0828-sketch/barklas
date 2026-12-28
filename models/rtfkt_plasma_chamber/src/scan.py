@@ -81,8 +81,8 @@ def gantry(p,M,W=2900,H=2700):
     for s in(-1,1):
         X=M@T(s*W/2,0,0)
         p.add(box(180,180,H,6),'st_al',X@T(0,0,H/2))
-        p.add(box(420,420,24,4),'st_ss',X@T(0,0,12))
-        [p.add(bolt(10),'bolt',X@T(x,y,26)@U) for x in(-170,170) for y in(-170,170)]
+        p.add(box(320,320,24,4),'st_ss',X@T(0,0,12))
+        [p.add(bolt(10),'bolt',X@T(x,y,26)@U) for x in(-120,120) for y in(-120,120)]
         for z in(600,1500,2400): p.add(box(200,200,14,2),'st_g',X@T(0,0,z))
     p.add(box(W,180,180,6),'st_al',M@T(0,0,H-90))
     p.add(box(W-420,60,60,3),'st_gal',M@T(0,-120,H-230))                  # 配線のレール
@@ -96,7 +96,7 @@ def gantry(p,M,W=2900,H=2700):
     logo(p,150,'logo_p',lambda u,v,h:M@Vector((-W/2+520+u,-92-h,H-120+v)),0,1)
     p.add(box(300,4,120,0),'st_blk',M@T(W/2-460,-92,H-120))
     lbl(p,'LASER 532 NM',16,M@T(W/2-460,-95,H-95)); lbl(p,'CLASS 3B',16,M@T(W/2-460,-95,H-125))
-def refs(p,M,RR=1600):
+def refs(p,M,RR=1400):
     """寸法の基準。基準球 3 個とスケールバー"""
     for a in(35,150,265):
         Q=M@R(a)@T(0,RR,0)
@@ -118,5 +118,5 @@ def cart(p,M):
     lbl(p,'POINTS 2.31E8',14,M@T(-150,-262,386))
 def station(coll,M,name='Scan_station'):
     p=Part(name,coll); smats2()
-    turntable(p,M); gantry(p,M); refs(p,M); cart(p,M@T(1500,1400,0)@R(196))
+    turntable(p,M); gantry(p,M); refs(p,M); cart(p,M@T(1500,400,0)@R(196))
     p.done(); return p

@@ -48,7 +48,7 @@ def install(coll,X0=-4.2):
     for i,z in enumerate((.16,.58,1.0,1.42)):
         for j in range(8):
             if i==3 and j>4: continue
-            g=(i*8+j)%5!=2 and i<3; k=(2-i)/2; dunk(f'Dunk_{i}{j}',coll,Matrix.Translation((X0+.33+r.uniform(-.015,.015),-6.15-.79+.226*j,z+.013))@Matrix.Rotation(math.radians(r.uniform(-6,6)),4,'Z'),j%2,(.45+.5*k+r.uniform(-.06,.04)) if g else 0,(.9 if g else 0),int(500+1300*k) if g else 0,.006,.018+.05*k,i*8+j)
+            g=(i*8+j)%5!=2 and i<3; k=(2-i)/2; dunk(f'Dunk_{i}{j}',coll,Matrix.Translation((X0+.33+r.uniform(-.015,.015),-6.99-.79+.226*j,z+.013))@Matrix.Rotation(math.radians(r.uniform(-6,6)),4,'Z'),j%2,(.45+.5*k+r.uniform(-.06,.04)) if g else 0,(.9 if g else 0),int(500+1300*k) if g else 0,.006,.018+.05*k,i*8+j)
     return st
 def vial(coll,M):
     v=_load('VIAL',('skin_vial_LP_angel',))[0]; coll.objects.link(v); v.rotation_mode='QUATERNION'; me=v.data; me.transform(Matrix.Scale(SC,4)@Matrix.Translation((0,.077,-.338))@v.matrix_basis); v.matrix_world=M; return v

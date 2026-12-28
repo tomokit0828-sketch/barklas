@@ -289,7 +289,7 @@ def install(cP,X0,X1,Y0,Y1,H0):
     p=Part('Ge_hoist_pendant',cP); Q=T(1450,-1050,1080)@R(-12); pendant(p,Q); pend_cable(p,Q,3400); p.done()
     p=Part('Ge_teleop',cP); Q=T(4150+250+745,-5500+150-215,932)@R(-20)@R(-58,'X'); teleop(p,Q); p.add(box(200,16,150,4),'st_al',Q@T(0,34,110)); p.add(beam((0,46,150),(0,98,124),40,14,3),'st_al',Q); p.done()
     growth_clock(cP,T(1850,Y0+14,1930)@S_); growth_clock(cP,T(-2450,-2300,1180)@R(-14),'36',1180)
-    p=Part('Ge_extinguishers',cP); [extinguisher(p,Q) for Q in(T(X0+100,-3450,620)@W,T(X1-108,-2740,620)@E,T(3080,Y0+108,1000)@S_)]; p.done()
+    p=Part('Ge_extinguishers',cP); [extinguisher(p,Q) for Q in(T(-2100,Y0+108,1000)@S_,T(X1-108,-2740,620)@E,T(3080,Y0+108,1000)@S_)]; p.done()
     p=Part('Ge_power_cells',cP); cell_rack(p,T(-2860,Y1-22,0)); p.done(); crawler(cP,T(-3000,Y0+2,2950)@S_@R(18,'Y')); crawler(cP,T(4900,Y0+2,3050)@S_@R(-31,'Y'),'Ge_wall_crawler_2'); kit.FONT,kit.FONT_LOGO=f
 def studio(build,A):
     bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; kit.FONT=kit.FONT_LOGO=kit.font()
