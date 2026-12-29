@@ -66,7 +66,7 @@ TABLE = {
     "H_GreenDim": ("発光樹脂_グリーン_眼窩", dict(metal=0., rough=.5, ior=1.49)),
     "H_Pink": ("発光樹脂_ピンク", dict(metal=0., rough=.4, ior=1.49)),
     "H_Lip": ("発光樹脂_スリット内側", dict(metal=0., rough=.75, ior=1.4)),
-    "H_Cord": ("編みコード_ピンク", dict(metal=0., rough=.6, ior=1.45, sheen=(.05, .4))),
+    "H_Cord": ("編みコード_ピンク", dict(metal=0., rough=.55, ior=1.3)),
     "H_Label": ("印刷ラベル_汚れ", dict(metal=0., rough=.62, ior=1.5)),
     "H_Print": ("印刷_くすんだ白", dict(metal=0., rough=.55, ior=1.5)),
     "H_White": ("印刷_ホワイト", dict(metal=0., rough=.55, ior=1.5)),

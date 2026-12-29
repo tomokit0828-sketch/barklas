@@ -1,10 +1,10 @@
 """Skeleton for the lab master, on top of ../lab_coat/rig.py.
-  coat, suit, character: skinned     frame: skinned along the spine     belt, hip unit -> hip     helmet -> head     helper arms: seven bones each, children of the hip
+  coat, suit, character: skinned     frame: skinned along the spine     belt, hip unit -> hip     helmet -> head     helper arms: seven bones each, children of the hip     cords of the mask: a chain of bones each, children of the head
 Clips  Work: the head turns to the sample, one arm shows it, the other scans it     Stow: both arms fold away behind the back and return"""
 import importlib.util, math, os, sys
 import bpy, numpy as np
 from mathutils import Matrix, Vector as V
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import arms as A
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); import arms as A, cords
 _s = importlib.util.spec_from_file_location("coat_rig", os.path.join(HERE, "..", "lab_coat", "rig.py")); R = importlib.util.module_from_spec(_s); _s.loader.exec_module(R)
 CHAIN = ("turret", "upper", "fore", "roll", "hand"); LEVEL = (("hip", 1.035), ("abdomenUpper", 1.11), ("chestLower", 1.19), ("chestUpper", 1.285))
 
@@ -32,17 +32,28 @@ def dress(arm, trim=True):
     if trim: R.trim([o for o in O if o.name.startswith(("Coat_Shell", "Collar"))], [o for o in body if o.name in ("Wearer_Suit", "Wearer_Suit_Parts", "Wearer_Spine")])
     for o in O:
         if o not in gear: R.skin(arm, o)
+    LINES.clear(); LINES.update({o["bone"]: cords.resample(o["line"]) for o in gear if o["bone"].startswith("cord")}); TURN = {b: cords.frames(x, (1, 0, 0)) for b, x in LINES.items()}
+    if LINES:
+        bpy.ops.object.select_all(action="DESELECT"); arm.select_set(True); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT"); E = arm.data.edit_bones
+        for c, x in LINES.items():
+            for i, M in enumerate(TURN[c]): b = E.new(f"{c}_{i}"); b.head = x[i]; b.tail = x[i + 1]; b.align_roll(V(M[:3, 2])); b.parent = E["head"]
+        bpy.ops.object.mode_set(mode="OBJECT")
     groups = {}
     for o in gear: groups.setdefault(o["bone"], []).append(o)
     for b, q in groups.items():
         o = R.join(q, {"hip": "Hip_Unit", "head": "Helmet", "chestUpper": "Yoke_Hooks", "strut": "Back_Frame", "neck": "Neck"}.get(b, b[0].upper() + b[1:]))
         for u in o.data.uv_layers[:1]: u.active = u.active_render = True          # joining forgets which map the textures use
         if b.startswith("skin:"): o.name = o.data.name = b[5:]; R.skin(arm, o)
+        elif b in LINES: v = np.array([(o.matrix_world @ v.co)[:] for v in o.data.vertices]); o.name = o.data.name = f"Mask_{b.capitalize()}"; R.skin(arm, o, cords.weights(v, LINES[b]), [f"{b}_{i}" for i in range(cords.SEG)])
         elif b == "neck": z = np.array([(o.matrix_world @ v.co).z for v in o.data.vertices]); u = np.clip((z - 1.318) / .066, 0, 1); u = u * u * (3 - 2 * u); R.skin(arm, o, np.stack([np.interp(u, (0, .5, 1), q) for q in ((1, 0, 0), (0, 1, 0), (0, 0, 1))], 1), ["chestUpper", "neckLower", "head"])
         elif b == "strut":                     # bends with the spine
             z = np.array([(o.matrix_world @ v.co).z for v in o.data.vertices]); n = [k for k, _ in LEVEL]; h = [q for _, q in LEVEL]; R.skin(arm, o, np.stack([np.interp(z, h, np.eye(4)[i]) for i in range(4)], 1), n)
         else: R.rigid(arm, o, b)
     clip(arm, "Work", A.moment, look); clip(arm, "Stow", A.folded, None); return arm
+
+
+SWUNG = {}
+LINES = {}                                    # centre lines of the cords at rest
 
 
 def look(f):
@@ -86,6 +97,17 @@ def clip(arm, name, poses, head):
         for n, w in (("neckLower", .3), ("head", .7)): x, y, z = q_[n]; q_[n] = (x + d * w, y, z + a * w)
         for n, w in q_.items(): turn(arm, n, w, f)
         p = arm.pose.bones["hip"]; p.location = B["hip"].matrix_local.to_3x3().inverted() @ V(shift); p.keyframe_insert("location", frame=f)
+    if LINES:                                  # the cords follow the finished movement of the head
+        sc = bpy.context.scene; H = []; K = sorted(LINES)
+        for f in range(1, 242): sc.frame_set(f); H.append(np.array(arm.pose.bones["head"].matrix))
+        shape, M = cords.swing([LINES[c] for c in K], H, np.array(B["head"].matrix_local)); SWUNG[name] = shape, M
+        for f in range(1, 242, 2):
+            for c, x in zip(K, shape[f - 1]):
+                for i, (m, r0) in enumerate(zip(cords.frames(x, M[f - 1][:3, 0]), cords.frames(LINES[c], (1, 0, 0)))):
+                    b = B[f"{c}_{i}"]; d = (B["head"].matrix_local.inverted() @ b.matrix_local).inverted() @ Matrix(H[f - 1]).inverted() @ Matrix(m @ np.linalg.inv(r0)) @ b.matrix_local; r = d.to_quaternion(); p = arm.pose.bones[b.name]; p.rotation_mode = "QUATERNION"
+                    if b.name in last and last[b.name].dot(r) < 0: r.negate()
+                    last[b.name] = r.copy(); p.rotation_quaternion = r; p.location = d.to_translation(); p.keyframe_insert("rotation_quaternion", frame=f); p.keyframe_insert("location", frame=f)
+        for j, c in enumerate(K): q = np.array([(x[j] - m[:3, 3]) @ m[:3, :3] - LINES[c] for x, m in zip(shape, M)]); print("SWING", name, c, "against the head up to", round(float(np.linalg.norm(q, axis=2).max()) * 1000, 1), "mm; from side to side", np.round(np.ptp(q, axis=0).max(0) * 1000, 1), "mm; loop closes to", round(float(np.linalg.norm(shape[0][j] - shape[-1][j], axis=1).max()) * 1000, 2), "mm")
     ad = arm.animation_data; a, s = ad.action, ad.action_slot; a.name = name; ad.action = None; t = ad.nla_tracks.new(); t.name = name; q = t.strips.new(name, 1, a); t.mute = name != "Work"
     if q.action_slot is None: q.action_slot = s
     for p in arm.pose.bones: p.matrix_basis = Matrix.Identity(4)
