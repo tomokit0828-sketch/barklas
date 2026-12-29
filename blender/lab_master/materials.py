@@ -7,6 +7,10 @@ import bpy
 TABLE = {
     "H_Skull": ("鍛造スチール_槌目", dict(metal=.92, rough=.52, ior=2.2)),
     "H_SkullR": ("鍛造スチール_槌目_暗", dict(metal=.85, rough=.46, ior=2.0)),
+    "H_CrownR": ("塗装スチール_オリーブグレー_暗", dict(metal=.35, rough=.44, ior=1.5, coat=(.12, .35))),
+    "H_Chin": ("ポリマー_マゼンタ_顎", dict(metal=0., rough=.42, ior=1.5, coat=(.25, .3))),
+    "H_MaskShell": ("ゴム_黒_つや消し", dict(metal=0., rough=.74, ior=1.52)),
+    "H_Grime": ("ラベルの汚れ", dict(metal=0., rough=.8, ior=1.45)),
     "H_Crown": ("塗装スチール_オリーブグレー", dict(metal=.35, rough=.44, ior=1.5, coat=(.12, .35))),
     "H_Blue": ("塗装スチール_ブルーグレー", dict(metal=.45, rough=.45, ior=1.5, coat=(.14, .30))),
     "H_Pale": ("スチール_淡色", dict(metal=.8, rough=.46, ior=2.5)),
