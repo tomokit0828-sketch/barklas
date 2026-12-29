@@ -1,16 +1,58 @@
 """Surfaces as a painter would finish them: paint worn off the edges, dirt in the grooves, uneven gloss.  Built as Blender shaders, then baked into one set of textures.
 python wear.py in.blend out.blend name [size] [samples]      glass, displays and tiny lamps keep their own materials"""
 import os, sys, time
-import bpy, numpy as np
+import bpy, bmesh, numpy as np
+from mathutils import Vector
+from mathutils.kdtree import KDTree
 src, dst, NAME = sys.argv[1:4]; PX = int(sys.argv[4]) if len(sys.argv) > 4 else 4096; SPP = int(sys.argv[5]) if len(sys.argv) > 5 else 6; t0 = time.time(); K = float(os.environ.get("WEAR_SCALE", 1))          # size of the model against the size it is worn at; PREVIEW=1 saves the live shaders without baking
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(src)); sc = bpy.context.scene; bpy.ops.preferences.addon_enable(module="cycles"); sc.render.engine = "CYCLES"; sc.cycles.samples = SPP; sc.cycles.use_denoising = False
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import materials; print("substances set", sum(materials.apply(m) for m in bpy.data.materials)); KEEP = ("Clear", "Fluid", "H_Screen", "Elastic")
 #            worn edge colour, how much, dirt
-WEAR = {"H_SkullR": ((.45, .45, .42), .55, .9), "H_Crown": ((.55, .55, .50), .7, .7), "H_Skull": ((.70, .69, .65), .55, .9), "H_Blue": ((.30, .37, .52), .55, .85), "H_Purple": ((.40, .38, .42), .60, .5), "H_PurpleHex": ((.40, .38, .42), .35, .5), "H_Can": ((.15, .15, .16), .55, .7), "H_Magenta": ((.55, .25, .48), .45, .5), "H_Gun": ((.60, .57, .57), .75, .95), "H_Dark": ((.27, .27, .28), .6, .85), "H_Rubber": ((.075, .073, .072), .5, .8), "H_Cushion": ((.04, .04, .045), .4, .4), "H_Foam": ((.05, .045, .055), .4, .4), "H_BlueTab": ((.20, .35, .75), .4, .4), "H_HoseM": ((.30, .05, .16), .15, .5), "H_HoseR": ((.75, .10, .08), .15, .5), "H_Chrome": ((.8, .8, .8), .3, .6), "H_Eye": ((.30, .33, .42), .35, .4), "H_Pleat": ((.42, .20, .38), .5, .5), "H_Pipe": ((.12, .10, .10), .4, .5), "H_Navy": ((.22, .24, .30), .5, .5), "H_Rod": ((.45, .43, .44), .6, .6), "H_Pale": ((.70, .66, .64), .6, .7), "H_Black2": ((.10, .10, .11), .5, .5), "H_Key": ((.45, .44, .43), .4, .6), "H_Grey": ((.10, .10, .10), .8, .5), "H_Label": ((.10, .10, .10), 1., .4), "H_White": ((.45, .45, .45), .20, .0), "H_Steel": ((.75, .76, .76), .5, .85), "H_Rose": ((.65, .30, .48), .45, .5), "H_Piping": ((.20, .16, .24), .4, .5), "H_Cord": ((.8, .1, .3), 0., .4), "H_Cloth": ((.4, .02, .03), 0., .7),
+WEAR = {"H_SkullR": ((.45, .45, .42), .55, .9), "H_Crown": ((.55, .55, .50), .7, .7), "H_Skull": ((.70, .69, .65), .55, .9), "H_Blue": ((.30, .37, .52), .55, .85), "H_Purple": ((.40, .30, .48), .28, .5), "H_PurpleHex": ((.40, .38, .42), .35, .5), "H_Can": ((.15, .15, .16), .55, .7), "H_Magenta": ((.55, .25, .48), .45, .5), "H_Gun": ((.60, .57, .57), .75, .95), "H_Dark": ((.27, .27, .28), .6, .85), "H_Rubber": ((.075, .073, .072), .5, .8), "H_Cushion": ((.04, .04, .045), .4, .4), "H_Foam": ((.05, .045, .055), .4, .4), "H_BlueTab": ((.20, .35, .75), .4, .4), "H_HoseM": ((.30, .05, .16), .15, .5), "H_HoseR": ((.75, .10, .08), .15, .5), "H_Chrome": ((.8, .8, .8), .3, .6), "H_Eye": ((.30, .33, .42), .35, .4), "H_Pleat": ((.42, .20, .38), .5, .5), "H_Pipe": ((.12, .10, .10), .4, .5), "H_Navy": ((.22, .24, .30), .5, .5), "H_Rod": ((.45, .43, .44), .6, .6), "H_Pale": ((.70, .66, .64), .6, .7), "H_Black2": ((.10, .10, .11), .5, .5), "H_Key": ((.45, .44, .43), .4, .6), "H_Grey": ((.10, .10, .10), .8, .5), "H_Label": ((.10, .10, .10), 1., .4), "H_White": ((.45, .45, .45), .20, .0), "H_Steel": ((.75, .76, .76), .5, .85), "H_Rose": ((.65, .30, .48), .45, .5), "H_Piping": ((.20, .16, .24), .4, .5), "H_Cord": ((.8, .1, .3), 0., .4), "H_Cloth": ((.4, .02, .03), 0., .7),
         "Shell_Black": ((.26, .25, .28), .75, .45), "Gunmetal": ((.62, .60, .66), .7, .7), "Violet_Anodised": ((.45, .32, .75), .5, .4), "Titanium": ((.72, .70, .74), .5, .6), "Carbon": ((.08, .08, .09), .3, .4), "Black_Matt": ((.06, .06, .07), .5, .4), "Elastomer": ((.05, .05, .055), .4, .4), "Hose": ((.05, .05, .055), .3, .4)}
 SCAR = {"H_Blue": .06, "H_Purple": .10, "H_PurpleHex": 0., "H_Magenta": .10, "H_Pleat": .10, "H_Eye": 0., "H_Rubber": .05, "H_Foam": 0., "H_Label": .95, "H_White": .35}          # chips and scratches: sprayed parts in the pictures are smooth, the label is not
 GRAIN = {"H_Can": 3.2, "H_Dark": 2.2, "H_Rubber": 1.3, "H_Blue": .5, "H_Eye": .1, "H_Purple": .5, "H_Foam": 2.}          # sand of the casting, tooth of the rubber
-objs = [o for o in bpy.data.objects if o.type == "MESH"]; mats = sorted({m for o in objs for m in o.data.materials if m and not m.name.startswith(KEEP)}, key=lambda m: m.name)
+#  light guides and lamp glass: brightest where the source sits behind them, deeper colour towards the rim.  the figures are what the middle gains (linear colour)
+LAMPS = {"H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26))
+HALO = []; DG = bpy.context.evaluated_depsgraph_get()
+def cores(o):
+    """Vertex value Core: 0 at the rim of a lamp, 1 in its middle.  The faces are cut fine enough to carry it."""
+    slot = {i for i, m in enumerate(o.data.materials) if m and m.name in LAMPS}
+    if not slot: return
+    bm = bmesh.new(); bm.from_mesh(o.data); lay = bm.verts.layers.float.new("Core"); mine = lambda: [f for f in bm.faces if f.material_index in slot]; area = sum(f.calc_area() for f in mine()); h = max(.0010 * K, min(.0024 * K, area ** .5 / 14))
+    for _ in range(8):
+        bmesh.ops.triangulate(bm, faces=[f for f in mine() if len(f.verts) > 3]); long_ = [e for e in {e for f in mine() for e in f.edges} if e.calc_length() > h]
+        if not long_: break
+        bmesh.ops.subdivide_edges(bm, edges=long_, cuts=1)
+    bmesh.ops.triangulate(bm, faces=[f for f in mine() if len(f.verts) > 3]); todo = set(mine())
+    lamp_edge = lambda e: len(e.link_faces) != 2 or e.link_faces[0].material_index != e.link_faces[1].material_index
+    while todo:
+        f0 = todo.pop(); patch = [f0]; stack = [f0]; edge = set()
+        while stack:
+            for e in stack.pop().edges:
+                if lamp_edge(e): edge.update(e.verts); continue
+                for g in e.link_faces:
+                    if g in todo: todo.discard(g); patch.append(g); stack.append(g)
+        vs = {v for f in patch for v in f.verts}
+        if not edge:                             # a lamp that is a body of its own: its broad face glows, the bevels and sides are the rim
+            n = sum((f.normal * f.calc_area() for f in patch if abs(f.normal.dot(max(patch, key=lambda q: q.calc_area()).normal)) > .97 and f.normal.dot(max(patch, key=lambda q: q.calc_area()).normal) > 0), Vector()).normalized() if len(patch) < 400 else None
+            if n is None: ns = {}; [ns.__setitem__(k, ns.get(k, 0) + f.calc_area()) for f in patch for k in [tuple(round(c, 1) for c in f.normal)]]; n = Vector(max(ns, key=ns.get)).normalized()
+            edge = {v for f in patch if abs(f.normal.dot(n)) < .96 for v in f.verts}
+        area_ = sum(f.calc_area() for f in patch) or 1e-12; mid_ = sum((f.calc_center_median() * f.calc_area() for f in patch), Vector()) / area_; mt = o.data.materials[f0.material_index]
+        if area_ > 2.5e-5 * K * K and mt.name in ("H_Red", "H_Green", "H_Pink", "H_LampHot"):          # its light on the parts beside it, which a sunk lamp cannot reach by itself
+            far = max((f.calc_center_median() - mid_ for f in patch), key=lambda q: q.length); picks = [Vector()] + ([far * .6, far * -.6] if far.length > .012 * K else [])
+            for q in picks:
+                f = min(patch, key=lambda f: (f.calc_center_median() - mid_ - q).length)
+                c_ = o.matrix_world @ f.calc_center_median(); up_ = min(.0130 * K, area_ ** .5 * .75); ways = [d_ for d_ in (f.normal, -f.normal) if not sc.ray_cast(DG, c_ + d_ * .0004 * K, d_, distance=.03 * K)[0]] if (f.calc_center_median() - mid_ - q).length < .010 * K else []
+                if ways: HALO.append((c_ + ways[0] * up_, mt.name, min(1.4, (area_ ** .5 / (.020 * K)) ** 2) / len(picks) ** .5 * (up_ / (.0130 * K)) ** 2))
+        if not edge: continue
+        kd = KDTree(len(edge)); [kd.insert(v.co, i) for i, v in enumerate(edge)]; kd.balance(); d = {v: kd.find(v.co)[2] for v in vs}; top = max(d.values())
+        for v in vs - edge: v[lay] = d[v] / top if top > 1e-6 else 0
+    bm.to_mesh(o.data); bm.free()
+objs = [o for o in bpy.data.objects if o.type == "MESH"]; [cores(o) for o in objs]; halos = []
+for p_, n_, e_ in HALO:
+    l_ = bpy.data.lights.new("Halo", "POINT"); l_.color = next(n for n in bpy.data.materials[n_].node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Color"].default_value[:3]; l_.energy = float(os.environ.get("HALO", .038)) * K * K * e_; l_.shadow_soft_size = .004 * K; q_ = bpy.data.objects.new("Halo", l_); sc.collection.objects.link(q_); q_.location = p_; q_.visible_camera = q_.visible_glossy = False; halos.append(q_)
+print("halos", len(halos)); mats = sorted({m for o in objs for m in o.data.materials if m and not m.name.startswith(KEEP)}, key=lambda m: m.name)
 for o in objs:
     if "UVMap" not in o.data.uv_layers: o.data.uv_layers.new(name="UVMap")
     a = o.data.uv_layers.new(name="Atlas"); o.data.uv_layers.active = a; o.data.uv_layers["UVMap"].active_render = True
@@ -22,7 +64,7 @@ for b_, q in group.items():                  # one mesh per bone: baking rebuild
     q[0].data.uv_layers["UVMap"].active_render = True; q[0].data.uv_layers.active = q[0].data.uv_layers["Atlas"]; objs.append(q[0])
 baked = [o for o in objs if any(m in mats for m in o.data.materials)]
 bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in baked]; bpy.context.view_layer.objects.active = baked[0]
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0., area_weight=.3); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin=2.5 / PX, margin_method="ADD", shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT"); print("unwrapped", len(baked), "parts", round(time.time() - t0), "s", flush=True)
+if not os.environ.get("PREVIEW"): bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0., area_weight=.3); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin=2.5 / PX, margin_method="ADD", shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT"); print("unwrapped", len(baked), "parts", round(time.time() - t0), "s", flush=True)
 img = {}
 for k, px, col in (("Base", PX, True), ("ORM", PX, False), ("Normal", PX, False)): i = bpy.data.images.new(f"Bake_{NAME}_{k}", px, px, float_buffer=False); i.colorspace_settings.name = "sRGB" if col else "Non-Color"; img[k] = i
 rig = {}
@@ -45,14 +87,20 @@ for m in mats:                               # shader: edge mask from the bevel 
         patchy = ramp(noise(48), .38, .62); fine = ramp(noise(420, 3), .40, .60); lines = math_("MULTIPLY", math_("MAXIMUM", scratch((.3, .9, .2), 300), scratch((1.2, .1, 1.1), 240)), ramp(noise(34, 5), .52, .66)); chips = math_("MULTIPLY", math_("MULTIPLY", ramp(noise(150, 9, .74), .68, .71), ramp(noise(26, 3), .50, .62)), 0. if soft else SCAR.get(m.name, .8) * w[1])
         mask = math_("MINIMUM", 1., math_("MAXIMUM", math_("MULTIPLY", math_("MULTIPLY", edge, math_("ADD", .30, math_("MULTIPLY", patchy, .70))), math_("MULTIPLY", math_("ADD", .5, math_("MULTIPLY", fine, .5)), w[1])), math_("MAXIMUM", chips, math_("MULTIPLY", lines, 0. if soft else min(.45, SCAR.get(m.name, .45)) * w[1]))))
         dirt = math_("MULTIPLY", math_("MULTIPLY", ramp(math_("SUBTRACT", 1., ao.outputs["AO"]), .18, .75), math_("ADD", .55, math_("MULTIPLY", patchy, .45))), w[2]); dust = math_("MULTIPLY", math_("MULTIPLY", ramp(noise(30, 12, .78), .47, .74), math_("ADD", .4, math_("MULTIPLY", fine, .6))), .045 if black else .05)
-        tone = math_("ADD", .74, math_("MULTIPLY", noise(16, 9, .68), .48)); shade = math_("MULTIPLY", tone, math_("ADD", .14, math_("MULTIPLY", ramp(deep.outputs["AO"], .14, .95), .86))); hsv = new("ShaderNodeHueSaturation"); L.new(shade, hsv.inputs["Value"]); (L.new(base, hsv.inputs["Color"]) if hasattr(base, "links") else setattr(hsv.inputs["Color"], "default_value", base))
-        col = mix(dirt, mix(dust, mix(mask, hsv.outputs[0], w[0]), (.17, .16, .15)), (.010, .009, .009))
+        tone = math_("ADD", .74, math_("MULTIPLY", noise(16, 9, .68), .48)); shade = math_("MULTIPLY", tone, math_("ADD", .14, math_("MULTIPLY", ramp(deep.outputs["AO"], .14, .95), .86))); hsv = new("ShaderNodeHueSaturation"); L.new(shade, hsv.inputs["Value"]); (L.new(base, hsv.inputs["Color"]) if hasattr(base, "links") else setattr(hsv.inputs["Color"], "default_value", base)); L.new(math_("ADD", 1.30, math_("MULTIPLY", ramp(deep.outputs["AO"], .14, .95), -.30)), hsv.inputs["Saturation"])
+        up = new("ShaderNodeSeparateXYZ"); L.new(geo.outputs["Normal"], up.inputs[0]); tint = mix(ramp(up.outputs[2], -.75, .90), (.90, .74, .84), (1.08, 1.11, 1.22)); lit = new("ShaderNodeMix", data_type="RGBA", blend_type="MULTIPLY"); lit.inputs[0].default_value = 1.; L.new(hsv.outputs[0], lit.inputs[6]); L.new(tint, lit.inputs[7])
+        col = mix(dirt, mix(dust, mix(mask, lit.outputs[2], w[0]), (.17, .16, .15)), (.010, .009, .009))
         smear = noise(42, 10, .72); ro = math_("ADD", math_("ADD", rough - (.21 if black else .17), math_("MULTIPLY", smear, .46 if black else .36)), math_("ADD", math_("MULTIPLY", mask, -.08 if painted else .04), math_("ADD", math_("MULTIPLY", dirt, .35), math_("MULTIPLY", dust, .5)))); me = math_("MULTIPLY", math_("ADD", metal, math_("MULTIPLY", mask, (.9 - metal) if painted else 0.)), math_("SUBTRACT", 1., math_("MAXIMUM", math_("MULTIPLY", dirt, .8), dust)))
         nl = I["Normal"].links; bump = new("ShaderNodeBump"); bump.inputs["Strength"].default_value = .45; bump.inputs["Distance"].default_value = .0004 * K; L.new(math_("SUBTRACT", math_("ADD", math_("MULTIPLY", noise(900, 3), .16 * GRAIN.get(m.name, 1.)), math_("MULTIPLY", noise(210, 4), .25)), mask), bump.inputs["Height"]); L.new(nl[0].from_socket, bump.inputs["Normal"]) if nl else L.new(bev.outputs[0], bump.inputs["Normal"]); L.new(bump.outputs[0], I["Normal"])
         L.new(col, I["Base Color"]); L.new(ro, I["Roughness"]); L.new(me, I["Metallic"]); aov = ao.outputs["AO"]
     else: col, ro, me, aov = base, rough, metal, 1.
+    ray = None
+    if m.name in LAMPS:
+        c = I["Emission Color"].default_value[:3]; hot = LAMPS[m.name]; at_ = new("ShaderNodeAttribute", attribute_name="Core"); cr = new("ShaderNodeValToRGB"); el = cr.color_ramp.elements; cr.color_ramp.interpolation = "EASE"; el[0].position = 0.; el[0].color = (*(v * .38 for v in c), 1); el[1].position = 1.; el[1].color = (*(min(1., v + h_) for v, h_ in zip(c, hot)), 1); e_ = el.new(.34); e_.color = (*(v * .88 for v in c), 1)
+        L.new(at_.outputs["Fac"], cr.inputs[0]); ray = cr.outputs[0]; L.new(ray, I["Emission Color"]); col = tuple(v * .45 for v in c); I["Base Color"].default_value = (*col, 1)
+    if os.environ.get("PREVIEW") and I["Emission Strength"].default_value: lp = new("ShaderNodeLightPath"); s_ = I["Emission Strength"].default_value; L.new(math_("ADD", s_, math_("MULTIPLY", lp.outputs["Is Diffuse Ray"], s_ * (SPILL - 1))), I["Emission Strength"])
     em = new("ShaderNodeEmission"); cb = new("ShaderNodeCombineColor"); [L.new(v, cb.inputs[i]) if hasattr(v, "links") else setattr(cb.inputs[i], "default_value", v) for i, v in enumerate((aov, ro, me))]; tgt = new("ShaderNodeTexImage"); uv = new("ShaderNodeUVMap", uv_map="Atlas"); L.new(uv.outputs[0], tgt.inputs[0])
-    s = I["Emission Strength"].default_value; g = tuple(c * min(1, s / 8) for c in I["Emission Color"].default_value[:3]) if s else (0, 0, 0); rig[m] = (nt, b, out, em, tgt, col, cb.outputs[0], (*g, 1))
+    s = I["Emission Strength"].default_value; g = tuple(c * min(1, s / 8) for c in I["Emission Color"].default_value[:3]) if s else (0, 0, 0); rig[m] = (nt, b, out, em, tgt, col, cb.outputs[0], ray)
 if os.environ.get("PREVIEW"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(dst)); print("PREVIEW", round(time.time() - t0), "s"); sys.exit()
 sc.render.bake.margin = 4; sc.render.bake.use_selected_to_active = False
 holders = {}
@@ -66,18 +114,21 @@ for k in ("Base", "ORM", "Normal"):
         v = {"Base": col, "ORM": orm}[k]; [nt.links.remove(l) for l in list(em.inputs[0].links)]; nt.links.new(v, em.inputs[0]) if hasattr(v, "links") else setattr(em.inputs[0], "default_value", (*v[:3], 1)); nt.links.new(em.outputs[0], out.inputs[0])
     sc.cycles.samples = max(1, SPP // 2) if k == "Normal" else SPP; bpy.ops.object.bake(type="NORMAL" if k == "Normal" else "EMIT", margin=4); img[k].pack(); print("baked", k, round(time.time() - t0), "s", flush=True)
 glow = bpy.data.images.new(f"Bake_{NAME}_Glow", PX // 2, PX // 2, float_buffer=False); glow.colorspace_settings.name = "sRGB"          # light of the lamps on the parts around them
-for nt, b, out, em, tgt, col, orm, g in rig.values(): tgt.image = glow; nt.nodes.active = tgt
+lamp = bpy.data.images.new("tmp_lamp", PX // 2, PX // 2, float_buffer=False); lamp.colorspace_settings.name = "sRGB"
+for nt, b, out, em, tgt, col, orm, g in rig.values(): tgt.image = lamp; nt.nodes.active = tgt; [nt.links.remove(l) for l in list(em.inputs[0].links)]; nt.links.new(g, em.inputs[0]) if g else setattr(em.inputs[0], "default_value", (0, 0, 0, 1)); nt.links.new(em.outputs[0], out.inputs[0])
+sc.cycles.samples = 2; bpy.ops.object.bake(type="EMIT", margin=4)
+for nt, b, out, em, tgt, col, orm, g in rig.values(): tgt.image = glow; nt.nodes.active = tgt; nt.links.new(b.outputs[0], out.inputs[0]); M_ = b.inputs["Metallic"]; [nt.links.remove(l) for l in list(M_.links)]; M_.default_value = 0          # light on bare metal is kept as well
 if sc.world: sc.world = None
 lamps = [I_ for m in rig for I_ in [next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]] if I_.default_value]
-for I_ in lamps: I_.default_value *= 5
-sc.cycles.samples = 48; sc.cycles.use_denoising = True; bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT", "COLOR"}, margin=4); glow.pack(); [setattr(I_, "default_value", I_.default_value / 5) for I_ in lamps]; print("baked Glow", round(time.time() - t0), "s", flush=True)
+for I_ in lamps: I_.default_value *= SPILL
+sc.cycles.samples = 48; sc.cycles.use_denoising = True; bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT", "COLOR"}, margin=4); [setattr(I_, "default_value", I_.default_value / SPILL) for I_ in lamps]; a, u = np.empty(len(glow.pixels), np.float32), np.empty(len(glow.pixels), np.float32); glow.pixels.foreach_get(a); lamp.pixels.foreach_get(u); a, u = a.reshape(-1, 4), u.reshape(-1, 4); q = u[:, :3].max(1) > .004; a[q] = u[q]; glow.pixels.foreach_set(a.ravel()); glow.update(); glow.pack(); bpy.data.images.remove(lamp); [bpy.data.objects.remove(q_) for q_ in halos]; print("baked Glow", round(time.time() - t0), "s", flush=True)
 for m, n in holders.items(): m.node_tree.nodes.remove(n)
 def finished(m):                             # every substance stays a material of its own; they only share the pictures
     F = bpy.data.materials.new(f"{NAME}_{materials.TABLE[m.name][0]}" if m.name in materials.TABLE else f"{NAME}_{m.name}"); F.use_nodes = True; nt = F.node_tree; b = materials.bsdf(F); tx = {}
     for i, (k, p) in enumerate(img.items()): tx[k] = nt.nodes.new("ShaderNodeTexImage"); tx[k].image = p; tx[k].label = {"Base": "Colour", "ORM": "Roughness (G)  Metal (B)", "Normal": "Relief"}[k]; tx[k].location = (-700, 300 - 300 * i)
     sp = nt.nodes.new("ShaderNodeSeparateColor"); nm = nt.nodes.new("ShaderNodeNormalMap"); sp.location, nm.location = (-350, 0), (-350, -300); L = nt.links.new; L(tx["ORM"].outputs[0], sp.inputs[0]); L(tx["Base"].outputs[0], b.inputs["Base Color"]); L(sp.outputs[1], b.inputs["Roughness"]); L(sp.outputs[2], b.inputs["Metallic"]); L(tx["Normal"].outputs[0], nm.inputs[1]); L(nm.outputs[0], b.inputs["Normal"])
     I = materials.bsdf(m).inputs; b.inputs["Emission Color"].default_value = I["Emission Color"].default_value; b.inputs["Emission Strength"].default_value = I["Emission Strength"].default_value; materials.apply(F, m.name, True)
-    if not I["Emission Strength"].default_value: q = nt.nodes.new("ShaderNodeTexImage"); q.image = glow; q.label = "Light of the lamps"; q.location = (-700, -900); L(q.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = 1.
+    if m.name in LAMPS or not I["Emission Strength"].default_value: s_ = I["Emission Strength"].default_value; q = nt.nodes.new("ShaderNodeTexImage"); q.image = glow; q.label = "Light of the lamps"; q.location = (-700, -900); L(q.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = s_ or 1.
     return F
 F = {m: finished(m) for m in rig}
 for o in objs:
