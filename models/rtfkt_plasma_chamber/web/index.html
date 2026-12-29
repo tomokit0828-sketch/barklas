@@ -25,8 +25,11 @@
     <button data-mode="look" class="on">見回す</button>
     <button data-mode="part">物を見る</button>
   </nav>
+  <button id="worldbtn">構成</button>
   <button id="logbtn">日誌</button>
   <button id="scalebtn">実寸</button>
+  <button id="bookbtn">来訪記録<em id="bookn"></em></button>
+  <span id="chrome"><claude-people></claude-people><claude-share></claude-share><claude-comment></claude-comment></span>
   <span id="here"></span>
 </header>
 
@@ -47,6 +50,19 @@
 <div id="parts" class="hide"></div>
 <div id="scale" class="hide"></div>
 <div id="pick" class="hide"></div>
+<div id="peers"></div>
+
+<aside id="book" class="hide">
+  <button id="bookclose">×</button>
+  <h2>来訪記録</h2>
+  <p id="bookstate">読んでいます…</p>
+  <form id="booksign" class="hide">
+    <input id="bookname" maxlength="24" placeholder="名" autocomplete="off">
+    <input id="bookline" maxlength="120" placeholder="ひとこと" autocomplete="off">
+    <button type="submit">署名する</button>
+  </form>
+  <ol id="booklist"></ol>
+</aside>
 
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js",

@@ -1,0 +1,16 @@
+{
+ "name": "PERPETUUS",
+ "keeper": "MELLOW",
+ "note": "棟を足すには、この配列に一つ加え、その folder に tour.json / lab_hi.glb / pano / part を置く。ページ側の書き換えは要らない。",
+ "wings": [
+  {"id":"f07","code":"FACILITY 07","name":"本館","folder":".","state":"稼働",
+   "lead":"プラズマCVD で炭素繊維を直接生やす炉を中心に、計測・無菌・孵卵・整備を一棟へ収めた。",
+   "floor":"12.4 × 14.0 m","height":"4.70 m"},
+  {"id":"f08","code":"FACILITY 08","name":"貯蔵棟","folder":null,"state":"構想",
+   "lead":"VC-1 カートリッジの充填と保管。本館の動力はすべてここから渡る。"},
+  {"id":"f09","code":"FACILITY 09","name":"培養棟","folder":null,"state":"構想",
+   "lead":"標本三体と孵卵機を本館から移し、灌流を専用系統に分ける。"},
+  {"id":"f10","code":"FACILITY 10","name":"書庫","folder":null,"state":"構想",
+   "lead":"参照した論文と、ドラゴンのような出所不明の採集物を並べて置く。"}
+ ]
+}
