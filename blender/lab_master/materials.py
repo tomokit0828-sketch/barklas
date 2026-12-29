@@ -34,7 +34,7 @@ TABLE = {
     "H_BlueEye": ("塗装スチール_スレートネイビー_つや消し", dict(metal=.30, rough=.47, ior=1.5)),
     "H_BlueEdge": ("塗装スチール_ブルーグレー_面取り", dict(metal=.55, rough=.32, ior=1.5)),
     "H_BlueRim": ("塗装スチール_ブルーグレー_すり鉢", dict(metal=.45, rough=.30, ior=1.5, coat=(.2, .25))),
-    "H_Cone": ("研磨スチール_緑がかり", dict(metal=.45, rough=.40, ior=2.0)),
+    "H_Cone": ("研磨スチール_緑がかり", dict(metal=.75, rough=.62, ior=1.8)),
     "H_Purple": ("塗装スチール_パープル", dict(metal=0., rough=.66, ior=1.24)),
     "H_PurpleHex": ("滑り止め樹脂_パープル", dict(metal=0., rough=.52, ior=1.53)),
     "H_Gun": ("ガンメタル", dict(metal=1., rough=.36, ior=2.5)),
