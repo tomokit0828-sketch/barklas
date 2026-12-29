@@ -13,7 +13,8 @@ WEAR = {"H_SkullR": ((.45, .45, .42), .55, .9), "H_Crown": ((.55, .55, .50), .7,
 SCAR = {"H_Blue": .06, "H_Purple": .10, "H_PurpleHex": 0., "H_Magenta": .10, "H_Pleat": .10, "H_Eye": 0., "H_Rubber": .05, "H_MaskShell": .05, "H_Chin": .10, "H_Foam": 0., "H_Label": .95, "H_White": .35}          # chips and scratches: sprayed parts in the pictures are smooth, the label is not
 GRAIN = {"H_Can": 3.2, "H_Dark": 2.2, "H_Rubber": 1.3, "H_MaskShell": 1.3, "H_Blue": .5, "H_Eye": .1, "H_Purple": .5, "H_Foam": 2.}          # sand of the casting, tooth of the rubber
 #  light guides and lamp glass: brightest where the source sits behind them, deeper colour towards the rim.  the figures are what the middle gains (linear colour)
-LAMPS = {"H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26))
+LAMPS = {"H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedEye": (0, 0, 0), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26)); SPILL_OF = {"H_RedEye": .16}; LIPGLOW = .08
+RAMP = {"H_RedEye": ((0., "7a0a10"), (.26, "dc1219"), (.52, "fd4043"), (.76, "fc6664"), (1., "ff9090"))}          # read off the pictures of the helmet
 HALO = []; DG = bpy.context.evaluated_depsgraph_get()
 def cores(o):
     """Vertex value Core: 0 at the rim of a lamp, 1 in its middle.  The faces are cut fine enough to carry it."""
@@ -39,15 +40,18 @@ def cores(o):
             if n is None: ns = {}; [ns.__setitem__(k, ns.get(k, 0) + f.calc_area()) for f in patch for k in [tuple(round(c, 1) for c in f.normal)]]; n = Vector(max(ns, key=ns.get)).normalized()
             edge = {v for f in patch if abs(f.normal.dot(n)) < .96 for v in f.verts}
         area_ = sum(f.calc_area() for f in patch) or 1e-12; mid_ = sum((f.calc_center_median() * f.calc_area() for f in patch), Vector()) / area_; mt = o.data.materials[f0.material_index]
-        if area_ > 2.5e-5 * K * K and mt.name in ("H_Red", "H_Green", "H_Pink", "H_LampHot"):          # its light on the parts beside it, which a sunk lamp cannot reach by itself
+        if area_ > 2.5e-5 * K * K and mt.name in ("H_Red", "H_RedEye", "H_Green", "H_Pink", "H_LampHot"):          # its light on the parts beside it, which a sunk lamp cannot reach by itself
             far = max((f.calc_center_median() - mid_ for f in patch), key=lambda q: q.length); picks = [Vector()] + ([far * .6, far * -.6] if far.length > .012 * K else [])
             for q in picks:
                 f = min(patch, key=lambda f: (f.calc_center_median() - mid_ - q).length)
                 c_ = o.matrix_world @ f.calc_center_median(); up_ = min(.0130 * K, area_ ** .5 * .75); ways = [d_ for d_ in (f.normal, -f.normal) if not sc.ray_cast(DG, c_ + d_ * .0004 * K, d_, distance=.03 * K)[0]] if (f.calc_center_median() - mid_ - q).length < .010 * K else []
-                if ways: HALO.append((c_ + ways[0] * up_, mt.name, {"H_Red": 1.6, "H_Pink": .3}.get(mt.name, 1.) * min(1.4, (area_ ** .5 / (.020 * K)) ** 2) / len(picks) ** .5 * (up_ / (.0130 * K)) ** 2))
+                if ways: HALO.append((c_ + ways[0] * up_, mt.name, {"H_Red": 1.6, "H_RedEye": .25, "H_Pink": .3}.get(mt.name, 1.) * min(1.4, (area_ ** .5 / (.020 * K)) ** 2) / len(picks) ** .5 * (up_ / (.0130 * K)) ** 2))
         if o.name.startswith("EyeR_Light"):          # a round bar: hot along its middle, deep red towards both ends and its underside
             c0 = sum((v.co for v in vs), Vector()) / len(vs); ax = max((v.co - c0 for v in vs), key=lambda q: q.length).normalized(); hl = max(abs((v.co - c0).dot(ax)) for v in vs)
-            for v in vs: v[lay] = min(1., 1.6 * (1 - (abs((v.co - c0).dot(ax)) / hl) ** 3)) * max(0., v.normal.dot(Vector((.3, -.9, .32)).normalized())) ** 1.5
+            up_ = Vector((0, 0, 1)); up_ = (up_ - ax * up_.dot(ax)).normalized(); st = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1., max(0., (x - a) / (b - a))))
+            for v in vs: u_ = v.normal.dot(up_); v[lay] = st(.62, -.62, u_) * (1 - .62 * (abs((v.co - c0).dot(ax)) / hl) ** 3) * (1 - .8 * st(-.72, -.95, u_))          # deep red along the top, palest low in the middle, plain red at the ends
+            out_ = ax.cross(up_); out_ *= -1 if out_.y > 0 else 1
+            for k_ in (-1.0, -.78, -.56, -.33, -.11, .11, .33, .56, .78, 1.0): HALO.append((o.matrix_world @ (c0 + ax * hl * k_ + (up_ * .0058 + out_ * .0054) * K), "H_RedEye", LIPGLOW))          # red light on the shutter above the slit
             continue
         if not edge: continue
         kd = KDTree(len(edge)); [kd.insert(v.co, i) for i, v in enumerate(edge)]; kd.balance(); d = {v: kd.find(v.co)[2] for v in vs}; top = max(d.values())
@@ -105,8 +109,11 @@ for m in mats:                               # shader: edge mask from the bevel 
     ray = None
     if m.name in LAMPS:
         c = I["Emission Color"].default_value[:3]; hot = LAMPS[m.name]; at_ = new("ShaderNodeAttribute", attribute_name="Core"); cr = new("ShaderNodeValToRGB"); el = cr.color_ramp.elements; cr.color_ramp.interpolation = "EASE"; el[0].position = 0.; el[0].color = (*(v * .38 for v in c), 1); el[1].position = 1.; el[1].color = (*(min(1., v + h_) for v, h_ in zip(c, hot)), 1); e_ = el.new(.34); e_.color = (*(v * .88 for v in c), 1)
-        L.new(at_.outputs["Fac"], cr.inputs[0]); ray = cr.outputs[0]; L.new(ray, I["Emission Color"]); col = tuple(v * .45 for v in c); I["Base Color"].default_value = (*col, 1)
-    if os.environ.get("PREVIEW") and I["Emission Strength"].default_value: lp = new("ShaderNodeLightPath"); s_ = I["Emission Strength"].default_value; L.new(math_("ADD", s_, math_("MULTIPLY", lp.outputs["Is Diffuse Ray"], s_ * (SPILL - 1))), I["Emission Strength"])
+        if m.name in RAMP:
+            cr.color_ramp.interpolation = "LINEAR"; el.remove(e_)
+            for i_, (p_, h_) in enumerate(RAMP[m.name]): q_ = el[0] if not i_ else el[len(el) - 1] if p_ == 1 else el.new(p_); q_.position = p_; q_.color = (*(((v / 255 + .055) / 1.055) ** 2.4 for v in bytes.fromhex(h_)), 1)
+        L.new(at_.outputs["Fac"], cr.inputs[0]); ray = cr.outputs[0]; L.new(ray, I["Emission Color"]); col = tuple(v * (.06 if m.name in RAMP else .45) for v in c); I["Base Color"].default_value = (*col, 1)
+    if os.environ.get("PREVIEW") and I["Emission Strength"].default_value: lp = new("ShaderNodeLightPath"); s_ = I["Emission Strength"].default_value; L.new(math_("ADD", s_, math_("MULTIPLY", lp.outputs["Is Diffuse Ray"], s_ * (SPILL * SPILL_OF.get(m.name, 1.) - 1))), I["Emission Strength"])
     em = new("ShaderNodeEmission"); cb = new("ShaderNodeCombineColor"); [L.new(v, cb.inputs[i]) if hasattr(v, "links") else setattr(cb.inputs[i], "default_value", v) for i, v in enumerate((aov, ro, me))]; tgt = new("ShaderNodeTexImage"); uv = new("ShaderNodeUVMap", uv_map="Atlas"); L.new(uv.outputs[0], tgt.inputs[0])
     s = I["Emission Strength"].default_value; g = tuple(c * min(1, s / 8) for c in I["Emission Color"].default_value[:3]) if s else (0, 0, 0); rig[m] = (nt, b, out, em, tgt, col, cb.outputs[0], ray)
 if os.environ.get("PREVIEW"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(dst)); print("PREVIEW", round(time.time() - t0), "s"); sys.exit()
@@ -127,9 +134,9 @@ for nt, b, out, em, tgt, col, orm, g in rig.values(): tgt.image = lamp; nt.nodes
 sc.cycles.samples = 2; bpy.ops.object.bake(type="EMIT", margin=4)
 for nt, b, out, em, tgt, col, orm, g in rig.values(): tgt.image = glow; nt.nodes.active = tgt; nt.links.new(b.outputs[0], out.inputs[0]); M_ = b.inputs["Metallic"]; [nt.links.remove(l) for l in list(M_.links)]; M_.default_value = 0          # light on bare metal is kept as well
 if sc.world: sc.world = None
-lamps = [I_ for m in rig for I_ in [next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]] if I_.default_value]
-for I_ in lamps: I_.default_value *= SPILL
-sc.cycles.samples = 48; sc.cycles.use_denoising = True; bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT", "COLOR"}, margin=4); [setattr(I_, "default_value", I_.default_value / SPILL) for I_ in lamps]; a, u = np.empty(len(glow.pixels), np.float32), np.empty(len(glow.pixels), np.float32); glow.pixels.foreach_get(a); lamp.pixels.foreach_get(u); a, u = a.reshape(-1, 4), u.reshape(-1, 4); q = u[:, :3].max(1) > .004; a[q] = u[q]; glow.pixels.foreach_set(a.ravel()); glow.update(); glow.pack(); bpy.data.images.remove(lamp); [bpy.data.objects.remove(q_) for q_ in halos]; print("baked Glow", round(time.time() - t0), "s", flush=True)
+lamps = [(I_, SPILL * SPILL_OF.get(m.name, 1.)) for m in rig for I_ in [next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]] if I_.default_value]
+for I_, k_ in lamps: I_.default_value *= k_
+sc.cycles.samples = 48; sc.cycles.use_denoising = True; bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT", "COLOR"}, margin=4); [setattr(I_, "default_value", I_.default_value / k_) for I_, k_ in lamps]; a, u = np.empty(len(glow.pixels), np.float32), np.empty(len(glow.pixels), np.float32); glow.pixels.foreach_get(a); lamp.pixels.foreach_get(u); a, u = a.reshape(-1, 4), u.reshape(-1, 4); q = u[:, :3].max(1) > .004; a[q] = u[q]; glow.pixels.foreach_set(a.ravel()); glow.update(); glow.pack(); bpy.data.images.remove(lamp); [bpy.data.objects.remove(q_) for q_ in halos]; print("baked Glow", round(time.time() - t0), "s", flush=True)
 for m, n in holders.items(): m.node_tree.nodes.remove(n)
 def finished(m):                             # every substance stays a material of its own; they only share the pictures
     F = bpy.data.materials.new(f"{NAME}_{materials.TABLE[m.name][0]}" if m.name in materials.TABLE else f"{NAME}_{m.name}"); F.use_nodes = True; nt = F.node_tree; b = materials.bsdf(F); tx = {}

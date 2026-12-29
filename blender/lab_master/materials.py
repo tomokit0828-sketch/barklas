@@ -50,6 +50,7 @@ TABLE = {
     "H_BlueTab": ("樹脂_ブルー", dict(metal=0., rough=.62, ior=1.28)),
     "H_Eye": ("ラッカー塗装ドーム_ネイビー", dict(metal=.30, rough=.50, ior=1.4, coat=(.08, .45))),
     "H_RedDim": ("ランプガラス_レッド", dict(metal=0., rough=.30, ior=1.45, coat=(.30, .20))),
+    "H_RedEye": ("発光樹脂_レッドアイ", dict(metal=0., rough=.8, ior=1.3)),
     "H_Red": ("発光樹脂_レッド", dict(metal=0., rough=.5, ior=1.49)),
     "H_Green": ("発光樹脂_グリーン", dict(metal=0., rough=.3, ior=1.49)),
     "H_GreenDim": ("発光樹脂_グリーン_眼窩", dict(metal=0., rough=.5, ior=1.49)),
