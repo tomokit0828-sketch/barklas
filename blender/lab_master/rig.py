@@ -9,6 +9,7 @@ _s = importlib.util.spec_from_file_location("coat_rig", os.path.join(HERE, "..",
 CHAIN = ("turret", "upper", "fore", "roll", "hand"); LEVEL = (("hip", 1.035), ("abdomenUpper", 1.11), ("chestLower", 1.19), ("chestUpper", 1.285))
 
 
+LEG = .782                                    # hip joint to ankle
 SPAN = {"sprA": "upper", "coil": "upper", "sprB": "turret", "actA": "upper", "actB": "fore", **{f"hoseE{i}": "upper" for i in range(A.SEG)}, **{f"hoseW{i}": "fore" for i in range(A.SEG)}}        # parts that span a joint, and the link they hang on
 
 
@@ -49,6 +50,20 @@ def look(f):
     t = (f - 1) / 30; u = A.ease((t - .75) / 1.3) * (1 - A.ease((t - 5.1) / 1.6)); return 13 * u, 9 * u
 
 
+def alive(f):
+    """Quiet standing: two breaths in 8 s (15 a minute, in shorter than out) and one slow shift of weight.   {bone: degrees about the room's x, y, z}, hip shift in metres.
+    The chest leans back and the shoulders rise while breathing in; neck and head turn back by as much, so the helmet stays level; thighs and feet undo the shift, so the soles stay put."""
+    t = (f - 1) / 30; u = (t / 4) % 1; b = A.ease(u / .42) if u < .42 else 1 - A.ease((u - .42) / .52); s = math.sin(2 * math.pi * t / 8); dx = .0045 * s; w = math.degrees(dx / LEG)
+    q = {"abdomenUpper": (-.35 * b, -.55 * s, 0), "chestLower": (-.70 * b, 0, 0), "chestUpper": (-.75 * b, .25 * s, 0), "neckLower": (.8 * b, .3 * s, 0), "head": (.85 * b, 0, 0)}
+    for L, k in (("l", 1), ("r", -1)): q[L + "Collar"] = (0, -.9 * b * k, 0); q[L + "ShldrBend"] = (1.1 * b + .35 * s, .7 * b * k, 0); q[L + "ForearmBend"] = (-.8 * b, 0, 0); q[L + "ThighBend"] = (0, w, 0); q[L + "Foot"] = (0, -w, 0)
+    return q, (dx, 0, 0)
+
+
+def turn(arm, n, deg, f):
+    """Key bone n turned by deg about the room's axes, measured from the rest pose."""
+    L_ = arm.data.bones[n].matrix_local.to_3x3(); q = Matrix.Rotation(math.radians(deg[2]), 3, "Z") @ Matrix.Rotation(math.radians(deg[1]), 3, "Y") @ Matrix.Rotation(math.radians(deg[0]), 3, "X"); p = arm.pose.bones[n]; p.rotation_mode = "QUATERNION"; p.rotation_quaternion = (L_.inverted() @ q @ L_).to_quaternion(); p.keyframe_insert("rotation_quaternion", frame=f)
+
+
 def clip(arm, name, poses, head):
     B = arm.data.bones; rest = {L: A.solve(A.REST, s) for s, L in ((1, "L"), (-1, "R"))}; last = {}; first = {L: A.spans(rest[L], s) for s, L in ((1, "L"), (-1, "R"))}; curve = {L: first[L][1] for L in first}
     for f in range(1, 242, 2):
@@ -67,10 +82,10 @@ def clip(arm, name, poses, head):
                 last[b.name] = r.copy(); p.rotation_quaternion = r; p.keyframe_insert("rotation_quaternion", frame=f)
                 if k.startswith("hose"): p.location = d.to_translation(); p.keyframe_insert("location", frame=f)
                 if k == "coil": p.scale = (1, (ls - .028) / (first[L][2] - .028), 1); p.location = (0, .016 * (1 - p.scale[1]), 0); p.keyframe_insert("scale", frame=f); p.keyframe_insert("location", frame=f)
-        if head:
-            a, d = head(f)
-            for n, w in (("neckLower", .3), ("head", .7)):
-                b = B[n]; L_ = b.matrix_local.to_3x3(); q_ = (Matrix.Rotation(math.radians(a * w), 3, "Z") @ Matrix.Rotation(math.radians(d * w), 3, "X")); p = arm.pose.bones[n]; p.rotation_quaternion = (L_.inverted() @ q_ @ L_).to_quaternion(); p.keyframe_insert("rotation_quaternion", frame=f)
+        q_, shift = alive(f); a, d = head(f) if head else (0, 0)
+        for n, w in (("neckLower", .3), ("head", .7)): x, y, z = q_[n]; q_[n] = (x + d * w, y, z + a * w)
+        for n, w in q_.items(): turn(arm, n, w, f)
+        p = arm.pose.bones["hip"]; p.location = B["hip"].matrix_local.to_3x3().inverted() @ V(shift); p.keyframe_insert("location", frame=f)
     ad = arm.animation_data; a, s = ad.action, ad.action_slot; a.name = name; ad.action = None; t = ad.nla_tracks.new(); t.name = name; q = t.strips.new(name, 1, a); t.mute = name != "Work"
     if q.action_slot is None: q.action_slot = s
     for p in arm.pose.bones: p.matrix_basis = Matrix.Identity(4)

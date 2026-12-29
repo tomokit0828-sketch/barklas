@@ -126,11 +126,13 @@ for f, t in enumerate(WF):
         m_.append(idx[e])
     q = flat[F[f]] / 1.6; h = [(q[k] + q[(k + 1) % 3]) / 2 for k in range(3)]
     tris += [(t[0], m_[0], m_[2]), (m_[0], t[1], m_[1]), (m_[2], m_[1], t[2]), tuple(m_)]; uvs += [q[0], h[0], h[2], h[0], q[1], h[1], h[2], h[1], q[2], *h]
+if "fine" in D:                             # wrinkle.py has cut the cloth fine enough already
+    V_t, V_b, idx = V_t[:len(U)], V_b[:len(U)], {}; tris = [tuple(t) for t in WF]; uvs = [q for f in F for q in flat[f] / 1.6]
 V_t, V_b, tris = np.array(V_t), np.array(V_b), np.array(tris); seam_ = np.zeros(len(V_t)); sv = set(weld[sew].ravel())
 for i in sv: seam_[i] = 1
 for k, i in idx.items():                    # midpoints of edges that run along a seam
     if k[0] in sv and k[1] in sv: seam_[i] = 1
-rim2 = [(a, idx[tuple(sorted((a, b)))]) for a, b in rim] + [(idx[tuple(sorted((a, b)))], b) for a, b in rim]; ori = {}
+rim2 = [tuple(e) for e in rim] if "fine" in D else [(a, idx[tuple(sorted((a, b)))]) for a, b in rim] + [(idx[tuple(sorted((a, b)))], b) for a, b in rim]; ori = {}
 for t in tris:
     for k in range(3): ori[t[k], t[(k + 1) % 3]] = 1
 shell = {}

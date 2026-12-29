@@ -12,9 +12,9 @@ REST = dict(wrist=(.322, -.130, 1.135), aim=(-.42, -.90, .02), up=(0, 0, 1), elb
 SHOW = dict(wrist=(.196, -.262, 1.165), aim=(-.80, -.60, .0), up=(0, 0, 1), elbow=(1., .45, .55))
 LOOK = dict(wrist=(.226, -.236, 1.262), aim=(-.62, -.62, -.42), up=(0, 0, 1), elbow=(1., .45, .75))
 # folding away goes round the wearer's own arm, the sample upright all the way (its liquid stays level); found by stow.py
-PASS = dict(wrist=(.500, .027, 1.079), aim=(-0.490, -0.872, 0), up=(0, 0, 1), elbow=(.433, .637, .969))
-TURN = dict(wrist=(.405, .332, .951), aim=(-0.484, -0.875, 0), up=(0, 0, 1), elbow=(-.027, .391, .584))
-STOW = dict(wrist=(.100, .418, .850), aim=(-0.051, -0.999, 0), up=(0, 0, 1), elbow=(-.085, .340, .730))
+PASS = dict(wrist=(.453, -.020, 1.037), aim=(-0.979, -0.205, 0), up=(0, 0, 1), elbow=(.545, .240, 1.106))
+TURN = dict(wrist=(.363, .218, 1.055), aim=(-0.956, -0.294, 0), up=(0, 0, 1), elbow=(.118, -.039, .800))
+STOW = dict(wrist=(.215, .324, 1.089), aim=(-1.000, -0.012, 0), up=(0, 0, 1), elbow=(.013, -.102, .340))
 unit = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 ease = lambda t: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(min(1., max(0., t)))
 
