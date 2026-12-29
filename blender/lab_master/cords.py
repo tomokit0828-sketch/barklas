@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 SEG, STEP, G = 16, 20, np.array((0., 0., -9.81))          # bones per cord, steps between two frames at 30 a second
-DAMP = 1.1                                                # drag of the air, 1/s: a swing is down to a third after about two seconds
+DAMP = 1.1                                                # drag of the air, 1/s: a swing is down to a third after about one second
 DRAUGHT = .45                                             # m/s2, sideways and back: a room with the ventilation on
 APART = .0030                                             # between the two centre lines (thickness 2.6 mm)
 
@@ -38,7 +38,7 @@ def swing(lines, heads, rest, loops=4):
     for step in range(N * STEP * loops + 1):
         f = (step / STEP) % N; i = int(f); m = M[i] * (1 - f + i) + M[i + 1] * (f - i); t = f / 30; old = [x.copy() for x in X]
         for c, x in enumerate(X):
-            x[2:-2] += dt * (Vl[c][2:-2] * (1 - DAMP * 2 * dt) + dt * (G + F0[c] @ m[:3, :3].T + draught(t, .5 * c))); e = put(m, lines[c]); x[:2], x[-2:] = e[:2], e[-2:]
+            x[2:-2] += dt * (Vl[c][2:-2] * (1 - 2 * DAMP * dt) + dt * (G + F0[c] @ m[:3, :3].T + draught(t, .5 * c))); e = put(m, lines[c]); x[:2], x[-2:] = e[:2], e[-2:]
         d = X[0][:, None] - X[1][None]
         if step % 2 == 0 and np.linalg.norm(d, axis=2).min() < 1.6 * L[0][0]:          # the cords rest against each other
             P = [(x[:-1, None] * (1 - q) + x[1:, None] * q).reshape(-1, 3) for x in X]; d = P[0][:, None] - P[1][None]; l = np.linalg.norm(d, axis=2)
