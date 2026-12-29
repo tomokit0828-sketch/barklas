@@ -128,7 +128,7 @@ def finished(m):                             # every substance stays a material 
     for i, (k, p) in enumerate(img.items()): tx[k] = nt.nodes.new("ShaderNodeTexImage"); tx[k].image = p; tx[k].label = {"Base": "Colour", "ORM": "Roughness (G)  Metal (B)", "Normal": "Relief"}[k]; tx[k].location = (-700, 300 - 300 * i)
     sp = nt.nodes.new("ShaderNodeSeparateColor"); nm = nt.nodes.new("ShaderNodeNormalMap"); sp.location, nm.location = (-350, 0), (-350, -300); L = nt.links.new; L(tx["ORM"].outputs[0], sp.inputs[0]); L(tx["Base"].outputs[0], b.inputs["Base Color"]); L(sp.outputs[1], b.inputs["Roughness"]); L(sp.outputs[2], b.inputs["Metallic"]); L(tx["Normal"].outputs[0], nm.inputs[1]); L(nm.outputs[0], b.inputs["Normal"])
     I = materials.bsdf(m).inputs; b.inputs["Emission Color"].default_value = I["Emission Color"].default_value; b.inputs["Emission Strength"].default_value = I["Emission Strength"].default_value; materials.apply(F, m.name, True)
-    if m.name in LAMPS or not I["Emission Strength"].default_value: s_ = I["Emission Strength"].default_value; q = nt.nodes.new("ShaderNodeTexImage"); q.image = glow; q.label = "Light of the lamps"; q.location = (-700, -900); L(q.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = s_ or 1.
+    if m.name in LAMPS or not I["Emission Strength"].default_value: s_ = I["Emission Strength"].default_value; q = nt.nodes.new("ShaderNodeTexImage"); q.image = glow; q.label = "Light of the lamps"; q.location = (-700, -900); L(q.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = s_ or .6
     return F
 F = {m: finished(m) for m in rig}
 for o in objs:
