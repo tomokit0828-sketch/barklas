@@ -14,7 +14,7 @@ WEAR = {"H_SkullR": ((.45, .45, .42), .55, .9), "H_Crown": ((.55, .55, .50), .7,
 SCAR = {"H_Blue": .06, "H_BlueEye": 0., "H_Purple": .10, "H_PurpleHex": 0., "H_Magenta": .10, "H_Pleat": .10, "H_Eye": 0., "H_Rubber": .05, "H_MaskShell": .05, "H_Chin": .10, "H_Foam": 0., "H_Label": .95, "H_White": .35}          # chips and scratches: sprayed parts in the pictures are smooth, the label is not
 GRAIN = {"H_Can": 3.2, "H_Dark": 2.2, "H_Rubber": 1.3, "H_MaskShell": 1.3, "H_Blue": .5, "H_BlueEye": .3, "H_Eye": .1, "H_Purple": .5, "H_Foam": 2.}          # sand of the casting, tooth of the rubber
 #  light guides and lamp glass: brightest where the source sits behind them, deeper colour towards the rim.  the figures are what the middle gains (linear colour)
-LAMPS = {"H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedEye": (0, 0, 0), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26)); SPILL_OF = {"H_RedEye": .13}; LIPGLOW = .11
+LAMPS = {"H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedEye": (0, 0, 0), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26)); SPILL_OF = {"H_RedEye": .13, "H_Green": .30}; LIPGLOW = .11
 RAMP = {"H_RedEye": ((0., "7a0a10"), (.30, "dc1219"), (.56, "fd3a3d"), (.76, "fc6664"), (1., "ff9090"))}          # read off the pictures of the helmet
 HALO = []; DG = bpy.context.evaluated_depsgraph_get()
 def cores(o):
@@ -50,7 +50,7 @@ def cores(o):
             for q in picks:
                 f = min(patch, key=lambda f: (f.calc_center_median() - mid_ - q).length)
                 c_ = o.matrix_world @ f.calc_center_median(); up_ = min(.0130 * K, area_ ** .5 * .75); ways = [d_ for d_ in (f.normal, -f.normal) if not sc.ray_cast(DG, c_ + d_ * .0004 * K, d_, distance=.03 * K)[0]] if (f.calc_center_median() - mid_ - q).length < .010 * K else []
-                if ways: HALO.append((c_ + ways[0] * up_, mt.name, {"H_Red": 1.6, "H_RedEye": .25, "H_Pink": .3}.get(mt.name, 1.) * min(1.4, (area_ ** .5 / (.020 * K)) ** 2) / len(picks) ** .5 * (up_ / (.0130 * K)) ** 2))
+                if ways: HALO.append((c_ + ways[0] * up_, mt.name, {"H_Red": 1.6, "H_RedEye": .25, "H_Pink": .3, "H_Green": .25}.get(mt.name, 1.) * min(1.4, (area_ ** .5 / (.020 * K)) ** 2) / len(picks) ** .5 * (up_ / (.0130 * K)) ** 2))
         if o.name.startswith("EyeR_Light"):          # a round bar: hot along its middle, deep red towards both ends and its underside
             c0 = sum((v.co for v in vs), Vector()) / len(vs); ax = max((v.co - c0 for v in vs), key=lambda q: q.length).normalized(); hl = max(abs((v.co - c0).dot(ax)) for v in vs)
             up_ = Vector((0, 0, 1)); up_ = (up_ - ax * up_.dot(ax)).normalized(); st = lambda a, b, x: (lambda q: q * q * (3 - 2 * q))(min(1., max(0., (x - a) / (b - a))))
