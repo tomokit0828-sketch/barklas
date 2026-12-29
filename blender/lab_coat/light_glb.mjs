@@ -1,7 +1,7 @@
 // Light version of a finished GLB.   node light_glb.mjs in.glb out.glb [error in mm] [meshopt]
 // needs: npm i @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer sharp
 // Vertices are dropped only while the surface stays within the given error (real size).  A turn of the shading normal by .2 or a slip of the picture by
-// .002 counts like the full error.  Moving shapes, the face and the screen stay complete.
+// .002 counts like the full error.  On a baked atlas the rims between two substances stay as they are, so no gap opens there.   Moving shapes, the face and the screen stay complete.
 import { createRequire } from 'module'; import { pathToFileURL } from 'url'; import { statSync } from 'fs';
 const req = createRequire(process.cwd() + '/'), load = n => import(pathToFileURL(req.resolve(n)).href);
 const { NodeIO, getBounds } = await load('@gltf-transform/core'), { ALL_EXTENSIONS } = await load('@gltf-transform/extensions'), F = await load('@gltf-transform/functions'), M = await load('meshoptimizer'), sharp = (await load('sharp')).default;
@@ -17,7 +17,7 @@ for (const node of root.listNodes()) {
     const a = p.getAttribute('POSITION'), lo = a.getMinNormalized([]), hi = a.getMaxNormalized([]), size = Math.max(...hi.map((h, i) => h - lo[i])) * scale;
     const N = p.getAttribute('NORMAL'), U = p.getAttribute('TEXCOORD_0'), n = a.getCount(), w = U ? 5 : 3, P = new Float32Array(n * 3), A = new Float32Array(n * w), fine = /^Bake_/.test(p.getMaterial()?.getBaseColorTexture()?.getName() ?? ''), e = (fine ? Math.min(mm, .07) : mm) / 1000 / size, q = fine ? 8000 : 500, v = [];        // baked atlas: a slip of .0001 is already visible
     for (let i = 0; i < n; i++) { P.set(a.getElement(i, v), i * 3); A.set(N.getElement(i, v), i * w); if (U) A.set(U.getElement(i, v).slice(0, 2), i * w + 3); }
-    const [ix] = M.MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(p.getIndices().getArray()), P, 3, A, w, [5 * e, 5 * e, 5 * e, q * e, q * e].slice(0, w), null, 0, Math.min(.02, e), []);
+    const [ix] = M.MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(p.getIndices().getArray()), P, 3, A, w, [5 * e, 5 * e, 5 * e, q * e, q * e].slice(0, w), null, 0, Math.min(.02, e), fine ? ['LockBorder'] : []);
     p.setIndices(p.getIndices().clone().setArray(ix)); F.compactPrimitive(p);
   }
 }
