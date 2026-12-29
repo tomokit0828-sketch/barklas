@@ -169,6 +169,28 @@ REFS=[
 ('電力','IEEE 519 Harmonic control in electrical power systems [規]','高周波電源の高調波対策','real.rf'),
 ('電力','ISO 50001 エネルギーマネジメント [規]','消費の記録と表示','vial.converter の表示'),
 ('電力','IEC 61010-1 測定・制御・試験室用機器の安全 [規]','非常停止と鍵スイッチ','console.py'),
+# ── 私的な仮想空間と、そこでの自由度 ─────────────────────────────────────────
+('空間','Westin A. 1967, Privacy and Freedom — 私秘性の四状態 (solitude / anonymity / intimacy / reserve)','城を「見せない場所」として作る根拠。来訪者機構を外し solitude を既定にした','web/castle.js, 共有設定'),
+('空間','Altman I. 1975, The Environment and Social Behavior — 私秘性は遮断でなく「調節」','全部閉じるのではなく、開ける手段 (Share) だけ残して押さないという形','web/index.html #chrome'),
+('空間','Kalantari S. et al. 2025, Front. Psychol. 16:1618451 — 癒しの景における段階的な私秘域 [要]','館内に段階を作る。入口・通路・無菌室で人の入り方を変える','tour.json gate, 間取り'),
+('空間','Evans G.W. & McCoy J.M. 1998, J. Environ. Psychol. 18:85 — 建築が強いる心理負荷の五因子','通路幅・見通し・退路を確保する指標。空き床 27 % は動線として残す','lab.py 間取り'),
+('空間','Kaya N. & Weber M. 2003 系, 内装設計における私秘性次元 [要]','領域標示 (床の線・番号) が占有感を作る。床の帯と棟番号をその用途に使った','real.py 床標示'),
+('空間','Smyth & Jeffrey 1998, Active Worlds/Onlive Traveler の個人空間と territoriality [要]','仮想空間でも人は領域として扱う。だから他者を入れないことが設計上の選択になる','設計方針'),
+('空間','Krell & Wettmann 2023, Personal Space in Social VR (独語) [要]','social VR の個人空間は「交渉される領域」。交渉相手を置かない選択の裏付け','設計方針'),
+('空間','Oh/Rogers 2020 系, VRChat の place attachment — 情緒的愛着は実空間より高い場合がある [要]','仮想の自室が愛着の対象になりうる。私記・定位置はその受け皿','web/castle.js note/view'),
+# ── 自由度・移動・記憶 ───────────────────────────────────────────────────────
+('空間','IEEE VR 2026 poster — 能動移動は主体感を上げるが注意を内容から奪う [要]','歩く／見回す／物を見るを併置し、見る側が選べるようにした理由','web/app.js setMode'),
+('空間','Tilburg Univ. thesis — 課題を与えない自由探索と自律感・認知負荷・酔い [要]','順路を強制しない。扉は押せば飛ばせる形にした','web/app.js passGate'),
+('空間','Reggente N. et al. 2019, J. Cogn. Enhanc. 3:462 — 物を場所に明示的に結び付けると後の想起が上がる','書き付けを「位置と向きごと」刺す設計の根拠。一覧でなく空間に置く','web/castle.js put(note)'),
+('空間','Legge E. et al. 2012, Mem. Cognit. 40:510 — 短時間学習した仮想空間でも自宅と同等の loci 成績','自分の館を記憶の足場として使えるという前提','web/castle.js'),
+('空間','Vindenes J. et al. 2018, Mnemosyne — 記憶立方体を宮殿に置く。空間能力が高いほど効く [要]','置ける数を絞り、遠い札は薄く小さくして視界を潰さない','web/app.js drawMarks'),
+('空間','Moll & Sykes 2022, Virtual Reality 26 系 — 没入度と宮殿設計の最適化 [要]','26 m より遠い書き付けは描かない、8 m で減衰という距離の決め方','web/app.js drawMarks'),
+# ── 置き場としての web ───────────────────────────────────────────────────────
+('空間','Makransky/Petersen 系 2019, Virtual Reality 23 — HMD と机上で presence と自己効力感を比べる [要]','机上のブラウザでも成立させる判断。HMD を前提にしない','web 全体'),
+('空間','Cao et al. 2019, Desktop VR is better than non-ambulatory HMD VR for spatial learning [要]','歩けない HMD より机上の方が空間学習は良いことがある。酔いも少ない','web 全体'),
+('空間','Slocum C. et al. 2021, VIA: Visibility-aware Web-based VR [要]','見える順に読み込む。全天球を先、歩く模型を後にした読み込み順の根拠','web/app.js buildWalk'),
+('空間','Farrugia & Billaud 2023, ACM MMSys — 6DoF web VR の適応配信と LOD','meshopt 圧縮と減面率の決め方。CAP=4000 / 下限 8 % はこの線で選んだ','web/walk3.py'),
+('空間','WebXR 仮想博物館 2026 系 — glTF 2.0 + Draco + KTX2 と優先度付き非同期読み込み [要]','gltf-transform の工程。simplify を外したのは破綻したため (README 参照)','web/README.md'),
 ]
 def by_field():
     d={}
