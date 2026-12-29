@@ -23,6 +23,8 @@ for n in ("Wearer_Suit_Parts", "Wearer_Suit", "Wearer_Spine"):      # what would
 bpy.context.view_layer.update(); arm = rig.dress(rig.skeleton(os.environ["RIG"], NAME))
 [materials.apply(m) for m in bpy.data.materials]; materials.title(); [setattr(m, "name", m.name.replace("H_Screen", "Helmet_表示画面")) for m in bpy.data.materials if m.name.startswith("H_Screen")]
 if os.environ.get("SAVE"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ["SAVE"]))
+for m in bpy.data.materials:          # the lining is only seen from inside: at a distance it must not flicker through the seams
+    if m.name in ("Lining", "Cloth") or m.name.startswith(("白衣_裏地", "白衣_綿")): m.use_backface_culling = True; print("one-sided", m.name)
 px = int(sys.argv[4]) if len(sys.argv) > 4 else 2048
 for i in bpy.data.images:
     if max(i.size) > px and not i.name.startswith("Bake_"): i.scale(max(1, i.size[0] * px // max(i.size)), max(1, i.size[1] * px // max(i.size)))
