@@ -28,8 +28,8 @@
   <button id="worldbtn">構成</button>
   <button id="logbtn">日誌</button>
   <button id="scalebtn">実寸</button>
-  <button id="bookbtn">来訪記録<em id="bookn"></em></button>
-  <span id="chrome"><claude-people></claude-people><claude-share></claude-share><claude-comment></claude-comment></span>
+  <button id="bookbtn">私記<em id="bookn"></em></button>
+  <span id="chrome"><claude-share></claude-share></span>
   <span id="here"></span>
 </header>
 
@@ -50,17 +50,22 @@
 <div id="parts" class="hide"></div>
 <div id="scale" class="hide"></div>
 <div id="pick" class="hide"></div>
-<div id="peers"></div>
+<div id="marks"></div>
 
 <aside id="book" class="hide">
   <button id="bookclose">×</button>
-  <h2>来訪記録</h2>
+  <h2>私記</h2>
   <p id="bookstate">読んでいます…</p>
   <form id="booksign" class="hide">
-    <input id="bookname" maxlength="24" placeholder="名" autocomplete="off">
-    <input id="bookline" maxlength="120" placeholder="ひとこと" autocomplete="off">
-    <button type="submit">署名する</button>
+    <input id="bookline" maxlength="160" placeholder="いまいる場所に書き付ける" autocomplete="off">
+    <div class="row">
+      <button type="submit">刺す</button>
+      <button type="button" id="viewsave">この眺めを覚える</button>
+    </div>
   </form>
+  <h3 id="viewh" class="hide">定位置</h3>
+  <ol id="viewlist"></ol>
+  <h3 id="noteh" class="hide">書き付け</h3>
   <ol id="booklist"></ol>
 </aside>
 

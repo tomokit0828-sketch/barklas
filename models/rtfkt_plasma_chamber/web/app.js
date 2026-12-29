@@ -341,7 +341,7 @@ function frame(){
       if(vis){ el.style.left=((v3.x*.5+.5)*innerWidth)+'px'; el.style.top=((-v3.y*.5+.5)*innerHeight)+'px'; }
     }
   }
-  drawPeers();
+  drawMarks();
   if(mode==='walk'&&comp&&aoOn){ comp.render(); measure(); }
   else if(mode!=='part') renderer.render(scene,camera);
 }
@@ -385,74 +385,99 @@ function tick(){
 }
 tick(); setInterval(tick,1000);
 
-// ---- 城 (居合わせた人と来訪記録) ----
-const peerLayer=document.getElementById('peers');
-let castle=null, peerEls=new Map();
+// ---- 私室 (書き付け、定位置、続き) ----
+const markLayer=document.getElementById('marks');
+let castle=null, markEls=new Map(), deskErr=null;
 function pose(){
   if(mode==='walk'&&walkPlaced) return {m:'w',s:cur,x:pos.x,y:pos.y,z:pos.z,yaw,pitch};
   const p=toWalk(D.spots[cur]||D.spots[0],1.6);
   return {m:mode==='look'?'l':'p',s:cur,x:p.x,y:p.y,z:p.z,yaw,pitch};
 }
-function peerEl(id){
-  let el=peerEls.get(id);
-  if(!el){ el=document.createElement('div'); el.className='peer';
-    el.innerHTML='<b></b><span></span>'; peerLayer.appendChild(el); peerEls.set(id,el); }
+function markEl(id){
+  let el=markEls.get(id);
+  if(!el){ el=document.createElement('div'); el.className='mark';
+    el.innerHTML='<b></b><span></span>'; markLayer.appendChild(el); markEls.set(id,el); }
   return el;
 }
-function drawPeers(){
-  if(!castle) return;
-  const seen=new Set(), base=(mode==='walk'&&walkPlaced)?pos:toWalk(D.spots[cur]||D.spots[0],1.6);
-  for(const p of castle.peers){
-    const id=p.id||p.peerId||p.key; if(!id||p.you) continue;
-    const d=p.data||p; if(typeof d.x!=='number') continue;
-    seen.add(id);
-    const el=peerEl(id);
-    v3.set(d.x-base.x,d.y-base.y,d.z-base.z);
-    const far=v3.length(); if(far<0.25){ el.style.display='none'; continue; }
+function drawMarks(){                              // 自分の書き付けを、刺した場所に浮かべる
+  if(!castle||!castle.notes.length||mode==='part'){ 
+    if(markEls.size){ for(const [,el] of markEls) el.style.display='none'; } return; }
+  const base=(mode==='walk'&&walkPlaced)?pos:toWalk(D.spots[cur]||D.spots[0],1.6);
+  const seen=new Set();
+  for(const n of castle.notes){
+    seen.add(n.id); const el=markEl(n.id);
+    v3.set(n.x-base.x,n.y-base.y,n.z-base.z);
+    const far=v3.length();
+    if(far<0.3||far>26){ el.style.display='none'; continue; }
     v3.project(camera);
     const vis=v3.z<1&&Math.abs(v3.x)<1.15&&Math.abs(v3.y)<1.15;
     el.style.display=vis?'block':'none';
     if(vis){ el.style.left=((v3.x*.5+.5)*innerWidth)+'px'; el.style.top=((-v3.y*.5+.5)*innerHeight)+'px';
-      el.firstChild.textContent=(d.n||'来訪者');
+      el.firstChild.textContent=n.body||'';
       el.lastChild.textContent=far.toFixed(1)+' M';
-      el.classList.toggle('far',far>9); }
+      el.classList.toggle('far',far>8); }
   }
-  for(const [id,el] of peerEls) if(!seen.has(id)){ el.remove(); peerEls.delete(id); }
+  for(const [id,el] of markEls) if(!seen.has(id)){ el.remove(); markEls.delete(id); }
+}
+function goPose(p){                                // 覚えた眺めへ戻る
+  if(!p) return;
+  const want=p.m==='w'?'walk':(p.m==='p'?'part':'look');
+  const after=()=>{ yaw=p.yaw||0; pitch=p.pitch||0;
+    if(want==='walk'){ walkPlaced=true; pos.set(p.x,p.y,p.z); } };
+  if(mode!==want){ if(want==='look'){ cur=p.s||0; } setMode(want).then(after); }
+  else { if(want==='look'&&p.s!==cur) goSpot(p.s||0).then(after); else after(); }
 }
 function fmtDay(ms){ const d=new Date(ms); return d.getFullYear()+'.'+
   String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0'); }
-function drawBook(list,err){
-  const ol=document.getElementById('booklist'), st=document.getElementById('bookstate');
-  ol.textContent='';
-  for(const g of list){
-    const li=document.createElement('li');
-    const b=document.createElement('b'); b.textContent=g.name||'名なし';
-    const i=document.createElement('i'); i.textContent=g.at?fmtDay(g.at):'';
-    const s2=document.createElement('span'); s2.textContent=g.line||'';
-    li.append(b,i,s2); ol.appendChild(li);
-  }
-  document.getElementById('bookn').textContent=list.length?' '+list.length:'';
-  st.textContent=err?('記録が'+err+'状態です。建物はそのまま歩けます。')
-    :(list.length?'':'まだ誰も署名していません。');
+function where(p){ return p.m==='w'?'歩いた先':(D.spots[p.s]?D.spots[p.s].name:'館内'); }
+function row(o,label,onGo,onDrop){
+  const li=document.createElement('li');
+  const g=document.createElement('button'); g.className='go'; g.textContent=label; g.onclick=onGo;
+  const i=document.createElement('i'); i.textContent=o.at?fmtDay(o.at):'';
+  const x=document.createElement('button'); x.className='x'; x.textContent='×'; x.onclick=onDrop;
+  li.append(g,i,x);
+  if(o.kind==='note'){ const s2=document.createElement('span'); s2.textContent=where(o); li.appendChild(s2); }
+  return li;
 }
-document.getElementById('bookbtn').onclick=()=>document.getElementById('book').classList.toggle('hide');
-document.getElementById('bookclose').onclick=()=>document.getElementById('book').classList.add('hide');
-document.getElementById('booksign').onsubmit=async e=>{
+function drawDesk(st,err){
+  deskErr=err;
+  const ol=$('#booklist'), vl=$('#viewlist'), msg=$('#bookstate');
+  ol.textContent=''; vl.textContent='';
+  for(const v of (st.views||[])) vl.appendChild(row(v,v.body||'名なし',()=>goPose(v),()=>st.drop&&st.drop(v.id)));
+  for(const n of (st.notes||[])) ol.appendChild(row(n,n.body||'(空)',()=>goPose(n),()=>st.drop&&st.drop(n.id)));
+  $('#viewh').classList.toggle('hide',!(st.views||[]).length);
+  $('#noteh').classList.toggle('hide',!(st.notes||[]).length);
+  const n=(st.notes||[]).length+(st.views||[]).length;
+  $('#bookn').textContent=n?' '+n:'';
+  msg.textContent=err?(err+'ので、ここに残すことはできません。建物はそのまま歩けます。')
+    :(n?'この部屋はあなたにしか見えません。':'まだ何も残していません。ここはあなたにしか見えない部屋です。');
+}
+$('#bookbtn').onclick=()=>$('#book').classList.toggle('hide');
+$('#bookclose').onclick=()=>$('#book').classList.add('hide');
+$('#booksign').onsubmit=async e=>{
   e.preventDefault();
-  if(!castle||!castle.sign) return;
-  const n=document.getElementById('bookname').value.trim()||'来訪者';
-  const l=document.getElementById('bookline').value.trim();
-  const st=document.getElementById('bookstate'); st.textContent='書いています…';
-  try{ await castle.sign(n,l); st.textContent='署名しました。'; document.getElementById('bookline').value=''; }
-  catch(err){ st.textContent='署名できませんでした。閲覧のみの立場かもしれません。'; }
+  if(!castle||!castle.put) return;
+  const l=$('#bookline').value.trim(); if(!l) return;
+  $('#bookstate').textContent='刺しています…';
+  try{ await castle.put('note',l,pose()); $('#bookline').value=''; }
+  catch(err){ $('#bookstate').textContent='残せませんでした。'; }
 };
-initCastle({pose,onBook:drawBook,
-  onHail:()=>{ const h=document.getElementById('here');
-    h.classList.add('hail'); setTimeout(()=>h.classList.remove('hail'),900); }})
- .then(c=>{ castle=c;
-   if(c.sign){ document.getElementById('booksign').classList.remove('hide');
-     if(c.me&&c.me.name) document.getElementById('bookname').value=c.me.name; }
- }).catch(()=>{});
+$('#viewsave').onclick=async()=>{
+  if(!castle||!castle.put) return;
+  const l=$('#bookline').value.trim()||(mode==='look'&&D.spots[cur]?D.spots[cur].name:'定位置');
+  $('#bookstate').textContent='覚えています…';
+  try{ await castle.put('view',l,pose()); $('#bookline').value=''; }
+  catch(err){ $('#bookstate').textContent='覚えられませんでした。'; }
+};
+initCastle({onDesk:drawDesk}).then(c=>{
+  castle=c;
+  if(c.put){ $('#booksign').classList.remove('hide');
+    addEventListener('beforeunload',()=>{ try{ c.mark(pose()); }catch(e){} });
+    setInterval(()=>{ try{ c.mark(pose()); }catch(e){} },45000);
+    if(c.last) setTimeout(()=>{ if(!resumed){ resumed=true; goPose(c.last); } },600);
+  }
+}).catch(()=>{});
+let resumed=false;
 
 // ---- 始める ----
 buildPartBar();

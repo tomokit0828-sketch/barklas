@@ -201,38 +201,47 @@ body[data-mode=part] #hint{bottom:58px}
 #pick i{display:block;font-style:normal;font-size:9px;letter-spacing:.16em;color:var(--ac);margin-top:4px}
 #pick button{margin-top:9px;font-size:9.5px;padding:5px 9px}
 
-/* ---- 城: 縁、居合わせた人、来訪記録 ---- */
+/* ---- 私室: 縁、書き付け、机 ---- */
 #chrome{display:flex;align-items:center;gap:4px;pointer-events:auto;margin-left:6px;
   --claude-color:#d7d7da;--claude-background:transparent;--claude-radius:0;--claude-height:28px}
 #bookbtn em{font-style:normal;color:var(--ac);margin-left:4px}
 
-#peers{position:fixed;inset:0;pointer-events:none;z-index:4}
-.peer{position:absolute;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;
-  padding:3px 7px;background:#0b0b0ecc;border:1px solid var(--ac);border-left-width:2px}
-.peer b{display:block;font-size:9.5px;font-weight:400;letter-spacing:.16em;color:#e6e6ea}
-.peer span{display:block;font-size:8px;letter-spacing:.18em;color:var(--ac);margin-top:2px}
-.peer.far{opacity:.45;padding:2px 5px}
-.peer.far span{display:none}
-#here.hail{color:var(--ac);text-shadow:0 0 10px var(--ac)}
+#marks{position:fixed;inset:0;pointer-events:none;z-index:4}
+.mark{position:absolute;transform:translate(-50%,-50%);text-align:left;max-width:230px;
+  padding:5px 9px;background:#0b0b0ed9;border-left:2px solid var(--ac)}
+.mark b{display:block;font-size:9.5px;font-weight:400;letter-spacing:.09em;color:#e6e6ea;line-height:1.65}
+.mark span{display:block;font-size:8px;letter-spacing:.18em;color:var(--ac);margin-top:3px}
+.mark.far{opacity:.4;padding:3px 6px;max-width:150px}
+.mark.far span{display:none}
 
-#book{position:fixed;right:14px;top:56px;width:308px;max-height:72vh;overflow:auto;z-index:6;
+#book{position:fixed;right:14px;top:56px;width:312px;max-height:74vh;overflow:auto;z-index:6;
   background:#0b0b0ef2;border:1px solid var(--line);border-top:2px solid var(--ac);padding:14px 15px 16px}
 #book.hide{display:none}
 #book h2{font-size:11px;letter-spacing:.2em;font-weight:400;margin:0 0 9px}
+#book h3{font-size:8.5px;letter-spacing:.24em;font-weight:400;color:#6a6a72;margin:13px 0 5px}
+#book h3.hide{display:none}
 #bookclose{position:absolute;right:8px;top:8px}
 #bookstate{font-size:9.5px;letter-spacing:.08em;color:#8a8a92;margin:0 0 10px;line-height:1.7}
-#booksign{display:grid;gap:6px;margin:0 0 13px;padding:0 0 13px;border-bottom:1px solid var(--line)}
+#booksign{display:grid;gap:7px;margin:0 0 4px;padding:0 0 12px;border-bottom:1px solid var(--line)}
 #booksign.hide{display:none}
+#booksign .row{display:flex;gap:6px}
+#booksign .row button{flex:1}
 #booksign input{background:#131317;border:1px solid var(--line);color:#e6e6ea;
-  font:inherit;font-size:10px;letter-spacing:.1em;padding:6px 8px}
+  font:inherit;font-size:10px;letter-spacing:.09em;padding:7px 8px}
 #booksign input:focus{outline:none;border-color:var(--ac)}
-#booklist{list-style:none;margin:0;padding:0}
-#booklist li{padding:8px 0;border-bottom:1px solid #1a1a1f}
-#booklist b{font-size:10px;font-weight:400;letter-spacing:.14em}
-#booklist i{float:right;font-style:normal;font-size:8.5px;letter-spacing:.14em;color:#6a6a72}
-#booklist span{display:block;font-size:9.5px;letter-spacing:.05em;color:#9a9aa2;margin-top:4px;line-height:1.7}
+#booklist,#viewlist{list-style:none;margin:0;padding:0}
+#booklist li,#viewlist li{position:relative;padding:7px 22px 7px 0;border-bottom:1px solid #1a1a1f}
+#book button.go{background:none;border:0;padding:0;text-align:left;color:#e6e6ea;
+  font:inherit;font-size:10px;letter-spacing:.09em;line-height:1.65;cursor:pointer;max-width:214px}
+#book button.go:hover{color:var(--ac)}
+#book button.x{position:absolute;right:0;top:5px;background:none;border:0;padding:2px 4px;
+  color:#4a4a52;font-size:11px;cursor:pointer}
+#book button.x:hover{color:#c05}
+#booklist i,#viewlist i{position:absolute;right:20px;top:8px;font-style:normal;
+  font-size:8px;letter-spacing:.14em;color:#55555d}
+#booklist span{display:block;font-size:8.5px;letter-spacing:.16em;color:var(--ac);margin-top:4px;opacity:.75}
 #ispec .sm{font-size:8.5px;letter-spacing:.14em;color:#6a6a72}
 #ispec b.go,#ispec b.no{display:block;font-weight:400;font-size:8.5px;letter-spacing:.2em;margin-bottom:4px}
 #ispec b.go{color:var(--ac)}
 #ispec b.no{color:#5a5a62}
-#worldbtn,#bookbtn{pointer-events:auto}
+#worldbtn,#bookbtn,#logbtn,#scalebtn{pointer-events:auto}
