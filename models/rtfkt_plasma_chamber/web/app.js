@@ -3,7 +3,10 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {GTAOPass} from 'three/addons/postprocessing/GTAOPass.js';
 
 const $=s=>document.querySelector(s);
 const stage=$('#stage'), fade=$('#fade'), here=$('#here'), hint=$('#hint');
@@ -17,8 +20,8 @@ for(const [a,b] of D.links){ NB[a].push(b); NB[b].push(a); }
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',logarithmicDepthBuffer:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=false;
-renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.9;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false;
+renderer.toneMapping=THREE.AgXToneMapping; renderer.toneMappingExposure=1.25;   // Blender 側が AgX。同じ曲線に揃える
 stage.appendChild(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,0.06,80);
 camera.up.set(0,1,0);
@@ -31,16 +34,26 @@ function aimHall(){ const d=new THREE.Vector3(2,1.6,-2).sub(pos); yaw=Math.atan2
 
 // ---- 共通の見回し ----
 let yaw=0,pitch=0,fov=74,drag=null,pinch=null;
-renderer.domElement.addEventListener('pointerdown',e=>drag={x:e.clientX,y:e.clientY,moved:0});
-addEventListener('pointerup',()=>drag=null);
+renderer.domElement.addEventListener('pointerdown',e=>drag={x:e.clientX,y:e.clientY,moved:0,shift:e.shiftKey,pan:e.button===1||e.button===2});
+addEventListener('contextmenu',e=>{ if(mode==='part') e.preventDefault(); });
+addEventListener('pointerup',()=>setTimeout(()=>drag=null,0));
 addEventListener('pointermove',e=>{
   if(!drag) return;
   const k=(mode==='part')?.6:0.0022*(fov/74);
-  if(mode==='part'){ spinBy((e.clientX-drag.x)*-0.35); }
+  if(mode==='part'){
+    if(drag.shift||pz>1.02&&drag.pan){ px+=e.clientX-drag.x; py+=e.clientY-drag.y; applyZoom(); }
+    else spinBy((e.clientX-drag.x)*-0.35);
+  }
   else { yaw-=(e.clientX-drag.x)*k; pitch=Math.max(-1.45,Math.min(1.45,pitch-(e.clientY-drag.y)*k)); }
-  drag={x:e.clientX,y:e.clientY};
+  drag={x:e.clientX,y:e.clientY,shift:drag.shift,pan:drag.pan,moved:(drag.moved||0)+1};
 });
-addEventListener('wheel',e=>{ if(mode!=='part') fov=Math.max(28,Math.min(100,fov+Math.sign(e.deltaY)*3)); },{passive:true});
+let pz=1,px=0,py=0;                                   // 物を見るときの寄りと位置
+function applyZoom(){ for(const im of imgs) im.style.transform=`translate(${px}px,${py}px) scale(${pz})`; }
+function resetZoom(){ pz=1;px=0;py=0; applyZoom(); }
+addEventListener('wheel',e=>{
+  if(mode!=='part'){ fov=Math.max(28,Math.min(100,fov+Math.sign(e.deltaY)*3)); return; }
+  pz=Math.max(1,Math.min(6,pz*(e.deltaY<0?1.12:1/1.12))); if(pz===1){px=0;py=0;} applyZoom();
+},{passive:true});
 addEventListener('touchmove',e=>{
   if(e.touches.length!==2) return;
   const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
@@ -67,7 +80,10 @@ const hsEls=[];
 async function passGate(g){                       // 扉。通るのに手間がかかることを見せる
   const el=document.getElementById('gate');
   el.innerHTML='<b>'+g.title+'</b>'+g.lines.map(x=>'<i>'+x+'</i>').join('');
-  el.classList.add('on'); await new Promise(r=>setTimeout(r,g.sec||2000));
+  el.classList.add('on');
+  await new Promise(r=>{ const t=setTimeout(done,g.sec||2000);
+    function done(){ clearTimeout(t); el.onclick=null; r(); }
+    el.onclick=done; });
   el.classList.remove('on'); await new Promise(r=>setTimeout(r,320));
 }
 async function goSpot(i,quiet){
@@ -92,27 +108,61 @@ function buildHotspots(){
   }
 }
 
+// ---- 押した物を調べる ----
+const NAME=[['Scan_station','scan'],['Lab_cleanroom','cleanroom'],['Egg_incubator','incubator'],['Egg_','incubator'],
+ ['Capsule_','capsule'],['Specimen_','capsule'],['Perfusion','capsule'],
+ ['Worker','automaton'],['Dock_automaton','dock'],['Keeper_corner','keeper'],['Lab_control_desk','keeper'],
+ ['Dog_','dog'],['Head_Shell','dog'],['Body_Shell','dog'],
+ ['Chamber','spc1000'],['Sphere','spc1000'],['Pod','spc1000'],['ICP','spc1000'],['ECR','spc1000'],['Shell_',"spc1000"]];
+const ray=new THREE.Raycaster(); const ndc=new THREE.Vector2();
+function pick(ev){
+  if(mode!=='walk'||!scene) return;
+  ndc.x=(ev.clientX/innerWidth)*2-1; ndc.y=-(ev.clientY/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.isMesh);
+  const el=document.getElementById('pick');
+  if(!hit){ el.classList.add('hide'); return; }
+  let o=hit.object, nm=o.name||'(無名)';
+  while(o.parent&&(!nm||nm==='(無名)')){ o=o.parent; nm=o.name||nm; }
+  const k=NAME.find(([a])=>nm.startsWith(a)||nm.includes(a));
+  const idx=k?D.parts.findIndex(q=>q.id===k[1]):-1;
+  el.innerHTML='<b>'+nm.replace(/\.\d+$/,'')+'</b><i>'+hit.distance.toFixed(2)+' M</i>'+
+    (idx>=0?'<button data-k="'+idx+'">'+D.parts[idx].name+' を見る</button>':'');
+  el.classList.remove('hide');
+  const bt=el.querySelector('button');
+  if(bt) bt.onclick=()=>{ setMode('part').then(()=>goPart(idx)); el.classList.add('hide'); };
+}
+renderer.domElement.addEventListener('click',e=>{ if(!drag||drag.moved<4) pick(e); });
+
 // ---- 歩く (実時間の模型) ----
+const ENVSPOT=1;                 // 02_aisle。部屋の真ん中あたりで焼いた一枚
 let walkScene=null, walkReady=null, walkPlaced=false, pos=new THREE.Vector3();
 function buildWalk(){
   if(walkReady) return walkReady;
   walkReady=(async()=>{
     const s=new THREE.Scene(); s.background=new THREE.Color(0x0b0b0c);
-    const pm=new THREE.PMREMGenerator(renderer);
-    s.environment=pm.fromScene(new RoomEnvironment(),0.04).texture; s.environmentIntensity=0.22;
+    // 環境光はこの部屋そのものを使う。全天球は同じ部屋を Cycles で焼いた絵なので、
+    // これを環境マップに使えば間接光の色と明るさがほぼ実物どおりになる。
+    const pm=new THREE.PMREMGenerator(renderer); pm.compileEquirectangularShader();
+    const envTex=await pano(ENVSPOT);
+    s.environment=pm.fromEquirectangular(envTex).texture; s.environmentIntensity=2.1;
     for(const y of [-7,-4.3,-1.3,1.2,3.7]){
-      const l=new THREE.PointLight(0xfafff8,8,17,2); l.position.set(2,4.1,-y); s.add(l);   // three 座標 (x,z,-y)
+      const l=new THREE.PointLight(0xfafff8,6,16,2); l.position.set(2,4.1,-y); s.add(l);   // three 座標 (x,z,-y)
     }
-    s.add(new THREE.HemisphereLight(0xc8d2e0,0x14141a,0.35));
-    const sun=new THREE.DirectionalLight(0xdbe6ff,0.45); sun.position.set(9,4,3);
-    s.add(sun); s.add(sun.target); sun.target.position.set(1,1,3);
+    s.add(new THREE.HemisphereLight(0xc6d2e4,0x1a1a20,0.28));
+    const sun=new THREE.DirectionalLight(0xdbe6ff,0.9); sun.position.set(7.5,6.5,2.5);
+    sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+    sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.03;
+    const sc=sun.shadow.camera; sc.left=-9;sc.right=9;sc.top=9;sc.bottom=-9;sc.near=.5;sc.far=36;
+    s.add(sun); s.add(sun.target); sun.target.position.set(1.5,0.6,2.5);
     const g=await new Promise((res,rej)=>new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
       .load(D.walk.glb,res,e=>{ if(e.total){msg.textContent='真空引き '+Math.round(e.loaded/e.total*100)+' %';
         fill.style.width=(e.loaded/e.total*100)+'%';} },rej));
-    g.scene.traverse(o=>{ const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
-      for(const m of ms){ if(m.emissive&&m.emissiveIntensity!==undefined){ m.emissiveIntensity*=0.12; }
-        if(m.color&&m.color.r>0.93&&m.color.g>0.93&&m.color.b>0.93) m.color.multiplyScalar(0.80); } });   // Blender は AgX、three は ACES。発光と白を抑える
-    s.add(g.scene);
+    g.scene.traverse(o=>{ if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}
+      const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
+      for(const m of ms){ if(m.emissive&&m.emissiveIntensity!==undefined){ m.emissiveIntensity*=0.3; }
+         } });   // Blender は AgX、three は ACES。発光と白を抑える
+    s.add(g.scene); renderer.shadowMap.needsUpdate=true; window.__walk=s; buildAO(s);
     return s;
   })();
   return walkReady;
@@ -126,16 +176,16 @@ function walkStep(dt){
   if(keys.has('a')||keys.has('arrowleft')) pos.addScaledVector(right,-v);
   if(keys.has('d')||keys.has('arrowright'))pos.addScaledVector(right,v);
   if(keys.has('q')) pos.y-=v; if(keys.has('e')) pos.y+=v;
-  pos.x=Math.max(-4.1,Math.min(8.1,pos.x));            // three x = blender x
-  pos.z=Math.max(-4.9,Math.min(8.9,pos.z));          // three z = -blender y
-  pos.y=Math.max(.35,Math.min(4.3,pos.y));
+  pos.x=Math.max(-4.6,Math.min(8.6,pos.x));          // three x = blender x。建屋の実寸いっぱい
+  pos.z=Math.max(-5.4,Math.min(9.4,pos.z));          // three z = -blender y
+  pos.y=Math.max(.12,Math.min(4.55,pos.y));          // 床すれすれから梁の高さまで
   camera.position.copy(pos);
 }
 
 // ---- 物を見る (回転撮影) ----
 let part=null, pf=0, imgs=[];
 function spinBy(dx){ if(!part) return; pf=(pf+Math.round(dx)+part.frames*8)%part.frames; showFrame(); }
-function showFrame(){ imgs.forEach((im,i)=>im.style.display=(i===pf)?'block':'none'); }
+function showFrame(){ imgs.forEach((im,i)=>im.style.display=(i===pf)?'block':'none'); applyZoom(); }
 async function goPart(k){
   part=D.parts[k]; pf=0;
   imgs.forEach(i=>i.remove()); imgs=[];
@@ -147,7 +197,7 @@ async function goPart(k){
     im.style.display='none'; im.onload=()=>{ n++; };
     stage.appendChild(im); imgs.push(im);
   }
-  showFrame();
+  showFrame(); resetZoom();
   for(const b of document.querySelectorAll('#parts button')) b.classList.toggle('on',+b.dataset.k===k);
   drawScale();
 }
@@ -222,12 +272,13 @@ function drawMap(){
 // ---- 切り替え ----
 let mode='look';
 const HINT={
-  walk:'移動: W A S D ・矢印キー ／ 視線: ドラッグ ／ 上下: Q E ／ 速足: Shift<br>図面の点を押すとその地点へ飛びます',
+  walk:'移動: W A S D ・矢印キー ／ 視線: ドラッグ ／ 上下: Q E ／ 速足: Shift<br>物を押すと名前が出ます。図面の点でその地点へ飛びます',
   look:'見回す: ドラッグ ／ 寄る: ホイール・二本指<br>移動: 床の丸印を押す、または図面の点',
-  part:'回す: 横にドラッグ ／ 一覧は下の帯から'};
+  part:'回す: 横にドラッグ ／ 寄る: ホイール ／ 動かす: Shift を押しながらドラッグ'};
 async function setMode(m){
   if(m===mode&&m!=='look') return;
   mode=m; hint.innerHTML=HINT[m]; document.body.dataset.mode=m;
+  document.getElementById('pick').classList.add('hide');
   renderer.domElement.style.display=(m==='part')?'none':'block';   // three が画布に display を直書きするので打ち消す
   for(const b of document.querySelectorAll('#modes button')) b.classList.toggle('on',b.dataset.mode===m);
   $('#parts').classList.toggle('hide',m!=='part');
@@ -240,6 +291,11 @@ async function setMode(m){
     here.textContent='歩く';
     load.style.opacity=0; setTimeout(()=>load.style.display='none',400);
   }else if(m==='look'){
+    if(walkPlaced){                                  // 歩いていた場所にいちばん近い地点へ出る
+      let best=cur,bd=1e9;
+      D.spots.forEach((sp,i)=>{ const d=toWalk(sp,pos.y).distanceTo(pos); if(d<bd){bd=d;best=i;} });
+      cur=best;
+    }
     scene=panoScene; camera.position.set(0,0,0); await goSpot(cur,true);
   }else{
     scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b0b0c);
@@ -267,7 +323,30 @@ function frame(){
       if(vis){ el.style.left=((v3.x*.5+.5)*innerWidth)+'px'; el.style.top=((-v3.y*.5+.5)*innerHeight)+'px'; }
     }
   }
-  if(mode!=='part') renderer.render(scene,camera);
+  if(mode==='walk'&&comp&&aoOn){ comp.render(); measure(); }
+  else if(mode!=='part') renderer.render(scene,camera);
+}
+// 遮蔽の陰影 (GTAO)。全天球は Cycles で焼いているので隅が暗いが、実時間側は
+// そのままだと接地が浮く。重い端末では自動で切る。
+let comp=null, aoOn=true, fps=[], aoChecked=false;
+function buildAO(sc){
+  comp=new EffectComposer(renderer);
+  comp.addPass(new RenderPass(sc,camera));
+  const ao=new GTAOPass(sc,camera,innerWidth,innerHeight);
+  ao.output=GTAOPass.OUTPUT.Default;
+  ao.updateGtaoMaterial({radius:0.35,distanceExponent:1.2,thickness:1.0,scale:1.0,samples:9,
+    distanceFallOff:1.0,screenSpaceRadius:false});
+  ao.blendIntensity=0.9;
+  comp.addPass(ao); comp.addPass(new OutputPass());
+  addEventListener('resize',()=>comp.setSize(innerWidth,innerHeight));
+}
+function measure(){
+  if(aoChecked) return;
+  fps.push(performance.now());
+  if(fps.length<70) return;
+  const d=(fps[69]-fps[0])/69;                    // 1 コマの平均 ms
+  aoChecked=true;
+  if(d>42){ aoOn=false; console.log('遮蔽の陰影を切った', d.toFixed(1),'ms/コマ'); }
 }
 
 
