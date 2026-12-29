@@ -18,6 +18,7 @@ import bmesh
 for n in ("Wearer_Suit_Parts", "Wearer_Suit", "Wearer_Spine"):      # what would stick into the underside of the helmet
     o = bpy.data.objects[n]; bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(o.matrix_world); k = len(bm.verts)
     for s in (1, -1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.396), plane_no=(.53 * s, 0, 1), clear_outer=True)       # clean edge, lower at the sides where the tabs hang
+    if n == "Wearer_Suit_Parts": bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 1.3485), plane_no=(0, 0, 1), clear_outer=True)       # and no stubs of the head left above the collar
     bm.transform(o.matrix_world.inverted()); bm.to_mesh(o.data); bm.free(); print("cut off under the helmet", n, k - len(o.data.vertices))
 bpy.context.view_layer.update(); arm = rig.dress(rig.skeleton(os.environ["RIG"], NAME))
 [materials.apply(m) for m in bpy.data.materials]; materials.title(); [setattr(m, "name", m.name.replace("H_Screen", "Helmet_表示画面")) for m in bpy.data.materials if m.name.startswith("H_Screen")]

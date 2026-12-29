@@ -7,7 +7,7 @@ from scipy.optimize import differential_evolution as DE
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import arms as A
 bpy.ops.wm.open_mainfile(filepath=os.path.abspath(sys.argv[1])); P = []
 for o in bpy.data.objects:
-    if o.type == "MESH" and o.parent_bone[:4] != "arm_": v = np.array([(o.matrix_world @ q.co)[:] for q in o.data.vertices]); P.append(v[(v[:, 2] > .5) & (v[:, 0] > -.05)])
+    if o.type == "MESH" and o.parent_bone[:4] != "arm_" and "Hose" not in o.name: v = np.array([(o.matrix_world @ q.co)[:] for q in o.data.vertices]); P.append(v[(v[:, 2] > .5) & (v[:, 0] > -.05)])
 P = np.concatenate(P); P = P[np.unique((P / .004).round().astype(int), axis=0, return_index=True)[1]]; near = P[np.linalg.norm(P - A.BASE, axis=1) > .10]; T, TN = cKDTree(P), cKDTree(near)
 
 
@@ -24,11 +24,11 @@ def pose(x): return dict(wrist=tuple(x[:3]), aim=(np.cos(x[3]), np.sin(x[3]), 0)
 def cost(x):
     p = pose(x); d = np.linalg.norm(x[:3] - A.BASE)
     if not .16 < d < .66: return 50
-    g, e, a, m = gaps(p); pts = np.array([e, x[:3], a, a + (0, 0, 0)]); out = max(0, pts[:, 0].max() - .30) * 3 + max(0, pts[:, 1].max() - .20) * 2.5 + max(0, pts[:, 2].max() - 1.22) * 1.5 + max(0, .075 - pts[:, 0].min()) * 60
+    g, e, a, m = gaps(p); pts = np.array([e, x[:3], a, a + (0, 0, 0)]); out = pts[:, 0].max() * 3 + pts[:, 1].max() * 2.5 + max(0, pts[:, 2].max() - 1.34) * 6 + max(0, .080 - pts[:, 0].min()) * 60 + max(0, 1.18 - e[2]) * 4 + max(0, .16 - a[1]) * 30          # elbows up behind the shoulder blades, close to the back
     bend = abs(np.arctan2(*(np.cross(m["roll"][:3, 2], m["hand"][:3, 2]) @ np.array(m["hand"][:3, 0]), m["roll"][:3, 2] @ m["hand"][:3, 2]))); return 60 * np.maximum(0, .018 - g).sum() + out + max(0, bend - 1.9) * 2
 
 
-r = DE(cost, [(.16, .45), (.08, .42), (.85, 1.3), (-1.8, 3.2), (-1, 1), (-1, 1), (-1, 1)], seed=1, maxiter=90, popsize=12, tol=1e-6); p = pose(r.x); g, e, a, _ = gaps(p); print("STOW", r.fun.round(3), r.x.round(3).tolist(), "gaps cm", (g * 100).round(1), "elbow", e.round(3), "tool", a.round(3))
+r = DE(cost, [(.10, .34), (.20, .42), (.85, 1.3), (-1.8, 3.2), (-1, 1), (-1, 1), (-1, 1)], seed=1, maxiter=70, popsize=12, tol=1e-6); p = pose(r.x); g, e, a, _ = gaps(p); print("STOW", r.fun.round(3), r.x.round(3).tolist(), "gaps cm", (g * 100).round(1), "elbow", e.round(3), "tool", a.round(3))
 g, *_ = gaps(A.REST); print("REST gaps", (g * 100).round(1))
 end = r.x; start = np.r_[A.REST["wrist"], np.arctan2(A.REST["aim"][1], A.REST["aim"][0]), A.unit(A.REST["elbow"])]
 from scipy.interpolate import PchipInterpolator
@@ -39,5 +39,5 @@ def pathcost(y):
         if not .16 < np.linalg.norm(x[:3] - A.BASE) < .68: return 90
         g, e, a, _ = gaps(pose(x)); c += 60 * np.maximum(0, .015 - g).sum() + 60 * max(0, .07 - min(e[0], x[0], a[0])); tips.append((e, x[:3], a))
     t = np.array(tips); return c + np.linalg.norm(np.diff(t, axis=0), axis=2).sum(0) @ (1, .5, 1) + 40 * (np.linalg.norm(np.diff(t, 2, axis=0), axis=2) ** 2).sum()
-b = [(.2, .5), (-.12, .42), (.9, 1.35), (-2.2, 3.2), (-1, 1.2), (-1, 1.2), (-1, 1.2)]
+b = [(.10, .5), (-.12, .45), (.9, 1.35), (-2.2, 3.2), (-1, 1.2), (-1, 1.2), (-1, 1.2)]
 mid = [start * (1 - t) + end * t for t in (.36, .7)]; q = DE(pathcost, b * 2, seed=2, maxiter=60, popsize=6, tol=1e-6, x0=np.clip(np.concatenate(mid), [i[0] for i in b * 2], [i[1] for i in b * 2])); w = q.x.reshape(-1, 7); print("PATH", q.fun.round(3)); print("PASS", w[0].round(3).tolist()); print("TURN", w[1].round(3).tolist()); print("smallest gaps cm", (np.min([gaps(pose(x))[0] for x in way(q.x, 60)], 0) * 100).round(1))

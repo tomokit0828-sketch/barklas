@@ -45,6 +45,10 @@ def cores(o):
                 f = min(patch, key=lambda f: (f.calc_center_median() - mid_ - q).length)
                 c_ = o.matrix_world @ f.calc_center_median(); up_ = min(.0130 * K, area_ ** .5 * .75); ways = [d_ for d_ in (f.normal, -f.normal) if not sc.ray_cast(DG, c_ + d_ * .0004 * K, d_, distance=.03 * K)[0]] if (f.calc_center_median() - mid_ - q).length < .010 * K else []
                 if ways: HALO.append((c_ + ways[0] * up_, mt.name, {"H_Red": 1.6, "H_Pink": .3}.get(mt.name, 1.) * min(1.4, (area_ ** .5 / (.020 * K)) ** 2) / len(picks) ** .5 * (up_ / (.0130 * K)) ** 2))
+        if o.name.startswith("EyeR_Light"):          # a round bar: hot along its middle, deep red towards both ends and its underside
+            c0 = sum((v.co for v in vs), Vector()) / len(vs); ax = max((v.co - c0 for v in vs), key=lambda q: q.length).normalized(); hl = max(abs((v.co - c0).dot(ax)) for v in vs)
+            for v in vs: v[lay] = min(1., 1.6 * (1 - (abs((v.co - c0).dot(ax)) / hl) ** 3)) * max(0., v.normal.dot(Vector((.3, -.9, .32)).normalized())) ** 1.5
+            continue
         if not edge: continue
         kd = KDTree(len(edge)); [kd.insert(v.co, i) for i, v in enumerate(edge)]; kd.balance(); d = {v: kd.find(v.co)[2] for v in vs}; top = max(d.values())
         for v in vs - edge: v[lay] = d[v] / top if top > 1e-6 else 0
