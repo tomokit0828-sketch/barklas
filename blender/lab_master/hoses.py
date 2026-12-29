@@ -81,3 +81,21 @@ def apart(X, Y, gap):
         if l[i, j] >= gap: break
         X += (d[i, j] / l[i, j] * (gap - l[i, j] + 1e-4))[None] * (np.exp(-((g - i) / 14.) ** 2) * w)[:, None]
     return X
+
+
+# the two red hoses: the same place, point by point, in the side picture and in the back picture (seen from the front socket on)
+PAIRS = {-1: ("R", [((530, 155), (700, 160)), ((505, 115), (745, 122)), ((460, 85), (768, 95)), ((410, 67), (770, 78)), ((330, 60), (752, 72)), ((265, 72), (705, 88)), ((242, 100), (660, 110)), ((240, 130), (620, 135)), ((252, 170), (577, 165)), ((267, 200), (548, 195))]),
+         1: ("L", [((550, 160), (195, 160)), ((580, 120), (180, 122)), ((625, 82), (177, 100)), ((670, 62), (182, 92)), ((715, 57), (205, 89)), ((745, 65), (245, 96)), ((765, 90), (295, 111)), ((767, 115), (335, 130)), ((755, 155), (380, 160)), ((735, 195), (415, 195))])}
+
+
+def red(s, start, sdir, end, edir, bend=.00045, n=140):
+    """Red hose close to the places read off both pictures, bent as little as possible (bend: weight of the stiffness), out of one socket and into the other
+    along their directions; behind the strap, where neither side picture shows it, it follows the head into its socket."""
+    v, L = PAIRS[s]; start, end, sdir, edir = (np.array(q, float) for q in (start, end, sdir, edir)); sdir, edir = sdir / np.linalg.norm(sdir), edir / np.linalg.norm(edir); Q = np.array([P.tri(**{v: a, "B": b}) for a, b in L]); X = np.r_[start[None], Q, end[None]]
+    for _ in range(12):
+        l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]; u = np.linspace(0, l[-1], n); X = np.stack([np.interp(u, l, X[:, a]) for a in range(3)], 1); h = u[1]; A, b = np.zeros((n, n)), np.zeros((n, 3))
+        for q, w in zip(Q, [1.] * (len(Q) - 3) + [2., 5., 5.]): i = np.linalg.norm(X - q, axis=1).argmin(); A[i, i] += w; b[i] += q * w
+        D = np.diff(np.eye(n), 2, axis=0) / h ** 2; A += bend ** 2 * D.T @ D * h * 10
+        for i, q in ((0, start), (1, start + sdir * h), (n - 1, end), (n - 2, end + edir * h)): A[i, i] += 1e9; b[i] += 1e9 * q
+        X = np.linalg.solve(A, b)
+    return X, Q
