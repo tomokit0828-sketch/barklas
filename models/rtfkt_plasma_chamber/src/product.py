@@ -22,12 +22,40 @@ def _level(m,g,glow):
         n=nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value=9; n.inputs['Detail'].default_value=9; n.inputs['Roughness'].default_value=.72; tc=nt.nodes.new('ShaderNodeTexCoord'); L(tc.outputs['Object'],n.inputs['Vector']); r=nt.nodes.new('ShaderNodeMapRange'); r.inputs[1].default_value=.80-.62*g; r.inputs[2].default_value=.86-.62*g; r.inputs[3].default_value=0; r.inputs[4].default_value=1; L(n.outputs[0],r.inputs[0])
         mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; s=b.inputs['Base Color'].links[0].from_socket; L(r.outputs[0],mx.inputs[0]); L(s,mx.inputs[6]); mx.inputs[7].default_value=(.004,.004,.005,1); L(mx.outputs[2],b.inputs['Base Color'])
     _k[key]=c; return c
-def dunk(name,coll,M,side=0,g=0.,glow=0.,fur=0,l0=.01,l1=.03,seed=1,rad=.0004):
+# ラックの靴は「別々の材質を試した跡」。配色は白・灰・黒・紫と金属だけに留める。
+#        名前            基礎色                      金属 粗さ 上塗り 上塗りの粗さ 混ぜ率
+TRIAL=[('つや消しの黒', (.010,.010,.012,1),          0.00,.70, 0.00,.00,.92),
+       ('炭素織りの艶', (.022,.022,.026,1),          0.30,.10, 1.00,.05,.90),
+       ('鏡面のクローム',(.62,.63,.66,1),            1.00,.06, 0.00,.00,.95),
+       ('陽極酸化の紫', (.12,.07,.55,1),             0.90,.18, 0.00,.00,.90),
+       ('半つやの灰',   (.17,.17,.18,1),             0.00,.40, 0.00,.00,.80),
+       ('梨地の金属',   (.34,.34,.36,1),             1.00,.50, 0.00,.00,.90),
+       ('真珠の白',     (.82,.82,.84,1),             0.10,.22, 1.00,.08,.60),
+       ('つや消しの白', (.76,.76,.77,1),             0.00,.85, 0.00,.00,.70)]
+def _trial(m,ti,glow):
+    """一足ぶんの材質。成長の斑は使わず、仕上げごと差し替える"""
+    key=(m.name,'t',ti,glow)
+    if key in _k: return _k[key]
+    c=_level(m,0.,glow); c=c.copy(); nt=c.node_tree
+    b=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
+    if b is None: _k[key]=c; return c
+    nm,col,met,rough,coat,coat_r,f=TRIAL[ti%len(TRIAL)]
+    bc=b.inputs['Base Color']
+    if bc.links:
+        up=bc.links[0].from_socket
+        mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.inputs[0].default_value=f
+        nt.links.new(up,mx.inputs[6]); mx.inputs[7].default_value=col
+        nt.links.new(mx.outputs[2],bc)
+    else: bc.default_value=col
+    for k,v in (('Metallic',met),('Roughness',rough),('Coat Weight',coat),('Coat Roughness',coat_r)):
+        if k in b.inputs and not b.inputs[k].links: b.inputs[k].default_value=v
+    _k[key]=c; return c
+def dunk(name,coll,M,side=0,g=0.,glow=0.,fur=0,l0=.01,l1=.03,seed=1,rad=.0004,trial=None):
     """M: 靴底の中心を原点、つま先 +X とした置き方 [m]"""
     if not _m:
         for i,o in enumerate(sorted(_load('DUNK',('shoe_retopo_laces','shoe_retopo_laces.001')),key=lambda o:o.name)):
             W=o.matrix_world if o.matrix_world!=Matrix() else o.matrix_basis; me=o.data; me.transform(o.matrix_basis); lo=[min(v.co[j] for v in me.vertices) for j in range(3)]; hi=[max(v.co[j] for v in me.vertices) for j in range(3)]; me.transform(Matrix.Scale(SC,4)@Matrix.Translation((-(lo[0]+hi[0])/2,-(lo[1]+hi[1])/2,-lo[2]))); _m[i]=me
-    me=_m[side].copy(); [me.materials.__setitem__(i,_level(m,g,glow)) for i,m in enumerate(list(me.materials))]; o=bpy.data.objects.new(name,me); coll.objects.link(o); o.matrix_world=M; f=None
+    me=_m[side].copy(); [me.materials.__setitem__(i,(_trial(m,trial,glow) if trial is not None else _level(m,g,glow))) for i,m in enumerate(list(me.materials))]; o=bpy.data.objects.new(name,me); coll.objects.link(o); o.matrix_world=M; f=None
     if fur: f=hair(name+'_fiber',coll,o,fur,l0,l1,seed,rad)
     return o,f
 def hair(name,coll,o,n,l0,l1,seed,rad):
@@ -44,11 +72,13 @@ def hair(name,coll,o,n,l0,l1,seed,rad):
 def install(coll,X0=-4.2):
     """装置の台・棚の靴型を Dunk に置き換える。戻り値: 台の上の靴(と繊維)"""
     for n in ('Growth_stage_last','Shelf_lasts'): bpy.data.objects[n].hide_render=True; bpy.data.objects[n].hide_viewport=True
-    st=dunk('Dunk_on_stage',coll,Matrix.Translation((0,0,1.302))@Matrix.Rotation(math.radians(-62),4,'Z'),0,.8,2.2,2600,.012,.045,3); r=random.Random(9)
+    # 毛として生やした繊維は見た目が気味悪いので出さない (fur=0)。成長の斑は材質側に残す
+    st=dunk('Dunk_on_stage',coll,Matrix.Translation((0,0,1.302))@Matrix.Rotation(math.radians(-62),4,'Z'),0,.8,2.2,0,.012,.045,3); r=random.Random(9)
     for i,z in enumerate((.16,.58,1.0,1.42)):
         for j in range(8):
             if i==3 and j>4: continue
-            g=(i*8+j)%5!=2 and i<3; k=(2-i)/2; dunk(f'Dunk_{i}{j}',coll,Matrix.Translation((X0+.33+r.uniform(-.015,.015),-6.99-.79+.226*j,z+.013))@Matrix.Rotation(math.radians(r.uniform(-6,6)),4,'Z'),j%2,(.45+.5*k+r.uniform(-.06,.04)) if g else 0,(.9 if g else 0),int(500+1300*k) if g else 0,.006,.018+.05*k,i*8+j)
+            n=i*8+j; k=(2-i)/2
+            dunk(f'Dunk_{i}{j}',coll,Matrix.Translation((X0+.33+r.uniform(-.015,.015),-6.99-.79+.226*j,z+.013))@Matrix.Rotation(math.radians(r.uniform(-6,6)),4,'Z'),j%2,0,.9 if i<3 else 0,0,.006,.018+.05*k,n,trial=(n*3+i)%len(TRIAL))
     return st
 def vial(coll,M):
     v=_load('VIAL',('skin_vial_LP_angel',))[0]; coll.objects.link(v); v.rotation_mode='QUATERNION'; me=v.data; me.transform(Matrix.Scale(SC,4)@Matrix.Translation((0,.077,-.338))@v.matrix_basis); v.matrix_world=M; return v
