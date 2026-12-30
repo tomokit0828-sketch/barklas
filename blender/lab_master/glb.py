@@ -12,7 +12,6 @@ for path, pre in ((os.environ["WEARER"], "Wearer_"), (sys.argv[1], ""), (sys.arg
         if o.type == "MESH" and o.data.shape_keys and "Pack" in o.data.shape_keys.key_blocks: q = o.data.shape_keys.key_blocks["Pack"]; co = [0.] * (3 * len(o.data.vertices)); q.data.foreach_get("co", co); o.shape_key_clear(); o.data.vertices.foreach_set("co", co)
 import rig, materials; sys.path.append(os.path.join(HERE, "..", "lab_coat")); import suitlight; suitlight.recolour()
 for m in bpy.data.materials:
-    if m.name.startswith("H_Screen"): q = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs; q["Coat Weight"].default_value = 0; q["Roughness"].default_value = .6
     if m.name in ("M_Spine", "M_Suit_Parts"): next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"].default_value *= .5
 import bmesh
 for n in ("Wearer_Suit_Parts", "Wearer_Suit", "Wearer_Spine"):      # what would stick into the underside of the helmet

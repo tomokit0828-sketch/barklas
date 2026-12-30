@@ -84,9 +84,29 @@ for b_, q in group.items():                  # one mesh per bone: baking rebuild
     if len(q) > 1: bpy.ops.object.join()
     if not b_.startswith("skin:"): q[0].name = q[0].data.name = f"{NAME}_{b_}"
     q[0].data.uv_layers["UVMap"].active_render = True; q[0].data.uv_layers.active = q[0].data.uv_layers["Atlas"]; objs.append(q[0])
+def buried(obs):
+    """Faces nothing outside can see: backs of plates, ends of pins inside a socket.  Rays towards 60 directions; seen once is seen."""
+    import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector; V_, F_, own = [], [], []; n = 0
+    for k, o in enumerate(obs): me = o.data; me.calc_loop_triangles(); c = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", c); t = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("vertices", t); q = np.empty(len(me.loop_triangles), int); me.loop_triangles.foreach_get("polygon_index", q); M_ = np.array(o.matrix_world); V_.append(c.reshape(-1, 3) @ M_[:3, :3].T + M_[:3, 3]); F_.append(t.reshape(-1, 3) + n); own.append(np.c_[np.full(len(q), k), q]); n += len(me.vertices)
+    V_, F_, own = np.concatenate(V_), np.concatenate(F_), np.concatenate(own); T_ = V_[F_]; mid = T_.mean(1); nn = np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]); nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-20)[:, None]; ray = RayMeshIntersector(trimesh.Trimesh(V_, F_, process=False)); dark = np.ones(len(F_), bool)
+    i = np.arange(60) + .5; z = 1 - 2 * i / 60; a = i * 2.399963; D_ = np.c_[np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z]; D_ = D_[np.random.default_rng(1).permutation(60)]
+    for d in D_:
+        w = np.flatnonzero(dark & (nn @ d > .03))
+        if len(w): dark[w[~ray.intersects_any(mid[w] + nn[w] * 2e-5 + d * 2e-5, np.repeat(d[None], len(w), 0))]] = False
+    out = [np.ones(len(o.data.polygons), bool) for o in obs]; [out[k].__setitem__(own[own[:, 0] == k][~dark[own[:, 0] == k], 1], False) for k in range(len(obs))]; ar = np.linalg.norm(np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]), axis=1); print("buried", round(100 * ar[dark].sum() / ar.sum()), "% of the area", flush=True); return out
+def unwrap():
+    """The picture goes to what can be seen; buried faces share a corner of it."""
+    bpy.ops.object.mode_set(mode="OBJECT"); hid = buried(baked)
+    for want in (False, True):
+        for o, h in zip(baked, hid): o.data.polygons.foreach_set("select", h == want)
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0., area_weight=.3); bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode="OBJECT")
+    for o, h in zip(baked, hid):
+        l = o.data.uv_layers["Atlas"].data; u = np.empty(len(l) * 2, np.float32); l.foreach_get("uv", u); u = u.reshape(-1, 2); w = np.repeat(h, [len(p.vertices) for p in o.data.polygons]); u[w] = u[w] * .10 + (3., 0.); l.foreach_set("uv", u.ravel())
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT")
 baked = [o for o in objs if any(m in mats for m in o.data.materials)]
 bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in baked]; bpy.context.view_layer.objects.active = baked[0]
-if not os.environ.get("PREVIEW"): bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0., area_weight=.3); bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True, margin=2.5 / PX, margin_method="ADD", shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT"); print("unwrapped", len(baked), "parts", round(time.time() - t0), "s", flush=True)
+if not os.environ.get("PREVIEW"): bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); unwrap(); bpy.ops.uv.pack_islands(rotate=True, margin=2.5 / PX, margin_method="ADD", shape_method="AABB"); bpy.ops.object.mode_set(mode="OBJECT"); print("unwrapped", len(baked), "parts", round(time.time() - t0), "s", flush=True)
 img = {}
 for k, px, col in (("Base", PX, True), ("ORM", PX, False), ("Normal", PX, False)): i = bpy.data.images.new(f"Bake_{NAME}_{k}", px, px, float_buffer=False); i.colorspace_settings.name = "sRGB" if col else "Non-Color"; img[k] = i
 rig = {}
@@ -131,7 +151,7 @@ for m in mats:                               # shader: edge mask from the bevel 
     else: col, ro, me, aov = base, rough, metal, 1.
     ray = None
     if m.name in LAMPS:
-        c = I["Emission Color"].default_value[:3]; hot = LAMPS[m.name]; at_ = new("ShaderNodeAttribute", attribute_name="Core"); cr = new("ShaderNodeValToRGB"); el = cr.color_ramp.elements; cr.color_ramp.interpolation = "EASE"; el[0].position = 0.; el[0].color = (*(v * .38 for v in c), 1); el[1].position = 1.; el[1].color = (*(min(1., v + h_) for v, h_ in zip(c, hot)), 1); e_ = el.new(.34); e_.color = (*(v * .88 for v in c), 1)
+        c = I["Emission Color"].default_value[:3]; hot = LAMPS[m.name]; at_ = new("ShaderNodeAttribute", attribute_name="Core"); cr = new("ShaderNodeValToRGB"); el = cr.color_ramp.elements; cr.color_ramp.interpolation = "EASE"; el[0].position = 0.; el[0].color = (*(v * (.80 if m.name == "H_Green" else .38) for v in c), 1); el[1].position = 1.; el[1].color = (*(min(1., v + h_) for v, h_ in zip(c, hot)), 1); e_ = el.new(.34); e_.color = (*(v * .88 for v in c), 1)
         if m.name in RAMP:
             cr.color_ramp.interpolation = "LINEAR"; el.remove(e_)
             for i_, (p_, h_) in enumerate(RAMP[m.name]): q_ = el[0] if not i_ else el[len(el) - 1] if p_ == 1 else el.new(p_); q_.position = p_; q_.color = (*(((v / 255 + .055) / 1.055) ** 2.4 for v in bytes.fromhex(h_)), 1)
@@ -140,6 +160,11 @@ for m in mats:                               # shader: edge mask from the bevel 
     em = new("ShaderNodeEmission"); cb = new("ShaderNodeCombineColor"); [L.new(v, cb.inputs[i]) if hasattr(v, "links") else setattr(cb.inputs[i], "default_value", v) for i, v in enumerate((aov, ro, me))]; tgt = new("ShaderNodeTexImage"); uv = new("ShaderNodeUVMap", uv_map="Atlas"); L.new(uv.outputs[0], tgt.inputs[0])
     s = I["Emission Strength"].default_value; g = tuple(c * min(1, s / 8) for c in I["Emission Color"].default_value[:3]) if s else (0, 0, 0); rig[m] = (nt, b, out, em, tgt, col, cb.outputs[0], ray)
 if os.environ.get("PREVIEW"): bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(dst)); print("PREVIEW", round(time.time() - t0), "s"); sys.exit()
+if os.environ.get("UVONLY"):
+    k_ = [0., 0.]
+    for o in baked:
+        me = o.data; me.calc_loop_triangles(); t = np.empty(len(me.loop_triangles) * 3, int); me.loop_triangles.foreach_get("loops", t); u = np.empty(len(me.loops) * 2, np.float32); me.uv_layers["Atlas"].data.foreach_get("uv", u); q = u.reshape(-1, 2)[t].reshape(-1, 3, 2); a_, b_ = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; ua = abs(a_[:, 0] * b_[:, 1] - a_[:, 1] * b_[:, 0]) / 2; k_[0] += ua.sum(); ar = np.array([t_.area for t_ in me.loop_triangles]); print("filled", round(k_[0], 3), "pixels per mm", round(float(np.median(np.sqrt(ua / np.maximum(ar, 1e-14)))) * PX / 1000, 2))
+    print("UV", round(time.time() - t0), "s"); sys.exit()
 sc.render.bake.margin = 4; sc.render.bake.use_selected_to_active = False
 holders = {}
 for o in baked:                              # kept materials need a target too, or Blender refuses

@@ -20,6 +20,10 @@ TABLE = {
     "H_Pipe": ("ゴムホース_黒茶", dict(metal=0., rough=.62, ior=1.52)),
     "H_Rod": ("ストラップ_ダークスチール", dict(metal=.6, rough=.38, ior=1.5, base=(.016, .017, .019))),
     "H_Key": ("キートップ_白", dict(metal=0., rough=.40, ior=1.5, coat=(.2, .2), base=(.52, .52, .50))),
+    "H_Console": ("サテン鋼_グレーグリーン", dict(metal=.90, rough=.46, ior=2.5, base=(.115, .130, .124))),
+    "H_Bezel": ("液晶_枠の内壁", dict(metal=0., rough=.55, ior=1.5)),
+    "H_Screen_Low": ("液晶ディスプレイ_下", dict(metal=0., rough=.16, ior=1.52)),
+    "H_Screen_High": ("液晶ディスプレイ_上", dict(metal=0., rough=.16, ior=1.52)),
     "H_Cloth": ("内張り布_レッド", dict(metal=0., rough=.8, ior=1.5, sheen=(.2, .5))),
     "H_Lamp": ("ランプガラス_フロント", dict(metal=0., rough=.5, ior=1.5, coat=(.8, .07))),
     "H_LampFace": ("鋳造枠_暖灰", dict(metal=1., rough=.36, ior=2.5, base=(.085, .070, .066))),
@@ -103,15 +107,16 @@ TABLE = {
 #  grain: tooth of the surface, wave: slow unevenness (orange peel of the paint, skin of a casting), rim: how sharply the wear is confined to the edge, soil: colour of what sits in the corners
 FINISH = {
     "bare": dict(round=.0006, smear=.20, brush=.16, edge=-.08, grain=.10, wave=.10, rim=.030, soil=(.020, .013, .010)),
-    "cast": dict(round=.0008, smear=.24, brush=.05, edge=-.08, grain=.50, wave=.35, rim=.034, soil=(.012, .009, .008)),
-    "paint": dict(round=.0012, smear=.20, brush=0., edge=-.10, grain=.05, wave=.40, rim=.034, soil=(.010, .009, .010)),
+    "cast": dict(round=.0008, smear=.24, brush=.05, edge=-.08, grain=.20, wave=.35, rim=.034, soil=(.012, .009, .008)),
+    "paint": dict(round=.0008, smear=.20, brush=0., edge=-.10, grain=.05, wave=.40, rim=.034, soil=(.010, .009, .010)),
     "rubber": dict(round=.0014, smear=.22, brush=0., edge=-.10, grain=.35, wave=.15, rim=.060, soil=(.010, .009, .009)),
     "plastic": dict(round=.0013, smear=.16, brush=0., edge=-.08, grain=.12, wave=.10, rim=.045, soil=(.010, .008, .010)),
+    "print": dict(round=.0002, smear=.10, brush=0., edge=0., grain=.04, wave=0., rim=.045, soil=(.012, .011, .010)),
     "silicone": dict(round=.0013, smear=.14, brush=0., edge=0., grain=.05, wave=.12, rim=.055, soil=(.012, .008, .009)),
     "cloth": dict(round=.0013, smear=.10, brush=0., edge=0., grain=.45, wave=.10, rim=.055, soil=(.008, .007, .009)),
 }
-FAMILY = {"bare": "H_Chrome H_Ring H_Steel H_Cone H_LampCone H_Bronze H_Rod Gunmetal Titanium Violet_Anodised Steel", "cast": "H_Skull H_SkullR H_Gun H_Dark H_Pale H_Cover H_LampFace",
-          "paint": "H_Blue H_BlueEye H_BlueJaw H_BlueRim H_BlueEdge H_SlotRim H_Crown H_CrownR H_Eye Shell_Black", "rubber": "H_Rubber H_MaskShell H_Can H_Pipe H_Black2 H_Navy Black_Matt Elastomer Hose",
+FAMILY = {"bare": "H_Console H_Chrome H_Ring H_Steel H_Cone H_LampCone H_Bronze H_Rod Gunmetal Titanium Violet_Anodised Steel", "cast": "H_Skull H_SkullR H_Gun H_Dark H_Pale H_Cover H_LampFace",
+          "paint": "H_Blue H_BlueEye H_BlueJaw H_BlueRim H_BlueEdge H_SlotRim H_Crown H_CrownR H_Eye Shell_Black H_Purple", "print": "H_Grey H_White H_Print H_Label H_Grime Mark", "rubber": "H_Rubber H_MaskShell H_Can H_Pipe H_Black2 H_Navy Black_Matt Elastomer Hose",
           "silicone": "H_HoseM H_HoseR Tube", "cloth": "H_Foam H_Cushion H_Braid H_Piping H_Cloth H_Cord"}
 
 

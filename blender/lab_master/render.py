@@ -8,6 +8,10 @@ for p, e, x, y, c in (((-1.3, -2.4, 1.9), 84, 1.1, 1.3, (1, .94, .87)), ((2., -1
     l = bpy.data.lights.new("Softbox", "AREA"); l.shape = "RECTANGLE"; l.size, l.size_y, l.energy, l.color = x, y, e, c; o = bpy.data.objects.new("Softbox", l); sc.collection.objects.link(o); o.parent = rig; o.location = p; o.rotation_euler = (V((0, 0, 1.0)) - V(p)).to_track_quat("-Z", "Y").to_euler()
 g = min((o.matrix_world @ v.co).z for o in bpy.data.objects if o.name.startswith("Wearer_") and o.type == "MESH" for v in o.data.vertices); pr = [(-7, g)] + [(2.2 + math.sin(t), g + 1 - math.cos(t)) for t in [math.pi / 2 * i / 24 for i in range(25)]] + [(3.2, g + 8)]
 me = bpy.data.meshes.new("Paper"); me.from_pydata([(x, y, z) for y, z in pr for x in (-9, 9)], [], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(pr) - 1)]); me.shade_smooth(); o = bpy.data.objects.new("Paper", me); sc.collection.objects.link(o); o.parent = rig; m = bpy.data.materials.new("Paper"); m.use_nodes = True; q = m.node_tree.nodes["Principled BSDF"].inputs; q["Base Color"].default_value = (.17, .17, .18, 1); q["Roughness"].default_value = .95; me.materials.append(m)
+if os.environ.get("DARK"):          # lights out: only what glows by itself, with a breath of the room left
+    b.inputs[1].default_value = .012
+    for o in bpy.data.objects:
+        if o.type == "LIGHT": o.data.energy *= .004
 cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam; r = sc.render; r.engine = "CYCLES"; sc.cycles.samples = int(sys.argv[4]) if len(sys.argv) > 4 else 32; sc.cycles.use_denoising = True; r.use_persistent_data = True; r.resolution_percentage = int(sys.argv[5]) if len(sys.argv) > 5 else 100; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = .35
 for m in bpy.data.materials:
     q = next((n.inputs["Emission Strength"] for n in (m.node_tree.nodes if m.node_tree else ()) if n.type == "BSDF_PRINCIPLED"), None)

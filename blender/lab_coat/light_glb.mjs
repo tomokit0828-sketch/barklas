@@ -22,9 +22,9 @@ for (const node of root.listNodes()) {
   }
 }
 for (const m of root.listMeshes()) m.setExtras({});
-const BIG = /^(RadioPack_color|RadioPack_normal|F_Cute_Human_Light_D|rtfkt_tank|Suit_Normal|Suit_Parts_Normal|Bake_\w+_(Base|Normal))$/;
+const TEX = +(process.env.TEX ?? 2048), BIG = /^(RadioPack_color|RadioPack_normal|F_Cute_Human_Light_D|rtfkt_tank|Suit_Normal|Suit_Parts_Normal|Bake_\w+_(Base|Normal))$/;
 for (const t of root.listTextures()) {
-  if (t.getMimeType() !== 'image/jpeg') continue; const max = BIG.test(t.getName()) ? 2048 : 1024, old = t.getImage();
+  if (t.getMimeType() !== 'image/jpeg' || /Screen/.test(t.getName())) continue; const max = BIG.test(t.getName()) ? TEX : TEX / 2, old = t.getImage();
   const im = await sharp(old).resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: /_N$|_[Nn]ormal$/.test(t.getName()) ? 88 : 82, chromaSubsampling: '4:4:4', mozjpeg: true }).toBuffer(); if (im.length < old.length) t.setImage(new Uint8Array(im));
 }
 await doc.transform(F.resample({ tolerance: 1e-5 }), F.prune({ keepLeaves: true, keepAttributes: true, keepSolidTextures: true }), F.quantize({ quantizePosition: 16, quantizeNormal: 8, quantizeTexcoord: 14, quantizeWeight: 8 }));
