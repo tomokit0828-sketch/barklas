@@ -28,6 +28,7 @@ TABLE = {
     "H_Lamp": ("ランプガラス_フロント", dict(metal=0., rough=.5, ior=1.5, coat=(.8, .07))),
     "H_LampFace": ("鋳造枠_暖灰", dict(metal=1., rough=.36, ior=2.5, base=(.085, .070, .066))),
     "H_LampCone": ("研磨スチール_すり鉢", dict(metal=1., rough=.18, ior=2.5)),
+    "H_BoltLamp": ("ランプガラス_後頭部ボルト", dict(metal=0., rough=.35, ior=1.5, coat=(.8, .07))),
     "H_LampHot": ("発光ガラス_前灯_中心", dict(metal=0., rough=.5, ior=1.5, coat=(.8, .07))),
     "H_Teal": ("発光樹脂_ティール", dict(metal=0., rough=.4, ior=1.49)),
     "H_Bronze": ("ブロンズ_暗", dict(metal=1., rough=.32, ior=2.5, base=(.105, .050, .044))),
