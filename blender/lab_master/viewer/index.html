@@ -22,7 +22,8 @@ button{min-height:44px;padding:0 15px;border:0;border-radius:6px;background:#262
 button:hover{background:#393142}
 button[aria-pressed=true]{background:#6a1fb0;color:#fff}
 button:focus-visible,canvas:focus-visible{outline:2px solid #5cf23c;outline-offset:2px}
-@media(max-width:560px){button{flex:1 0 22%;padding:0 2px;font-size:14px;white-space:nowrap}}
+#dark{position:absolute;right:12px;top:10px;padding:0 20px}
+@media(max-width:560px){nav button{flex:1 0 22%;padding:0 2px;font-size:14px;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -32,8 +33,9 @@ button:focus-visible,canvas:focus-visible{outline:2px solid #5cf23c;outline-offs
 <div id="load"><span id="msg">モデルを読み込み中</span><progress id="bar" max="1" value="0"></progress></div>
 <nav id="nav" aria-label="向き">
 <button data-v="front">正面</button><button data-v="left">左</button><button data-v="right">右</button><button data-v="back">後ろ</button>
-<button data-v="top">上</button><button data-v="under">下</button><button data-v="mask">ガスマスク</button><button id="spin" aria-pressed="true">自動回転</button><button id="dark" aria-pressed="false">暗闇</button>
+<button data-v="top">上</button><button data-v="under">下</button><button data-v="mask">ガスマスク</button><button id="spin" aria-pressed="true">自動回転</button>
 </nav>
+<button id="dark" aria-pressed="false">暗闇</button>
 </main>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script>addEventListener('error',e=>{const m=document.getElementById('msg');if(m&&!window.ready)m.textContent='表示できませんでした: '+(e.message||'ライブラリを読み込めません')},true)</script>
@@ -77,11 +79,24 @@ function spin(on){ctl.autoRotate=on;$('spin').setAttribute('aria-pressed',on)}
 // lights out: only what glows by itself is left, with a breath of moonlight so the outline still reads
 let night=false,level=0;const lamps=[];
 function dim(on){night=on;$('dark').setAttribute('aria-pressed',on);if(still)level=on?1:0}
-function light(){level+=((night?1:0)-level)*.08;const k=level;scene.environmentIntensity=1.15*(1-k)+.022*k;key.intensity=.9*(1-k);bloom.strength=.22+.38*k;bloom.threshold=1-.45*k;for(const[m,e]of lamps)m.emissiveIntensity=e*(1+.45*k)}
+function light(t){if(!still)for(let i=0;i<LAMP.length;i++)hum.value[i]=glow(t/1000+50,LAMP[i][3],LAMP[i][4]);level+=((night?1:0)-level)*.08;const k=level;scene.environmentIntensity=1.15*(1-k)+.022*k;key.intensity=.9*(1-k);bloom.strength=.22+.38*k;bloom.threshold=1-.45*k;for(const[m,e]of lamps)m.emissiveIntensity=e*(1+.45*k)}
+// Gas tubes hum: the light wanders slowly, shivers now and then and sometimes sags for a moment.  Every lamp by itself, only the two eyes share one supply.
+// place of the lamp, supply, how restless it is.  The light a lamp throws on its surroundings follows it.
+const LAMP=[[-.05,1.473,.115,0,.7],[.044,1.476,.111,0,.7],[.004,1.53,.111,1,.8],[.155,1.507,-.02,2,1],[-.154,1.506,-.029,3,1],[.103,1.459,.017,4,.8],[-.105,1.457,.018,5,.8],[.063,1.388,.103,6,1],[-.063,1.388,.103,7,1],[0,1.42,.131,8,.9],[-.018,1.352,.13,9,.7],[-.079,1.469,.077,10,.5],[-.076,1.494,.096,10,.5],[.051,1.437,.102,11,.4],[.004,1.491,.089,12,.3],[.002,1.53,.086,12,.3]];
+const hum={value:LAMP.map(()=>1)},spots={value:LAMP.map(l=>new THREE.Vector3(l[0],l[1],l[2]))};
+const rnd=(i,k)=>{const v=Math.sin(i*127.1+k*311.7)*43758.5453;return v-Math.floor(v)},wave=(t,k)=>{const i=Math.floor(t),f=t-i,w=f*f*(3-2*f);return(rnd(i,k)*(1-w)+rnd(i+1,k)*w)*2-1};
+function glow(t,k,a){const calm=Math.max(0,wave(t*.55,k+40)),n=Math.floor(t/3.7+k*.37),at=(t/3.7+k*.37-n)*3.7-(.4+2.6*rnd(n,k+80)),sag=rnd(n,k+60)<.6?.42*Math.exp(-((at/.055)**2))+.24*Math.exp(-(((at-.19)/.05)**2)):0;
+  return 1+a*(.07*wave(t*.8,k)+(.035+.13*calm)*wave(t*17,k+20)-sag)}
+const humming=m=>{m.onBeforeCompile=p=>{p.uniforms.hum=hum;p.uniforms.spots=spots;const N=LAMP.length;
+    p.vertexShader='uniform float hum['+N+'];uniform vec3 spots['+N+'];varying float vHum;\n'+p.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{vec3 q=(modelMatrix*vec4(transformed,1.)).xyz;float a=0.,b=0.;for(int i=0;i<'+N+';i++){vec3 d=q-spots[i];float w=1./pow(dot(d,d)+2e-5,3.);a+=w*hum[i];b+=w;}vHum=a/b;}');
+    // the core of a lamp is far brighter than its rim and than the light it throws: it burns out towards white, the rim keeps its colour
+    p.fragmentShader='varying float vHum;\n'+p.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float l=max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));totalEmissiveRadiance*=vHum*(.92+.55*smoothstep(.55,1.25,l));}')};
+  m.customProgramCacheKey=()=>'hum';m.needsUpdate=true};
 function go(n){const[a,e]=VIEW[n],m=n==='mask',t=m?new THREE.Vector3(0,1.405,.12):mid.clone(),d=m?fit*.68:fit;spin(false);
   const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(ctl.target)),q=new THREE.Spherical().setFromVector3(place(a,e,d,t).sub(t));let k=q.theta-s.theta;k-=Math.PI*2*Math.round(k/(Math.PI*2));
   fly={t0:performance.now(),ms:still?1:700,s,q:new THREE.Spherical(q.radius,q.phi,s.theta+k),a:ctl.target.clone(),b:t}}
-$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='spin')spin(!ctl.autoRotate);else if(b.id==='dark')dim(!night);else go(b.dataset.v)});
+$('dark').addEventListener('click',()=>dim(!night));
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='spin')spin(!ctl.autoRotate);else go(b.dataset.v)});
 ctl.addEventListener('start',()=>{fly=null;spin(false)});
 canvas.addEventListener('keydown',e=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key];if(!k)return;e.preventDefault();spin(false);fly=null;
   const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(ctl.target));s.theta+=k[0];s.phi=Math.min(3.05,Math.max(.08,s.phi+k[1]));camera.position.setFromSpherical(s).add(ctl.target)});
@@ -89,22 +104,22 @@ canvas.addEventListener('keydown',e=>{const k={ArrowLeft:[-.12,0],ArrowRight:[.1
 function frame(now){
   if(fly){const u=Math.min(1,(now-fly.t0)/fly.ms),w=Math.max(0,u),k=w*w*(3-2*w),L=THREE.MathUtils.lerp;ctl.target.lerpVectors(fly.a,fly.b,k);
     camera.position.setFromSpherical(new THREE.Spherical(L(fly.s.radius,fly.q.radius,k),L(fly.s.phi,fly.q.phi,k),L(fly.s.theta,fly.q.theta,k))).add(ctl.target);if(u>=1)fly=null}
-  ctl.update();light();
+  ctl.update();light(now);
   const az=ctl.getAzimuthalAngle();scene.environmentRotation.set(0,az,0);          // the lamps go round with the viewer, as in the pictures
   key.target.position.copy(ctl.target);key.position.copy(place(az*180/Math.PI-30,42,3,ctl.target));
   comp.render();requestAnimationFrame(frame)}
 
 async function load(){
-  const r=await fetch(matchMedia('(pointer:fine)').matches&&renderer.capabilities.maxTextureSize>=8192?'helmet_fine.glb':'helmet.glb');if(!r.ok)throw Error('HTTP '+r.status);
+  const fine=matchMedia('(pointer:fine)').matches&&renderer.capabilities.maxTextureSize>=8192;let r=fine?await fetch('helmet_fine.glb').catch(()=>null):null;if(!r?.ok)r=await fetch('helmet.glb');if(!r.ok)throw Error('HTTP '+r.status);
   const all=+r.headers.get('content-length')||16e6,rd=r.body.getReader(),parts=[];let n=0;
   for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('bar').value=Math.min(.98,n/all);$('msg').textContent='モデルを読み込み中 '+(n/1e6).toFixed(1)+' MB'}
   const buf=await new Blob(parts).arrayBuffer();$('msg').textContent='組み立て中';
   window.createImageBitmap=undefined;          // pictures then load as ordinary images, which the page's rules allow
   const g=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buf,'');
   const top=renderer.capabilities.getMaxAnisotropy();
-  g.scene.traverse(o=>{if(!o.isMesh)return;for(const k of['map','normalMap','roughnessMap','emissiveMap'])if(o.material[k])o.material[k].anisotropy=Math.min(8,top);if(o.material.emissiveMap||o.material.emissive?.getHex()){if(!lamps.some(l=>l[0]===o.material))lamps.push([o.material,o.material.emissiveIntensity*1.25])}});
+  g.scene.traverse(o=>{if(!o.isMesh)return;for(const k of['map','normalMap','roughnessMap','emissiveMap'])if(o.material[k])o.material[k].anisotropy=Math.min(8,top);if(o.material.emissiveMap||o.material.emissive?.getHex()){if(!lamps.some(l=>l[0]===o.material)){humming(o.material);lamps.push([o.material,o.material.emissiveIntensity*1.25])}}});
   scene.add(g.scene);const b=new THREE.Box3();g.scene.traverse(o=>{if(/_neck/i.test(o.name))o.visible=false;else if(o.isMesh&&!/cord|neck/i.test(o.name+o.parent.name))b.expandByObject(o)});b.getCenter(mid);
-  ctl.target.copy(mid);camera.position.copy(place(28,6,fit,mid));spin(!still);$('load').hidden=true;window.ready=true;window.view={go,camera,ctl,place,mid};requestAnimationFrame(frame)}
+  ctl.target.copy(mid);camera.position.copy(place(28,6,fit,mid));spin(!still);$('load').hidden=true;window.ready=true;window.view={hum,glow,LAMP,go,camera,ctl,place,mid};requestAnimationFrame(frame)}
 load().catch(e=>{console.error(e);$('msg').textContent='表示できませんでした: '+e.message;$('bar').hidden=true});
 </script>
 </body>
