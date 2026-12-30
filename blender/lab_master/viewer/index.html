@@ -79,7 +79,7 @@ function spin(on){ctl.autoRotate=on;$('spin').setAttribute('aria-pressed',on)}
 // lights out: only what glows by itself is left, with a breath of moonlight so the outline still reads
 let night=false,level=0;const lamps=[];
 function dim(on){night=on;$('dark').setAttribute('aria-pressed',on);if(still)level=on?1:0}
-function light(t){if(!still)for(let i=0;i<LAMP.length;i++)hum.value[i]=glow(t/1000+50,LAMP[i][3],LAMP[i][4]);level+=((night?1:0)-level)*.08;const k=level;scene.environmentIntensity=1.15*(1-k)+.022*k;key.intensity=.9*(1-k);bloom.strength=.22+.38*k;bloom.threshold=1-.45*k;for(const[m,e]of lamps)m.emissiveIntensity=e*(1+.45*k)}
+function light(t){if(!still)for(let i=0;i<LAMP.length;i++)hum.value[i]=glow(t/1000+50,LAMP[i][3],LAMP[i][4]);level+=((night?1:0)-level)*.08;const k=level;scene.environmentIntensity=1.15*(1-k)+.022*k;key.intensity=.9*(1-k);bloom.strength=(.22+.26*k)*Math.min(1,Math.max(.22,camera.position.distanceTo(ctl.target)/fit));bloom.threshold=1-.45*k;for(const[m,e]of lamps)m.emissiveIntensity=e*(1+.12*k)}
 // Gas tubes hum: the light wanders slowly, shivers now and then and sometimes sags for a moment.  Every lamp by itself, only the two eyes share one supply.
 // place of the lamp, supply, how restless it is.  The light a lamp throws on its surroundings follows it.
 const LAMP=[[-.05,1.473,.115,0,.7],[.044,1.476,.111,0,.7],[.004,1.53,.111,1,.8],[.155,1.507,-.02,2,1],[-.154,1.506,-.029,3,1],[.103,1.459,.017,4,.8],[-.105,1.457,.018,5,.8],[.063,1.388,.103,6,1],[-.063,1.388,.103,7,1],[0,1.42,.131,8,.9],[-.018,1.352,.13,9,.7],[-.079,1.469,.077,10,.5],[-.076,1.494,.096,10,.5],[.051,1.437,.102,11,.4],[.004,1.491,.089,12,.3],[.002,1.53,.086,12,.3],
@@ -91,7 +91,7 @@ function glow(t,k,a){const calm=Math.max(0,wave(t*.55,k+40)),n=Math.floor(t/3.7+
 const humming=m=>{m.onBeforeCompile=p=>{p.uniforms.hum=hum;p.uniforms.spots=spots;const N=LAMP.length;
     p.vertexShader='uniform float hum['+N+'];uniform vec3 spots['+N+'];varying float vHum;\n'+p.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n{vec3 q=(modelMatrix*vec4(transformed,1.)).xyz;float a=0.,b=0.;for(int i=0;i<'+N+';i++){vec3 d=q-spots[i];float w=1./pow(dot(d,d)+2e-5,3.);a+=w*hum[i];b+=w;}vHum=a/b;}');
     // the core of a lamp is far brighter than its rim and than the light it throws: it burns out towards white, the rim keeps its colour
-    p.fragmentShader='varying float vHum;\n'+p.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float l=max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));totalEmissiveRadiance*=vHum*(.92+.55*smoothstep(.55,1.25,l));}')};
+    p.fragmentShader='varying float vHum;\n'+p.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float l=max(totalEmissiveRadiance.r,max(totalEmissiveRadiance.g,totalEmissiveRadiance.b));totalEmissiveRadiance*=vHum*(.94+.34*smoothstep(.55,1.25,l));}')};
   m.customProgramCacheKey=()=>'hum';m.needsUpdate=true};
 function go(n){const[a,e]=VIEW[n],m=n==='mask',t=m?new THREE.Vector3(0,1.405,.12):mid.clone(),d=m?fit*.68:fit;spin(false);
   const s=new THREE.Spherical().setFromVector3(camera.position.clone().sub(ctl.target)),q=new THREE.Spherical().setFromVector3(place(a,e,d,t).sub(t));let k=q.theta-s.theta;k-=Math.PI*2*Math.round(k/(Math.PI*2));
