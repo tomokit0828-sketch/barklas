@@ -14,8 +14,8 @@ WEAR = {"H_Cone": ((.72, .76, .72), .45, .6), "H_Bronze": ((.48, .32, .27), .6, 
 SCAR = {"H_Blue": .06, "H_BlueEye": 0., "H_Purple": .10, "H_PurpleHex": 0., "H_Magenta": .10, "H_Pleat": .10, "H_Eye": 0., "H_Rubber": .05, "H_MaskShell": .05, "H_Chin": .10, "H_Foam": 0., "H_Label": .35, "H_White": .08, "H_Star": .05}          # chips and scratches: sprayed parts in the pictures are smooth, the label is not
 GRAIN = {"H_Can": 3.8, "H_Dark": 2.2, "H_Rubber": 1.3, "H_MaskShell": 1.3, "H_Blue": .5, "H_BlueEye": .3, "H_Eye": .1, "H_Purple": .5, "H_Foam": 2.}          # sand of the casting, tooth of the rubber
 #  light guides and lamp glass: brightest where the source sits behind them, deeper colour towards the rim.  the figures are what the middle gains (linear colour)
-LAMPS = {"H_GreenEye": (.06, .16, .02), "H_GreenDot": (.10, .06, .01), "H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedEye": (0, 0, 0), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26)); SPILL_OF = {"H_Lamp": .15, "H_LampMid": .15, "H_LampHot": .15, "H_RedEye": .13, "H_Green": .14, "H_GreenEye": .13, "H_GreenDot": .015, "H_Pink": .45, "H_Red": 1.6}; LIPGLOW = .11; GREENGLOW = .24
-RAMP = {"H_RedEye": ((0., "7a0a10"), (.22, "dc1219"), (.46, "fd3a3d"), (.68, "fc6664"), (1., "ff9090")),
+LAMPS = {"H_Cloth": (.03, .01, .01), "H_RedMid": (.10, .02, .01), "H_GreenEye": (.06, .16, .02), "H_GreenDot": (.10, .06, .01), "H_Green": (.16, .10, .01), "H_GreenDim": (0, 0, 0), "H_Red": (.0, .070, .035), "H_RedEye": (0, 0, 0), "H_RedDim": (.12, .012, .006), "H_Pink": (.0, .045, .050), "H_Teal": (.03, .12, .12), "H_Lamp": (0, .03, .03), "H_LampMid": (0, .06, .05), "H_LampHot": (0, .16, .12)}; SPILL = float(os.environ.get("SPILL", 26)); SPILL_OF = {"H_Lamp": .15, "H_LampMid": .15, "H_LampHot": .15, "H_RedEye": .13, "H_Green": .14, "H_GreenEye": .13, "H_GreenDot": .015, "H_Pink": .45, "H_Red": 1.6}; LIPGLOW = .11; GREENGLOW = .24
+FRONT_ = ((0., "ee2458"), (.24, "ff3f6c"), (.60, "ff6c64"), (1., "ff9468")); RAMP = {**{k: FRONT_ for k in ("H_Lamp", "H_LampMid", "H_LampHot")}, "H_Cloth": ((0., "2a0305"), (.45, "a81018"), (1., "e01c24")), "H_Green": ((0., "2f9e00"), (.30, "4be003"), (.62, "57f708"), (1., "7dff36")), "H_RedEye": ((0., "7a0a10"), (.22, "dc1219"), (.46, "fd3a3d"), (.68, "fc6664"), (1., "ff9090")),
         "H_GreenEye": ((0., "0a6a12"), (.18, "12d01c"), (.42, "38f83e"), (.68, "66fc66"), (1., "92ff90"))}          # both eyes burn alike: same steps from a deep rim to a pale core          # read off the pictures of the helmet
 HALO = []; DG = bpy.context.evaluated_depsgraph_get()
 def cores(o):
@@ -31,7 +31,10 @@ def cores(o):
         for f in fs: far_ = next(v for v in f.verts if v is not mid and not any(mid in q.verts for q in v.link_edges if q in f.edges)); bmesh.utils.face_split(f, mid, far_)
         for q in mid.link_edges:
             if q.calc_length() > h: n_ += 1; heapq.heappush(heap, (-q.calc_length(), 10 ** 7 + n_, q))
-    todo = set(mine())
+    todo = set(mine()); one = None
+    if o.name.startswith(("Lamp_Front", "Lamp_R")):          # rim, middle and centre of the front lamp are three materials but one glass: one fall of light runs through all of them
+        vs = {v for f in todo for v in f.verts}; n = sum((f.normal * f.calc_area() for f in todo), Vector()).normalized(); one = (sum((f.calc_center_median() * f.calc_area() for f in todo), Vector()) / sum(f.calc_area() for f in todo), n)
+        far_ = {v: ((v.co - one[0]) - n * (v.co - one[0]).dot(n)).length for v in vs}; R_ = max(far_.values()); [v.__setitem__(lay, max(0., 1 - (far_[v] / R_) ** 2)) for v in vs]
     lamp_edge = lambda e: len(e.link_faces) != 2 or e.link_faces[0].material_index != e.link_faces[1].material_index
     while todo:
         f0 = todo.pop(); patch = [f0]; stack = [f0]; edge = set()
@@ -63,9 +66,20 @@ def cores(o):
             out_ = ax.cross(up_); out_ *= -1 if out_.y > 0 else 1
             for k_ in (-1.0, -.78, -.56, -.33, -.11, .11, .33, .56, .78, 1.0): HALO.append((o.matrix_world @ (c0 + ax * hl * k_ + (up_ * .0060 + out_ * .0052) * K), "H_RedEye", LIPGLOW))          # red light on the shutter above the slit
             continue
+        if o.name.startswith("Aerial_"):          # strip and cap of the aerial are one light guide: even from end to end, only its outer rim sinks a little, nothing at the joint
+            if "_Tip_" in o.name: [v.__setitem__(lay, .80) for v in vs]; continue
+            cap = bpy.data.objects[o.name.replace("_Light_", "_Tip_")]; kc = KDTree(len(cap.data.vertices)); [kc.insert(o.matrix_world.inverted() @ (cap.matrix_world @ v.co), i) for i, v in enumerate(cap.data.vertices)]; kc.balance(); far_ = {v: kc.find(v.co)[2] for v in vs}; rim = [v for v in edge if far_[v] > .0016 * K]; kd = KDTree(len(rim)); [kd.insert(v.co, i) for i, v in enumerate(rim)]; kd.balance()
+            for v in vs: q = max(min(1., kd.find(v.co)[2] / (.0022 * K)), 1 - min(1., far_[v] / (.0040 * K))); v[lay] = .80 * q * q * (3 - 2 * q)
+            continue
+        if one: continue
+        if not o.name.startswith("Eye"):         # a round glass: the light falls off evenly from its centre, whatever rings and fans its mesh is made of
+            n = sum((f.normal * f.calc_area() for f in patch), Vector()); n = n.normalized() if n.length > .3 * area_ else None; far_ = {v: ((v.co - mid_) - n * (v.co - mid_).dot(n)).length for v in vs} if n else {}; R_ = max(far_.values(), default=0); rims = [far_[v] for v in edge if v in far_ and far_[v] > .7 * R_]
+            if n and min(far_.values()) < .2 * R_ and len(rims) > 12 and min(rims) > .88 * R_ and area_ > 2.3 * R_ * R_: [v.__setitem__(lay, max(0., 1 - (far_[v] / R_) ** 2) ** .8) for v in vs]; print("round glass", o.name, mt.name); continue
         if not edge: continue
         kd = KDTree(len(edge)); [kd.insert(v.co, i) for i, v in enumerate(edge)]; kd.balance(); d = {v: kd.find(v.co)[2] for v in vs}; top = max(d.values())
         for v in vs - edge: v[lay] = d[v] / top if top > 1e-6 else 0
+        for _ in range(0 if o.name.startswith("Eye") else 5):          # no creases where the nearest rim changes
+            q = {v: (v[lay] + sum(w[lay] for w in ns) / len(ns)) / 2 for v in vs for ns in [[e.other_vert(v) for e in v.link_edges if e.other_vert(v) in vs]] if ns}; [v.__setitem__(lay, c) for v, c in q.items()]
     bm.to_mesh(o.data); bm.free()
 objs = [o for o in bpy.data.objects if o.type == "MESH"]; [cores(o) for o in objs]; halos = []
 for p_, n_, e_ in HALO:
