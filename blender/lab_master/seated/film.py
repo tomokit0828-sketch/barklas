@@ -101,6 +101,9 @@ if view in('face','front','keys'):
     for o in pods:
         if o.name.startswith(('Monitor','Gantry','PC_','Light_Bar')): o.visible_camera=False
         if o.name.startswith(('Spine','Arch','Base_','Blade_','Swoosh','Downlight')): o.hide_render=True
+if view=='type':          # the stowing robot arm would cross the mouse for half a second
+    for o in bpy.data.objects:
+        if o.name.startswith('Arm_R_'): o.visible_camera=False
 if view=='rise':
     for o in pods:
         if o.name in('Monitor_Panel_1','Monitor_Screen_1','Monitor_Housing_1','Monitor_Ridge','Monitor_Mount'): o.visible_camera=False          # the near screen would stand in front of the wearer; its light stays
