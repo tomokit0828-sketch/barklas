@@ -1,6 +1,6 @@
 # The seated start-up
 
-1080 x 1920, 24 fps, 264 frames (11 s), with sound. The wearer sits in the laboratory's cockpit chair in the dark, lit by the monitors; the screens and the helmet's lamps strike, the chair rises, the hands type.
+1080 x 1920, 24 fps, 264 frames (11 s), with sound. The wearer sits in the laboratory's cockpit chair in the dark, lit by the monitors; the screens and the helmet's lamps strike, the chair rises, the hands type; then the screens and lamps die one after another, so the last frame runs into the first (it loops).
 The laboratory file, the wearer, the helmet file, the pictures hidden in the screens and the recordings are not in this repository.
 
 1. `LAB=file.blend pod.py` cuts the cockpit out of the laboratory into `pod.blend`.

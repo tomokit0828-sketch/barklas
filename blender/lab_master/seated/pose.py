@@ -56,7 +56,7 @@ def _strokes():
         if not any(n==h+q and t-a<6 for a,n in o): o.append((t,h+q)); last=h
         t+=r.choice((1.9,2.3,2.8,3.4)) if r.random()>.07 else 7
     return o
-STROKES=_strokes()
+STROKES=[q for q in _strokes() if not 184<q[0]<213]          # nobody types once the screens are dead
 def stroke(f,name):          # height of a fingertip over its key: up before the blow, down fast, held a moment, away
     z=0.
     for t,n in STROKES:
